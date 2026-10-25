@@ -930,12 +930,12 @@ class Agent:
         self._tools = list(BASE_TOOLS)
         self._skill_tool_names: set[str] = set()
 
-        # Add desktop tools on Windows (lazy load to avoid slow pyautogui init)
-        if _ensure_desktop():
-            from ..tools.desktop import DESKTOP_TOOLS as _DT2
-
-            self._tools.extend(_DT2)
-            logger.info(f"Desktop automation tools enabled ({len(_DT2)} tools)")
+        # Desktop tools are already merged into BASE_TOOLS
+        # (tools/definitions/desktop.py re-exports the same DESKTOP_TOOLS list
+        # from tools.desktop.tools on Windows), so extending again here would
+        # inject all 16 desktop tool definitions a second time and trip
+        # _dedupe_tools_by_name. Handler registration still happens separately
+        # via _ensure_desktop() in _init_handlers.
 
         # OpenCLI tools (only when opencli is installed)
         if opencli_available():
