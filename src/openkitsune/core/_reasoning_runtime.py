@@ -2233,6 +2233,8 @@ class ReasoningEngine:
             _explore_stall_hinted = False
             # 工具结果校验：已注入过反馈的 (工具名, 问题类型) 集合，防止重复轰炸
             _validated_issue_keys: set[str] = set()
+            # K4: 同工具连续失败计数（参数不同也算）——快速失败重试类循环的硬拦截依据
+            _tool_failure_streak: dict[str, int] = {}
 
             def _make_tool_sig(tc: dict) -> str:
                 nonlocal _last_browser_url
@@ -4872,6 +4874,57 @@ class ReasoningEngine:
                         _val_issues = validate_tool_results(
                             list(decision.tool_calls or []), tool_results_for_msg
                         )
+                        # K4: 同工具连续失败硬拦截——bash_start 快速失败等场景参数
+                        # 各不相同，同参去重拦不住；连续 3 次失败（无论参数）即注入
+                        # "禁止再调用"的硬性反馈（成功一次即清零）。
+                        try:
+                            from ._tool_result_validation import (
+                                _ERROR_PREFIXES,
+                                _content_of,
+                            )
+
+                            for _tc_, _tr_ in zip(
+                                list(decision.tool_calls or []), tool_results_for_msg
+                            ):
+                                _nm_ = str(_tc_.get("name", ""))
+                                if not _nm_:
+                                    continue
+                                _cc_, _ee_ = _content_of(_tr_)
+                                if _ee_ or _cc_.lstrip().startswith(_ERROR_PREFIXES):
+                                    _tool_failure_streak[_nm_] = (
+                                        _tool_failure_streak.get(_nm_, 0) + 1
+                                    )
+                                else:
+                                    _tool_failure_streak[_nm_] = 0
+                            for _nm_, _cnt_ in _tool_failure_streak.items():
+                                if _cnt_ >= 3:
+                                    _hk = f"{_nm_}:hard_stop"
+                                    if _hk not in _validated_issue_keys:
+                                        working_messages.append(
+                                            {
+                                                "role": "user",
+                                                "_model_source": "tool_result_validation",
+                                                "content": (
+                                                    f"⚠️ 硬性拦截：工具 {_nm_} 已连续失败 {_cnt_} 次"
+                                                    "（参数各不相同）。判定其当前路径不可用，"
+                                                    f"禁止继续调用 {_nm_}。若仍需同类能力："
+                                                    "改用其他工具，或先用 bash_status 读取"
+                                                    "已启动任务的日志再决定。"
+                                                ),
+                                            }
+                                        )
+                                        _validated_issue_keys.add(_hk)
+                                        logger.warning(
+                                            "[ReAct-Stream] hard-stop injected (%s): "
+                                            "consecutive failures=%s",
+                                            _hk,
+                                            _cnt_,
+                                        )
+                        except Exception as _streak_err:
+                            logger.debug(
+                                "[ReAct-Stream] failure-streak guard skipped: %s",
+                                _streak_err,
+                            )
                         for _vk, _vmsg in _val_issues:
                             if _vk not in _validated_issue_keys:
                                 working_messages.append(
