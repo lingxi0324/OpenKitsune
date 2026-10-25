@@ -37,6 +37,14 @@ READONLY_EXPLORATION_TOOLS = frozenset(
         # tool_search 是只读探索：同一关键词反复搜索无新信息即算停滞
         # （结果指纹会随命中变化，不会误伤正常的渐进发现）
         "tool_search",
+        # bash_status / bash_list / sleep 是"等待-观察"类：连续多轮
+        # 返回相同内容（status=running、无新输出、或空等）即视为停滞，
+        # 触发软提醒 / 硬终止，避免 sleep+读日志式轮询空转烧 token。
+        # 结果指纹机制自动区分"有进展"（新内容）与"无进展"（相同内容），
+        # 不会误伤正常的长任务等待。
+        "bash_status",
+        "bash_list",
+        "sleep",
     }
 )
 

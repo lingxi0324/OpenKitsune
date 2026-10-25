@@ -1505,9 +1505,9 @@ class Settings(BaseSettings):
         "（工具调用细节可压缩/驱逐，结论链不驱逐）。False 可整体关闭",
     )
     same_tool_call_limit: int = Field(
-        default=8,
+        default=3,
         ge=0,
-        description="同一工具同参数在单任务内允许执行的最大次数，0=不限。默认 8（建议值 8~12），防止模型反复调用同一工具+参数",
+        description="同一工具同参数在单任务内允许执行的最大次数，0=不限。默认 3，防止模型对同一命令/参数反复重试（历史上出现过同一 synthesis/端点探测重复 8-9 轮的 token 浪费）",
     )
     readonly_stagnation_limit: int = Field(
         default=3,

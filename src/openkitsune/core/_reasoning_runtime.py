@@ -119,6 +119,9 @@ _PER_TOOL_NAME_TASK_LIMITS: dict[str, int] = {
     "add_memory": 5,
     "consolidate_memories": 1,
     "memory_delete_by_query": 2,
+    # sleep 是"空等"工具：连续多次 sleep 通常是 bash_start 后的轮询等待，
+    # 正确做法是 bash_status(wait_ms=...) 长轮询，而不是 sleep 硬等。
+    "sleep": 2,
 }
 
 
