@@ -1242,6 +1242,12 @@ class TaskExecutor:
 
             from ..agent.brain import Brain
 
+            logger.info(
+                "[memory_nudge] review start: turns=%d chars=%d (timeout=%.0fs)",
+                len(recent_turns),
+                len(conversation_text),
+                max(settings.memory_nudge_timeout, 120),
+            )
             brain = Brain()
 
             review_prompt = (

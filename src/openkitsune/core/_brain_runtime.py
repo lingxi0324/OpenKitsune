@@ -8,6 +8,7 @@ Brain 是 LLMClient 的薄包装，提供向后兼容的接口。
 import asyncio
 import json
 import logging
+import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -402,16 +403,63 @@ class Brain:
         client = self._compiler_client if use_compiler else self._llm_client
         client_name = "compiler" if use_compiler else "main"
 
+        # 请求级超时（2026-10-25 K5）：本地串行推理服务器（llama.cpp）忙时会
+        # 排队——请求挂起不返回也不报错（token used=0），只能等外层任务超时
+        # （如 memory_nudge 180s）被杀，且看不出卡点。这里给每次 chat 独立超时：
+        # compiler 60s / main 90s（1024~2048 token 正常 15~40s）。compiler 超时
+        # 按失败回退主模型；主模型超时上抛，让调用方拿到明确错误而非静默挂死。
+        request_timeout = 60 if use_compiler else 90
+
         try:
-            response = await client.chat(
-                messages=messages,
-                system=sys_prompt,
-                enable_thinking=False,
-                max_tokens=max_tokens,
+            _req_start = time.monotonic()
+            response = await asyncio.wait_for(
+                client.chat(
+                    messages=messages,
+                    system=sys_prompt,
+                    enable_thinking=False,
+                    max_tokens=max_tokens,
+                ),
+                timeout=request_timeout,
             )
             if use_compiler:
                 self._compiler_on_success()
-            logger.info(f"[LLM] think_lightweight completed via {client_name} endpoint")
+            logger.info(
+                f"[LLM] think_lightweight completed via {client_name} endpoint "
+                f"({time.monotonic() - _req_start:.1f}s)"
+            )
+        except asyncio.TimeoutError as te:
+            if use_compiler:
+                self._compiler_on_failure(f"timeout after {request_timeout}s")
+                logger.warning(
+                    f"[LLM] think_lightweight: compiler timed out after "
+                    f"{request_timeout}s, falling back to main"
+                )
+                _req_start = time.monotonic()
+                try:
+                    response = await asyncio.wait_for(
+                        self._llm_client.chat(
+                            messages=messages,
+                            system=sys_prompt,
+                            enable_thinking=False,
+                            max_tokens=max_tokens,
+                        ),
+                        timeout=90,
+                    )
+                except asyncio.TimeoutError as _fallback_te:
+                    raise TimeoutError(
+                        "think_lightweight: compiler timed out after "
+                        f"{request_timeout}s AND main fallback timed out after 90s"
+                    ) from _fallback_te
+                client_name = "main_fallback"
+                logger.info(
+                    f"[LLM] think_lightweight fallback completed via main "
+                    f"({time.monotonic() - _req_start:.1f}s)"
+                )
+            else:
+                raise TimeoutError(
+                    "think_lightweight: main endpoint timed out after "
+                    f"{request_timeout}s"
+                ) from te
         except Exception as e:
             if use_compiler:
                 self._compiler_on_failure(str(e))
