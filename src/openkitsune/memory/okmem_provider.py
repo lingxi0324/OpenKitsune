@@ -993,62 +993,94 @@ class OkmemProvider:
             import sys as _sysdbg
             print(f"[okmem] provider world_state inject failed: {type(e).__name__}: {e}", file=_sysdbg.stderr)
 
-        # ── 推理预处理：根据问题类型自动匹配推理方法，代码驱动 ──
+        # ── 推理预处理：根据问题类型自动匹配推理方法，代码驱动（五行协同版）──
         try:
             import re as _re
             # 简单的问题类型检测（避免从 chat.py import 导致循环依赖）
             _msg = query.lower()
+            _primary_method = None
             if _re.search(r'为什么|原因|怎么回事|为啥|何故', _msg):
-                _reasoning_name = "溯因推理"
-                from okmem.world_model import abductive_explanations
-                _result = abductive_explanations(db_path, limit=3)
+                _primary_method = "abductive"
             elif _re.search(r'导致|引起|影响|后果|会怎样|会怎么样', _msg):
-                _reasoning_name = "因果链分析"
-                from okmem.world_model import analyze_causal_chain
-                _result = analyze_causal_chain(db_path, limit=3)
+                _primary_method = "causal_chain"
             elif _re.search(r'规律|总结|共同点|特点|特征|归纳', _msg):
-                _reasoning_name = "归纳总结"
-                from okmem.world_model import inductive_patterns
-                _result = inductive_patterns(db_path, min_support=2, limit=3)
+                _primary_method = "inductive"
             elif _re.search(r'根本|本质|最基础|从原理|第一性|底层逻辑', _msg):
-                _reasoning_name = "第一性原理分解"
-                from okmem.world_model import first_principles_breakdown
-                _result = first_principles_breakdown(db_path, limit=3)
+                _primary_method = "first_principles"
             elif _re.search(r'像|类似|类比|对比|和.*相似', _msg):
-                _reasoning_name = "类比映射"
-                from okmem.world_model import analogical_mappings
-                _result = analogical_mappings(db_path, limit=3)
+                _primary_method = "analogical"
             elif _re.search(r'怎么看|如何评价|好不好|利弊|优点缺点|正反', _msg):
-                _reasoning_name = "辩证综合"
-                from okmem.world_model import dialectic_synthesis
-                _result = dialectic_synthesis(db_path, limit=3)
+                _primary_method = "dialectic"
             elif _re.search(r'系统|反馈|循环|回路|生态', _msg):
-                _reasoning_name = "系统论反馈回路"
-                from okmem.world_model import system_feedback_loops
-                _result = system_feedback_loops(db_path, limit=3)
+                _primary_method = "system_feedback"
             elif _re.search(r'历史|发展|演变|过去|现在|未来|历程', _msg):
-                _reasoning_name = "时间线推演"
-                from okmem.world_model import build_timeline
-                _result = build_timeline(db_path, days=30, limit=5)
+                _primary_method = "timeline"
             elif _re.search(r'从.*角度|站在.*立场|谁的视角|换位思考', _msg):
-                _reasoning_name = "视角代入"
-                from okmem.world_model import perspective_view
-                _result_str = perspective_view(db_path, limit=3)
-                _result = [_result_str] if _result_str else []
+                _primary_method = "perspective"
             else:
-                _reasoning_name = None
-                _result = []
+                _primary_method = None
 
-            if _reasoning_name and _result:
-                _lines = [f"\n【推理预处理 - {_reasoning_name}】"]
-                for i, r in enumerate(_result[:3], 1):
-                    _lines.append(f"  {i}. {str(r)[:120]}")
-                _lines.append("（以上是系统根据你的问题类型自动执行的推理分析，请基于这些结果回答用户的问题。）")
-                _reasoning_text = "\n".join(_lines)
-                add(_reasoning_text)
+            # 推理预处理：问题类型自动匹配十法，注入规则版推理要点。
+            # 放开原"缺陷#6"互斥（LLM 叙事存在时整段跳过规则版推理）：
+            # 现在 LLM 世界叙事存在与否都注入轻量档（主法 + 同类辅法 + 中宫），
+            # 避免逻辑处理层在 LLM 叙事生成后静默消失；若内容与 LLM 叙事重叠，
+            # 由 add() 的预算闸门自然控制注入量。
+            if _primary_method:
+                from okmem.world_model import run_cooperative_reasoning
+                # 默认轻量档：主法 + 同类辅法 + 中宫
+                _reasoning_text = run_cooperative_reasoning(db_path, _primary_method, mode="light")
+                if _reasoning_text:
+                    add(_reasoning_text)
         except Exception as e:
             import sys as _sysdbg
             print(f"[okmem] provider reasoning inject failed: {type(e).__name__}: {e}", file=_sysdbg.stderr)
+
+        # ── 记忆三重校验：因果链追溯 + 矛盾检测核对 + 关系图谱关联 ──
+        # 落实"检索后处理流程"：不让记忆散点直接进回复，先做一致性校验。
+        # 收敛（中宫裁决）由上方 run_cooperative_reasoning 的 light 档承担。
+        try:
+            if db_path:
+                from okmem.world_model import (
+                    analyze_causal_chain,
+                    build_entity_graph,
+                    detect_contradictions,
+                )
+
+                _verify_lines: list[str] = []
+                _causal = analyze_causal_chain(db_path, limit=3)
+                if _causal:
+                    _verify_lines.append(
+                        "因果链：" + "；".join(str(r)[:60] for r in _causal[:3])
+                    )
+                _contra = detect_contradictions(db_path, limit=3)
+                if _contra:
+                    _verify_lines.append(
+                        "矛盾：" + "；".join(str(r)[:60] for r in _contra[:3])
+                    )
+                else:
+                    _verify_lines.append("矛盾：未发现新旧记忆冲突")
+                _graph = build_entity_graph(db_path, limit=30)
+                _ents = _graph.get("entities", {}) if isinstance(_graph, dict) else {}
+                if _ents:
+                    _top = sorted(
+                        _ents.items(),
+                        key=lambda kv: (
+                            kv[1].get("mentions", 0) if isinstance(kv[1], dict) else 0
+                        ),
+                        reverse=True,
+                    )[:4]
+                    _verify_lines.append(
+                        "关系图谱："
+                        + "、".join(
+                            f"{name}(提及{info.get('mentions', 0) if isinstance(info, dict) else '?'}次)"
+                            for name, info in _top
+                        )
+                    )
+                if _verify_lines:
+                    add("【记忆三重校验】\n- " + "\n- ".join(_verify_lines))
+        except Exception as e:
+            import sys as _sysdbg
+            print(f"[okmem] provider memory verify inject failed: {type(e).__name__}: {e}", file=_sysdbg.stderr)
 
         def add_paged(
             label: str,
