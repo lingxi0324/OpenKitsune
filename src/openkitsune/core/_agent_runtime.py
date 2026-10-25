@@ -103,6 +103,7 @@ from ..tools.handlers.mcp import create_handler as create_mcp_handler
 from ..tools.handlers.memory import create_handler as create_memory_handler
 from ..tools.handlers.mode import create_handler as create_mode_handler
 from ..tools.handlers.notebook import create_handler as create_notebook_handler
+from ..tools.handlers.okmem_http import create_handler as create_okmem_http_handler
 from ..tools.handlers.opencli import create_handler as create_opencli_handler
 from ..tools.handlers.opencli import is_available as opencli_available
 from ..tools.handlers.persona import create_handler as create_persona_handler
@@ -1934,6 +1935,10 @@ class Agent:
 
         # 记忆系统
         self.handler_registry.register("memory", create_memory_handler(self))
+
+        # okmem 4014 只读 HTTP 端点（stats/recent/search/analyze 等，
+        # 替代 bash_start 盲试接口的重复循环）
+        self.handler_registry.register("okmem_http", create_okmem_http_handler(self))
 
         # 浏览器
         # NOTE: lazy import -- see top-of-file smoke-F0/F6 comment for rationale.

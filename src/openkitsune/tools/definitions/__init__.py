@@ -64,6 +64,7 @@ from .mcp import MCP_TOOLS
 from .memory import MEMORY_TOOLS
 from .mode import MODE_TOOLS
 from .notebook import NOTEBOOK_TOOLS
+from .okmem_http import OKMEM_HTTP_TOOLS
 from .opencli import OPENCLI_TOOLS
 from .org_setup import ORG_SETUP_TOOLS
 from .persona import PERSONA_TOOLS
@@ -120,6 +121,7 @@ BASE_TOOLS = (
     + KANBAN_TOOLS
     + VOICE_TOOLS
     + DESKTOP_TOOLS
+    + OKMEM_HTTP_TOOLS
 )
 
 # 平台连接工具（Agent Hub + Skill Store），仅在 hub_enabled=True 时注册
@@ -170,6 +172,7 @@ __all__ = [
     "FILESYSTEM_TOOLS",
     "MODE_TOOLS",
     "NOTEBOOK_TOOLS",
+    "OKMEM_HTTP_TOOLS",
     "SKILLS_TOOLS",
     "MEMORY_TOOLS",
     "SCHEDULED_TOOLS",
