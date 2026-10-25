@@ -361,9 +361,9 @@ class Settings(BaseSettings):
     # Agent 配置
     agent_name: str = Field(default="OpenKitsune", description="Agent 名称")
     max_iterations: int = Field(
-        default=300,
+        default=100,
         ge=5,
-        description="Kitsune/ReAct 循环最大迭代次数（最终防死循环硬上限；默认 300，复杂任务可调到 500+）",
+        description="Kitsune/ReAct 循环最大迭代次数（最终防死循环硬上限；默认 100，复杂任务可调到 300+。曾因默认 300 出现过 45+ 轮只读空转仍在继续的 token 浪费）",
     )
 
     # Plan 模式建议阈值（ComplexitySignal.score 达到此值时建议用户使用 Plan 模式）
@@ -1812,12 +1812,12 @@ class Settings(BaseSettings):
         description="单次任务最大时长（秒），0=不限（默认）。建议值 600~3600",
     )
     task_budget_iterations: int = Field(
-        default=0,
-        description="单次任务最大迭代次数，0=不限（默认）。max_iterations 仍是 ReAct 循环硬上限",
+        default=150,
+        description="单次任务最大迭代次数，0=不限（默认 150：对显式配置的 max_iterations 再收紧一档，防止 45+ 轮空转仍在继续。max_iterations 仍是 ReAct 循环硬上限）",
     )
     task_budget_tool_calls: int = Field(
-        default=0,
-        description="单次任务最大工具调用次数，0=不限（默认）。建议值 100~300",
+        default=200,
+        description="单次任务最大工具调用次数，0=不限。默认 200（曾因无限出现 46+ 次调用的空转会话；200 覆盖绝大多数正常任务）",
     )
 
     # === 追踪配置 ===

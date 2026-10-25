@@ -419,7 +419,17 @@ async def _execute_riskgate_tool_confirmation(
     )
 
 
-_CACHEABLE_READONLY_TOOLS = frozenset({"web_fetch", "web_search", "news_search"})
+_CACHEABLE_READONLY_TOOLS = frozenset(
+    {
+        "web_fetch",
+        "web_search",
+        "news_search",
+        # read_file：同一文件同一 offset/limit 的结果是确定的，重复读取只
+        # 会重复占用上下文（历史上同一 bash 日志被 read_file 反复读取 9 次）。
+        # 缓存命中后返回摘要并提示用 bash_status 增量读取 / 换 offset 取新内容。
+        "read_file",
+    }
+)
 _READONLY_EXPLORATION_TOOLS = READONLY_EXPLORATION_TOOLS
 _READONLY_STAGNATION_LIMIT = 3
 
