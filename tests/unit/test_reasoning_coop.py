@@ -237,8 +237,12 @@ def test_chat_injection_uses_the_plan() -> None:
     assert "推理编排" in prompt
     assert "反证" in prompt
     assert "勿复述" in prompt
+    # BANNED_TERMS 只约束编排骨架（render_plan_prompt 的输出）：骨架必须干净。
+    # 记忆侧证据是用户真实记忆内容（玄医知识库天然含五行/经络等词），
+    # 不应受此约束——证据存在与否取决于 E 盘 okmem 数据。
+    skeleton = prompt.split("【记忆侧证据】")[0]
     for term in BANNED_TERMS:
-        assert term not in prompt
+        assert term not in skeleton
 
 
 def test_chat_injection_is_skipped_without_method_signal() -> None:

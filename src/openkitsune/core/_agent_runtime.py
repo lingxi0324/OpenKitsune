@@ -62,6 +62,9 @@ from ..config import settings
 from ..memory import MemoryManager
 from ..memory.json_utils import coerce_text
 
+# 推理编排（十法协同）；reasoning_coop 模块级仅依赖标准库，导入安全
+from ..agent.reasoning_coop import has_reasoning_marker
+
 # Prompt 编译管线 (v2)
 # 技能系统 (SKILL.md 规范)
 # NOTE: SkillCatalog / SkillLoader / SkillRegistry are imported lazily inside
@@ -198,6 +201,26 @@ def _ensure_desktop():
 
 
 logger = logging.getLogger(__name__)
+
+
+def _maybe_build_reasoning_injection(text: str) -> str:
+    """Build the cooperative reasoning plan for a user turn, or "" when the
+    feature is off / the turn is not an analysis task.
+
+    Lives here (not in api.routes.chat) so IM / desktop / CLI entry points,
+    which never pass through the API SSE route, get the same code-driven
+    reasoning injection on the main chat path. Imported lazily to keep the
+    bootstrap cycle (core <-> agent) tight.
+    """
+    if not text or not text.strip():
+        return ""
+    try:
+        from ..agent.reasoning_coop import build_reasoning_injection
+
+        return build_reasoning_injection(text)
+    except Exception as exc:  # noqa: BLE001 - injection must never break chat
+        logger.debug("[Reasoning] build_reasoning_injection failed: %s", exc)
+        return ""
 
 
 def _resolve_force_tool_policy(intent: Any) -> tuple[int | None, bool]:
@@ -8280,6 +8303,25 @@ class Agent:
             if _cont_guidance:
                 system_prompt += _cont_guidance
 
+        # ── 推理预处理：问题类型打分 → 协同编排 → 注入（主对话路径） ──
+        # chat.py 的注入只覆盖 API SSE 流（经 session_messages 传入）；
+        # IM / 桌面 / CLI 等入口都走本方法。okmem 工作集（规则版十法，
+        # 通道 B）已由 memory 注入层提供，这里补编排骨架（通道 A）。
+        # 若上游 system 消息已含推理标记（API 路径），跳过避免重复注入。
+        _sys_messages = [
+            str(m.get("content", ""))
+            for m in messages
+            if isinstance(m, dict) and m.get("role") == "system"
+        ]
+        if not has_reasoning_marker(system_prompt, *_sys_messages):
+            _reasoning_inject = _maybe_build_reasoning_injection(task_description)
+            if _reasoning_inject:
+                system_prompt += "\n\n" + _reasoning_inject
+                logger.info(
+                    "[Reasoning] plan injected into system prompt (%d chars)",
+                    len(_reasoning_inject),
+                )
+
         base_system_prompt = system_prompt
         _agent_profile_id = "default"
         if session and hasattr(session, "context"):
@@ -9006,6 +9048,16 @@ class Agent:
                 system_prompt += (
                     f"\n\n## Developer: TaskDefinition\n{intent_result.task_definition}\n"
                 )
+
+            # ── 推理预处理（CLI 单任务路径，与主对话路径同逻辑） ──
+            if not has_reasoning_marker(system_prompt):
+                _reasoning_inject = _maybe_build_reasoning_injection(task.description)
+                if _reasoning_inject:
+                    system_prompt += "\n\n" + _reasoning_inject
+                    logger.info(
+                        "[Reasoning] plan injected into system prompt (%d chars)",
+                        len(_reasoning_inject),
+                    )
 
             force_tool_retries, tool_evidence_required = _resolve_force_tool_policy(intent_result)
             if _looks_like_explicit_no_tool_request(task.description):

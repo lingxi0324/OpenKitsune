@@ -414,3 +414,63 @@ def render_plan_prompt(plan: ReasoningPlan) -> str:
 def method_budget(tier: str) -> int:
     """Maximum number of methods a tier is allowed to schedule."""
     return _TIER_BUDGET.get(tier, 1)
+
+
+# 表达要求：让十法在背后运作、不让机械感上台（注入消息每轮追加，
+# 不放进 render_plan_prompt 骨架，以保持骨架 ≤200 字符的紧凑约束）。
+# 规则/经验记忆要求用"场景化叙事句式"转化，而非生硬引用规则编号。
+EXPRESSION_GUIDANCE = (
+    "\n表达要求：结论先出；把依据织入叙述本身，用“我记得…”的自然口吻呼应记忆，"
+    "不机械罗列规则清单；规则与经验用“郎君曾经…，所以我现在会…”的场景句式转化，"
+    "不说“根据记忆X，结论是Y”；编排方法名与步骤不出现。"
+)
+
+_REASONING_MARKERS = ("推理编排", "推理预处理")
+
+
+def has_reasoning_marker(*texts) -> bool:
+    """True when any text already carries the reasoning-injection marker.
+
+    Used by entry points to avoid injecting twice (e.g. the API SSE path injects
+    via session_messages; the main agent path must not repeat it).
+    """
+    joined = "\n".join(text for text in texts if text)
+    return any(marker in joined for marker in _REASONING_MARKERS)
+
+
+def build_reasoning_injection(user_message: str, *, evidence_fn=None) -> str:
+    """Build the reasoning system message injected ahead of the user turn.
+
+    Shared by every conversation entry point (API SSE route and the main agent
+    path), so all of them get the same code-driven plan instead of relying on
+    the model noticing ten method names.
+
+    ``evidence_fn(plan) -> str`` optionally attaches memory-side evidence; the
+    callback is kept out of this module to avoid an okmem dependency here.
+
+    Returns "" when the feature flag is off or the turn is not an analysis
+    task (no method signal and not a complex turn).
+    """
+    try:
+        from ..core.feature_flags import is_enabled
+
+        enabled = is_enabled("reasoning_cooperation_v1")
+    except Exception:
+        enabled = True
+    if not enabled:
+        return ""
+
+    plan = build_plan(user_message)
+    # No method signal usually means the question is not an analysis task;
+    # complex turns (long text / multi-marker / multi-question) still get a
+    # plan so the logic layer is not silently absent on demanding turns.
+    if not plan.signals.get("matched") and not plan.signals.get("complexity"):
+        return ""
+
+    content = render_plan_prompt(plan)
+    content += EXPRESSION_GUIDANCE
+    if evidence_fn:
+        evidence = evidence_fn(plan)
+        if evidence:
+            content += f"\n\n【记忆侧证据】\n{evidence}"
+    return content

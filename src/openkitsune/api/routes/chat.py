@@ -23,7 +23,7 @@ from openkitsune.agent.reasoning_coop import (
     METHOD_BY_ID,
     ReasoningPlan,
     build_plan,
-    render_plan_prompt,
+    build_reasoning_injection,
 )
 from openkitsune.agent.security_actions import execute_controlled_action
 from openkitsune.agent.trusted_paths import grant_session_trust
@@ -34,6 +34,31 @@ from openkitsune.core.context_stats import (
     get_context_snapshot,
     merge_context_snapshot_into_usage,
 )
+
+
+# ── okmem 路径解析（单一事实来源，替代硬编码 E 盘路径） ──
+# 优先级：OPENKITSUNE_OKMEM_HOME（迁移 D 盘后设置）> DEFAULT_OKMEM_HOME（自动探测）> 旧路径兜底。
+def _okmem_brain_root() -> str:
+    """解析 okmem 数据目录根，并确保其可被 import（加入 sys.path）。"""
+    import os as _os
+    import sys as _sys
+
+    try:
+        from openkitsune.memory.okmem_provider import DEFAULT_OKMEM_HOME
+
+        root = _os.environ.get("OPENKITSUNE_OKMEM_HOME") or str(DEFAULT_OKMEM_HOME)
+    except Exception:  # pragma: no cover - 导入失败时兜底旧路径
+        root = _os.environ.get("OPENKITSUNE_OKMEM_HOME") or r"E:\agents\openkitsune-brain"
+    if root and root not in _sys.path:
+        _sys.path.insert(0, root)
+    return root
+
+
+def _okmem_memory_db() -> str:
+    """okmem memory.db 绝对路径（与 okmem_provider 的默认口径一致）。"""
+    from pathlib import Path
+
+    return str(Path(_okmem_brain_root()) / "data" / "okmem" / "memory.db")
 
 
 # ── 推理预处理：问题类型打分 + 协同编排（代码驱动，不是靠 prompt 自觉） ──
@@ -66,56 +91,40 @@ def _detect_reasoning_method(user_message: str) -> dict:
 
 
 def _apply_reasoning_method(method: dict, user_message: str) -> str:
-    """根据推理方法，从记忆中提取对应的推理结果。"""
+    """根据推理方法，从 okmem 记忆中提取对应的推理结果（10 法全覆盖）。
+
+    命名差异：reasoning_coop 的 method_id 为 ``systems_feedback``，
+    okmem world_model 侧函数名为 ``system_feedback_loops``。
+    """
     try:
-        import sys as _sys
-        _brain_root = r"E:\agents\openkitsune-brain"
-        if _brain_root not in _sys.path:
-            _sys.path.insert(0, _brain_root)
-        from okmem.world_model import (
-            abductive_explanations,
-            analyze_causal_chain,
-            build_timeline,
-            first_principles_breakdown,
-        )
+        db = _okmem_memory_db()  # 先解析路径（内部会确保 okmem 可导入）
+        from okmem import world_model as _wm
 
-        db = r"E:\agents\openkitsune-brain\data\okmem\memory.db"
         method_id = method["id"]
-
-        if method_id == "abductive":
-            result = abductive_explanations(db, limit=5)
-            if result:
-                lines = ["最可能的原因/解释："]
-                for i, r in enumerate(result[:5], 1):
-                    lines.append(f"  {i}. {str(r)[:100]}")
-                return "\n".join(lines)
-
-        elif method_id == "causal_chain":
-            result = analyze_causal_chain(db, limit=5)
-            if result:
-                lines = ["因果链条分析："]
-                for i, r in enumerate(result[:5], 1):
-                    lines.append(f"  {i}. {str(r)[:100]}")
-                return "\n".join(lines)
-
-        elif method_id == "timeline":
-            result = build_timeline(db, days=30, limit=8)
-            if result:
-                lines = ["时间线演化："]
-                for i, r in enumerate(result[:8], 1):
-                    lines.append(f"  {i}. {str(r)[:100]}")
-                return "\n".join(lines)
-
-        elif method_id == "first_principles":
-            result = first_principles_breakdown(db, limit=5)
-            if result:
-                lines = ["第一性原理拆解："]
-                for i, r in enumerate(result[:5], 1):
-                    lines.append(f"  {i}. {str(r)[:100]}")
-                return "\n".join(lines)
-
-        # 其他方法如果没有实现，返回空（不阻塞主流程）
-        return ""
+        # (标题, 提取函数)；perspective_view 返回 str，包成 list 统一处理
+        _handlers: dict = {
+            "abductive": ("最可能的原因/解释：", lambda: _wm.abductive_explanations(db, limit=5)),
+            "causal_chain": ("因果链条分析：", lambda: _wm.analyze_causal_chain(db, limit=5)),
+            "inductive": ("归纳出的规律/模式：", lambda: _wm.inductive_patterns(db, min_support=2, limit=5)),
+            "analogical": ("类比映射：", lambda: _wm.analogical_mappings(db, limit=5)),
+            "systems_feedback": ("系统反馈回路：", lambda: _wm.system_feedback_loops(db, limit=3)),
+            "first_principles": ("第一性原理拆解：", lambda: _wm.first_principles_breakdown(db, limit=5)),
+            "timeline": ("时间线演化：", lambda: _wm.build_timeline(db, days=30, limit=8)),
+            "dialectic": ("辩证综合（正→反→合）：", lambda: _wm.dialectic_synthesis(db, limit=3)),
+            "deductive": ("演绎推导：", lambda: _wm.deductive_inference(db, limit=3)),
+            "perspective": ("多视角代入：", lambda: [_wm.perspective_view(db, limit=3)]),
+        }
+        handler = _handlers.get(method_id)
+        if handler is None:
+            return ""
+        title, fn = handler
+        result = fn()
+        if not result:
+            return ""
+        lines = [title]
+        for i, r in enumerate(result[:5], 1):
+            lines.append(f"  {i}. {str(r)[:100]}")
+        return "\n".join(lines)
 
     except Exception as e:
         logger.debug(f"[Reasoning] {method['name']} failed: {e}")
@@ -138,28 +147,17 @@ def _reasoning_evidence(plan: ReasoningPlan, user_message: str) -> str:
 
 
 def _build_reasoning_injection(user_message: str) -> str:
-    """Build the reasoning system message injected ahead of the user turn."""
-    plan = _build_reasoning_plan(user_message)
-    if plan is None:
-        method = _detect_reasoning_method(user_message)
-        evidence = _apply_reasoning_method(method, user_message)
-        if not evidence:
-            return ""
-        return (
-            f"【推理预处理结果 - {method['name']}】\n{evidence}\n\n"
-            "（以上是系统根据你的问题类型自动执行的推理分析，请基于这些结果回答用户的问题。）"
-        )
+    """Build the reasoning system message (API SSE path).
 
-    # No method signal means the question is not an analysis task; injecting a
-    # reasoning skeleton would only cost context and steer a plain reply.
-    if not plan.signals.get("matched"):
-        return ""
+    Delegates to the shared builder in reasoning_coop so the main agent path
+    and this route produce the same code-driven plan; okmem memory evidence
+    is attached via a closure to keep the shared module okmem-free.
+    """
 
-    content = render_plan_prompt(plan)
-    evidence = _reasoning_evidence(plan, user_message)
-    if evidence:
-        content += f"\n\n【记忆侧证据】\n{evidence}"
-    return content
+    def _evidence(plan: ReasoningPlan) -> str:
+        return _reasoning_evidence(plan, user_message)
+
+    return build_reasoning_injection(user_message, evidence_fn=_evidence)
 
 
 from openkitsune.core.engine_bridge import engine_stream, is_dual_loop, to_engine
@@ -1679,10 +1677,7 @@ async def _stream_chat(
                     # ── 参考 xiaozhi：每轮对话自动查询记忆，注入世界状态上下文 ──
                     logger.info(f"[Injection] Entering injection block, session_messages_history len={len(session_messages_history)}")
                     try:
-                        import sys as _sys
-                        _brain_root = r"E:\agents\openkitsune-brain"
-                        if _brain_root not in _sys.path:
-                            _sys.path.insert(0, _brain_root)
+                        _okmem_brain_root()  # 解析 okmem 根并确保可导入
 
                         # 0. 推理预处理：问题类型打分 → 协同编排 → 注入（代码驱动）
                         _user_msg = chat_request.message or ""
@@ -1697,7 +1692,7 @@ async def _stream_chat(
 
                         # 1. 注入世界状态
                         from okmem.world_model import get_world_state_cached
-                        _db = r"E:\agents\openkitsune-brain\data\okmem\memory.db"
+                        _db = _okmem_memory_db()
                         _world = get_world_state_cached(_db, user_input=chat_request.message or "")
                         if _world and len(_world) > 50:
                             _ctx_msg = {
