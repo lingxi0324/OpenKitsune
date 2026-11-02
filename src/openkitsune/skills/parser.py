@@ -52,6 +52,15 @@ _GLOBAL_BODY_CACHE_MAX = 2000
 _FRONTMATTER_PATTERN = re.compile(r"^---\s*\n(.*?)\n---\s*\n(.*)$", re.DOTALL)
 
 
+def _as_optional_text(value) -> str:
+    """把 frontmatter 值转成去空白的字符串，非法值降级为空串。"""
+    if value is None:
+        return ""
+    if isinstance(value, (dict, list)):
+        return ""
+    return str(value).strip()
+
+
 def _global_cache_get(key: _ParseCacheKey) -> "ParsedSkill | None":
     with _GLOBAL_PARSE_CACHE_LOCK:
         return _GLOBAL_PARSE_CACHE.get(key)
@@ -208,6 +217,16 @@ class SkillMetadata:
     # 每个元素: {"key": str, "label": str, "type": "text"|"secret"|"number"|"select"|"bool",
     #            "required": bool, "help": str, "default": Any, "options": list, "min": num, "max": num}
     config: list[dict] = field(default_factory=list)
+
+    # 插件化声明（兼容 XiaoZhi SKILL.md 插件规范，仅做元数据与配置）
+    permissions: list[str] = field(default_factory=list)
+    events: list[dict] = field(default_factory=list)  # [{"name": str, "priority": int}]
+    # [{"name","type","endpoint","description","parameters"}]
+    tools: list[dict] = field(default_factory=list)
+    views: list[dict] = field(default_factory=list)  # [{"name","title","entry"}]
+    config_schema: str = ""  # 可选：config schema 文件相对路径，默认 config_schema.json
+    homepage: str = ""
+    icon: str = ""
 
     # --- F1: 新增 9 个 frontmatter 字段 ---
     when_to_use: str = ""
@@ -651,6 +670,17 @@ class SkillParser:
 
         approval_class = self._parse_approval_class(data, path)
 
+        # 插件化声明：条目非法时跳过并告警，绝不因此让整个技能解析失败
+        permissions = self._parse_plugin_permissions(
+            data.get("permissions", data.get("permission")), path
+        )
+        events = self._parse_plugin_events(data.get("events"), path)
+        tools = self._parse_plugin_tools(data.get("tools"), path)
+        views = self._parse_plugin_views(data.get("views"), path)
+        config_schema = data.get("config_schema")
+        homepage = data.get("homepage")
+        icon = data.get("icon")
+
         return SkillMetadata(
             name=name,
             description=description.strip(),
@@ -670,6 +700,13 @@ class SkillParser:
             python_env=python_env,
             python_dependencies=python_dependencies,
             config=config,
+            permissions=permissions,
+            events=events,
+            tools=tools,
+            views=views,
+            config_schema=_as_optional_text(config_schema),
+            homepage=_as_optional_text(homepage),
+            icon=_as_optional_text(icon),
             when_to_use=when_to_use,
             keywords=keywords,
             arguments=arguments,
@@ -743,6 +780,108 @@ class SkillParser:
             )
             return None
         return chosen
+
+    @staticmethod
+    def _plugin_objects(raw, path: Path, field_name: str) -> list[dict]:
+        """把插件声明规范化为对象列表；非法条目跳过并告警。"""
+        if raw is None:
+            return []
+        if isinstance(raw, dict):
+            return [raw]
+        if not isinstance(raw, list):
+            logger.warning("SKILL.md %s: '%s' must be a list of objects; ignored", path, field_name)
+            return []
+        objects: list[dict] = []
+        for item in raw:
+            if isinstance(item, dict):
+                objects.append(item)
+            else:
+                logger.warning(
+                    "SKILL.md %s: skipping non-object '%s' entry: %r", path, field_name, item
+                )
+        return objects
+
+    @staticmethod
+    def _parse_plugin_permissions(raw, path: Path) -> list[str]:
+        """解析 permissions：支持字符串（逗号/空白分隔）或字符串列表。"""
+        if raw is None:
+            return []
+        if isinstance(raw, str):
+            return [part for part in re.split(r"[,\s]+", raw.strip()) if part]
+        if not isinstance(raw, list):
+            logger.warning("SKILL.md %s: 'permissions' must be a list; ignored", path)
+            return []
+        permissions: list[str] = []
+        for item in raw:
+            if isinstance(item, str):
+                value = item.strip()
+                if value:
+                    permissions.append(value)
+            else:
+                logger.warning("SKILL.md %s: skipping non-string permission: %r", path, item)
+        return permissions
+
+    @classmethod
+    def _parse_plugin_events(cls, raw, path: Path) -> list[dict]:
+        events: list[dict] = []
+        for obj in cls._plugin_objects(raw, path, "events"):
+            name = _as_optional_text(obj.get("name"))
+            if not name:
+                logger.warning("SKILL.md %s: skipping event without name: %r", path, obj)
+                continue
+            priority_raw = obj.get("priority", 0)
+            try:
+                priority = int(priority_raw)
+            except (TypeError, ValueError):
+                logger.warning(
+                    "SKILL.md %s: invalid event priority %r, defaulting to 0", path, priority_raw
+                )
+                priority = 0
+            events.append({"name": name, "priority": priority})
+        return events
+
+    @classmethod
+    def _parse_plugin_tools(cls, raw, path: Path) -> list[dict]:
+        tools: list[dict] = []
+        for obj in cls._plugin_objects(raw, path, "tools"):
+            name = _as_optional_text(obj.get("name"))
+            if not name:
+                logger.warning("SKILL.md %s: skipping tool without name: %r", path, obj)
+                continue
+            description = _as_optional_text(obj.get("description")) or name
+            parameters = obj.get("parameters")
+            if parameters is not None and not isinstance(parameters, dict):
+                logger.warning(
+                    "SKILL.md %s: tool '%s' parameters must be a JSON object; ignored", path, name
+                )
+                parameters = None
+            tools.append(
+                {
+                    "name": name,
+                    "type": _as_optional_text(obj.get("type")).lower(),
+                    "endpoint": _as_optional_text(obj.get("endpoint")),
+                    "description": description,
+                    "parameters": parameters,
+                }
+            )
+        return tools
+
+    @classmethod
+    def _parse_plugin_views(cls, raw, path: Path) -> list[dict]:
+        views: list[dict] = []
+        for obj in cls._plugin_objects(raw, path, "views"):
+            name = _as_optional_text(obj.get("name"))
+            if not name:
+                logger.warning("SKILL.md %s: skipping view without name: %r", path, obj)
+                continue
+            views.append(
+                {
+                    "name": name,
+                    "title": _as_optional_text(obj.get("title")) or name,
+                    "entry": _as_optional_text(obj.get("entry")),
+                }
+            )
+        return views
 
     def parse_directory(self, skill_dir: Path) -> ParsedSkill:
         """

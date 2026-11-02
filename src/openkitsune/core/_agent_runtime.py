@@ -2233,6 +2233,47 @@ class Agent:
                 logger.info(f"Unmapped stale skill tool: {tool_name}")
 
         self._skill_tool_names = current_skill_tools
+        self._sync_skill_plugins()
+
+    def _sync_skill_plugins(self) -> None:
+        """把 SKILL.md 插件声明接入 hooks / 动态工具。
+
+        在技能加载与刷新（``propagate_skill_change``）后调用，任何失败都只记
+        调试日志，绝不阻断 Agent 启动或技能刷新。
+        """
+        try:
+            from ..skills.plugin_bridge import (
+                get_dynamic_tool_catalog,
+                sync_skill_plugin_tools,
+                sync_skill_plugins,
+            )
+
+            skills = list(getattr(self.skill_loader, "loaded_skills", []) or [])
+            if not skills:
+                return
+
+            plugin_manager = getattr(self, "_plugin_manager", None)
+            hook_registry = getattr(plugin_manager, "hook_registry", None)
+            sync_skill_plugins(
+                skills,
+                hook_registry=hook_registry,
+                tool_catalog=self.tool_catalog,
+            )
+            # 工具定义进入 ToolCatalog；处理器注册表决定工具能否真正执行。
+            sync_skill_plugin_tools(skills, self.handler_registry)
+
+            for name, tool_def in get_dynamic_tool_catalog().definitions().items():
+                if any(item.get("name") == name for item in self._tools):
+                    continue
+                self._tools.append(
+                    {
+                        key: tool_def[key]
+                        for key in ("name", "description", "input_schema", "category")
+                        if key in tool_def
+                    }
+                )
+        except Exception as e:
+            logger.debug("同步技能插件事件/工具失败: %s", e, exc_info=True)
 
     @staticmethod
     def notify_pools_skills_changed() -> None:

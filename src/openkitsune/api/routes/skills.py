@@ -120,6 +120,46 @@ def _resolve_agent(request: Request):
     return getattr(agent, "_local_agent", None)
 
 
+def _skill_config_path() -> Path:
+    """返回技能配置持久化文件 data/skill_configs.json 的路径。"""
+    try:
+        from openkitsune.config import settings
+
+        return Path(settings.project_root) / "data" / "skill_configs.json"
+    except Exception:
+        return Path.cwd() / "data" / "skill_configs.json"
+
+
+def _read_skill_configs() -> dict:
+    """读取已持久化的技能配置；失败时返回空字典。"""
+    from openkitsune.utils.atomic_io import read_json_safe
+
+    data = read_json_safe(_skill_config_path())
+    return data if isinstance(data, dict) else {}
+
+
+def _find_parsed_skill(request: Request, name: str, base_path: Path):
+    """按 skill_id 或 name 查找 ParsedSkill（优先 Agent loader，再共享 loader）。"""
+    actual_agent = _resolve_agent(request)
+    if actual_agent:
+        loader = getattr(actual_agent, "skill_loader", None)
+        if loader:
+            try:
+                skill = loader.get_skill(name)
+            except Exception:
+                skill = None
+            if skill is not None:
+                return skill
+
+    loader = _get_content_loader(base_path)
+    if loader is not None:
+        try:
+            return loader.get_skill(name)
+        except Exception:
+            return None
+    return None
+
+
 def _extract_json_object(text: str) -> dict:
     """Extract a JSON object from plain or fenced LLM output."""
     raw = (text or "").strip()
@@ -315,6 +355,9 @@ async def _build_skills_list_response(request: Request) -> dict:
         }
     )
     skills = []
+    from openkitsune.skills.plugin_spec import build_plugin_manifest, has_plugin_meta
+
+    stored_configs = _read_skill_configs()
     for skill in all_skills:
         config = None
         parsed = getattr(skill, "_parsed_skill", None)
@@ -323,6 +366,28 @@ async def _build_skills_list_response(request: Request) -> dict:
 
         is_system = bool(skill.system)
         sid = getattr(skill, "skill_id", skill.name)
+
+        # 插件摘要：不携带配置值，避免 secret 出现在列表接口
+        plugin_summary = None
+        metadata = getattr(parsed, "metadata", None) if parsed else None
+        if metadata is not None and has_plugin_meta(metadata):
+            skill_dir = None
+            raw_path = getattr(skill, "skill_path", None)
+            if raw_path:
+                path_obj = Path(raw_path)
+                skill_dir = path_obj.parent if path_obj.name.upper() == "SKILL.MD" else path_obj
+            if skill_dir is None:
+                skill_dir = getattr(parsed, "skill_dir", None)
+            stored = stored_configs.get(str(sid))
+            plugin_summary = build_plugin_manifest(
+                metadata,
+                skill_dir,
+                stored if isinstance(stored, dict) else {},
+                skill_id=str(sid),
+            )
+            if plugin_summary is not None:
+                plugin_summary["config"] = None
+
         is_enabled = is_system or effective_allowlist is None or sid in effective_allowlist
 
         relative_path = None
@@ -372,6 +437,7 @@ async def _build_skills_list_response(request: Request) -> dict:
                     "reload_required": bool(runtime_state.get("reload_required", False)),
                     "update_policy": runtime_state.get("update_policy", "disk-only"),
                 },
+                **({"plugin": plugin_summary} if plugin_summary is not None else {}),
             }
         )
 
@@ -807,6 +873,72 @@ async def apply_skill_organization(request: Request):
     }
 
 
+@router.get("/api/skills/plugin")
+async def get_skill_plugin(request: Request, name: str = ""):
+    """读取技能插件清单（含遮罩后的配置值）。
+
+    - 400：缺少 name
+    - 404：技能不存在，或技能未声明插件元数据
+    """
+    name = (name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="name is required")
+
+    try:
+        from openkitsune.config import settings
+
+        base_path = Path(settings.project_root)
+    except Exception:
+        base_path = Path.cwd()
+
+    from openkitsune.skills.plugin_spec import build_plugin_manifest, has_plugin_meta
+
+    skill = _find_parsed_skill(request, name, base_path)
+    metadata = getattr(skill, "metadata", None) if skill is not None else None
+    if metadata is None:
+        raise HTTPException(404, f"Skill '{name}' not found")
+    if not has_plugin_meta(metadata):
+        raise HTTPException(404, f"Skill '{name}' 未声明插件元数据")
+
+    stored = _read_skill_configs().get(name)
+    manifest = build_plugin_manifest(
+        metadata,
+        getattr(skill, "skill_dir", None),
+        stored if isinstance(stored, dict) else {},
+        skill_id=name,
+    )
+    if manifest is None:
+        raise HTTPException(404, f"Skill '{name}' 未声明插件元数据")
+
+    from openkitsune.skills.plugin_bridge import active_skill_events, active_skill_tools
+
+    skill_dir = getattr(skill, "skill_dir", None)
+    runtime_id = Path(skill_dir).name if skill_dir else name
+    return {
+        "plugin": manifest,
+        "active_events": active_skill_events(runtime_id),
+        "active_tools": active_skill_tools(runtime_id),
+    }
+
+
+@router.get("/api/skills/events")
+async def get_skill_events(name: str = "", limit: int = 50):
+    """返回技能插件最近收到的事件（有界环形缓冲，最多 200 条）。
+
+    ``name`` 为空时返回所有技能的事件；``limit`` 自动收敛到 1..200。
+    """
+    from openkitsune.skills.plugin_bridge import get_skill_plugin_recorder
+
+    try:
+        clamped = max(1, min(int(limit), 200))
+    except (TypeError, ValueError):
+        clamped = 50
+    events = get_skill_plugin_recorder().recent(
+        limit=clamped, skill_id=(name or "").strip() or None
+    )
+    return {"count": len(events), "events": events}
+
+
 @router.post("/api/skills/config")
 async def update_skill_config(request: Request):
     """Persist skill configuration to data/skill_configs.json."""
@@ -817,12 +949,7 @@ async def update_skill_config(request: Request):
     if not skill_name:
         raise HTTPException(status_code=400, detail="skill_name is required")
 
-    try:
-        from openkitsune.config import settings
-
-        config_file = settings.project_root / "data" / "skill_configs.json"
-    except Exception:
-        config_file = Path.cwd() / "data" / "skill_configs.json"
+    config_file = _skill_config_path()
 
     from openkitsune.utils.atomic_io import atomic_json_write, read_json_safe
 
@@ -830,10 +957,48 @@ async def update_skill_config(request: Request):
     if not isinstance(existing, dict):
         existing = {}
 
+    # 声明了 config_schema 的技能先按 Schema 校验，并保留旧密钥
+    schema = None
+    try:
+        from openkitsune.config import settings
+
+        base_path = Path(settings.project_root)
+    except Exception:
+        base_path = Path.cwd()
+
+    from openkitsune.skills.plugin_spec import (
+        load_plugin_schema,
+        mask_plugin_config,
+        merge_secret_placeholders,
+        validate_plugin_config,
+    )
+
+    target = _find_parsed_skill(request, str(skill_name), base_path)
+    metadata = getattr(target, "metadata", None) if target is not None else None
+    if metadata is not None:
+        schema, schema_error = load_plugin_schema(getattr(target, "skill_dir", None), metadata)
+        if schema is None and schema_error and getattr(metadata, "config_schema", ""):
+            raise HTTPException(status_code=400, detail=schema_error)
+
+    if schema is not None:
+        if not isinstance(config_values, dict):
+            raise HTTPException(status_code=400, detail="config 必须为 JSON 对象")
+        normalized, error = validate_plugin_config(schema, config_values)
+        if error:
+            raise HTTPException(status_code=400, detail=error)
+        previous = existing.get(skill_name)
+        merge_secret_placeholders(
+            schema, normalized, previous if isinstance(previous, dict) else {}
+        )
+        config_values = normalized
+
     existing[skill_name] = config_values
     atomic_json_write(config_file, existing)
 
-    return {"status": "ok", "skill": skill_name, "config": config_values}
+    result_config = (
+        mask_plugin_config(schema, config_values) if schema is not None else config_values
+    )
+    return {"status": "ok", "skill": skill_name, "config": result_config}
 
 
 @router.post("/api/skills/install")
