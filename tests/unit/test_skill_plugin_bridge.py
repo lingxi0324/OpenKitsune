@@ -401,6 +401,32 @@ def test_tool_sync_registers_handler_registry(tmp_path: Path):
     assert registry.handlers["skill_plugin"] is not None
 
 
+def test_handler_only_registry_registers_after_catalog_sync(tmp_path: Path):
+    """目录同步后，再给没有 has_tool 的处理器注册表补注册分发函数。"""
+
+    class HandlerOnlyRegistry:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, list[str]]] = []
+
+        def register(self, handler_name: str, handler, tool_names=None) -> None:
+            self.calls.append((handler_name, list(tool_names or [])))
+
+    skill = _skill(
+        tmp_path,
+        "tool-skill-e",
+        tools=[_http_tool("plugin_demo_e2")],
+        permissions=["http"],
+    )
+    sync_skill_plugin_tools([skill], FakeCatalog())
+
+    registry = HandlerOnlyRegistry()
+    result = sync_skill_plugin_tools([skill], registry)
+
+    assert registry.calls == [("skill_plugin", ["plugin_demo_e2"])]
+    assert result["registered"] == []
+    assert result["skipped"][0]["reason"] == "已注册"
+
+
 def test_active_skill_events_lists_subscriptions(tmp_path: Path):
     registry = FakeHookRegistry()
     sync_skill_plugin_hooks(

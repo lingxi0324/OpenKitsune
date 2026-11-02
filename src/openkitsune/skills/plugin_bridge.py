@@ -407,6 +407,9 @@ _DYNAMIC_CATALOG = DynamicToolCatalog()
 
 _TOOL_HANDLERS: dict[str, Callable] = {}
 _TOOL_OWNERS: dict[str, str] = {}
+# 已把分发函数注册进 SystemHandlerRegistry 的工具；目录注册与处理器注册
+# 可能来自两次不同调用（ToolCatalog / HandlerRegistry），需要分别去重。
+_HANDLER_REGISTRATIONS: set[str] = set()
 
 
 def get_dynamic_tool_catalog() -> DynamicToolCatalog:
@@ -472,6 +475,25 @@ def sync_skill_plugin_tools(skills: Any, catalog: Any = None) -> dict[str, list]
             elif owner == skill_id:
                 exists = True
             if exists:
+                # 目录里已有该工具时，仍要确保 SystemHandlerRegistry 拿到分发函数，
+                # 否则工具对模型可见、真正调用却报“未注册处理器”。
+                if callable(register) and name not in _HANDLER_REGISTRATIONS:
+                    try:
+                        register(
+                            _PLUGIN_HANDLER_NAME,
+                            _dispatch_plugin_tool,
+                            tool_names=[name],
+                        )
+                        _HANDLER_REGISTRATIONS.add(name)
+                    except Exception as exc:
+                        skipped.append(
+                            {
+                                "skill_id": skill_id,
+                                "tool": name,
+                                "reason": f"处理器注册失败: {exc}",
+                            }
+                        )
+                        continue
                 reason = "已注册" if owner == skill_id else "工具名已存在"
                 skipped.append({"skill_id": skill_id, "tool": name, "reason": reason})
                 continue
@@ -489,6 +511,7 @@ def sync_skill_plugin_tools(skills: Any, catalog: Any = None) -> dict[str, list]
                         _dispatch_plugin_tool,
                         tool_names=[name],
                     )
+                    _HANDLER_REGISTRATIONS.add(name)
             except Exception as exc:
                 skipped.append({"skill_id": skill_id, "tool": name, "reason": f"注册失败: {exc}"})
                 continue
