@@ -246,7 +246,9 @@ dev = [
     "pytest>=9.0.0,<10",
     "pytest-asyncio>=1.4.0,<2",
     "pytest-cov>=6.0.0",
-    "ruff>=0.1.9",
+    # Pinned: CI runs `ruff format --check`, so the formatter that produced the
+    # committed style must be the same one that verifies it.
+    "ruff==0.17.1",
     "mypy>=1.8.0",
     "pyright>=1.1.0",
 ]
@@ -415,6 +417,13 @@ disallow_any_generics = false
 warn_return_any = false
 warn_unused_ignores = true
 no_implicit_optional = true
+ignore_errors = false
+
+# Phase 1 layering: the legacy backlog stays exempt until it is burned down
+# package by package.  Modules in the second block below are really checked
+# (no ignore_errors, untyped bodies included, no disabled error codes).
+[[tool.mypy.overrides]]
+module = ["openkitsune.*"]
 ignore_errors = true
 disable_error_code = [
     "attr-defined",
@@ -422,6 +431,20 @@ disable_error_code = [
     "no-any-return",
     "union-attr",
 ]
+
+[[tool.mypy.overrides]]
+module = [
+    "openkitsune.config",
+    "openkitsune.llm",
+    "openkitsune.llm.*",
+    "openkitsune.tools.definitions",
+    "openkitsune.tools.definitions.*",
+    "openkitsune.utils",
+    "openkitsune.utils.*",
+]
+ignore_errors = false
+check_untyped_defs = true
+disable_error_code = []
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
