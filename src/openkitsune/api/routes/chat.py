@@ -29,11 +29,6 @@ from openkitsune.agent.security_actions import execute_controlled_action
 from openkitsune.agent.trusted_paths import grant_session_trust
 from openkitsune.core.ask_user_context import AskUserReplyContext
 from openkitsune.core.confirmation_state import ConfirmationDecision, get_confirmation_store
-from openkitsune.core.context_stats import (
-    context_snapshot_from_dict,
-    get_context_snapshot,
-    merge_context_snapshot_into_usage,
-)
 
 
 # ── okmem 路径解析（单一事实来源，替代硬编码 E 盘路径） ──
@@ -105,10 +100,16 @@ def _apply_reasoning_method(method: dict, user_message: str) -> str:
         _handlers: dict = {
             "abductive": ("最可能的原因/解释：", lambda: _wm.abductive_explanations(db, limit=5)),
             "causal_chain": ("因果链条分析：", lambda: _wm.analyze_causal_chain(db, limit=5)),
-            "inductive": ("归纳出的规律/模式：", lambda: _wm.inductive_patterns(db, min_support=2, limit=5)),
+            "inductive": (
+                "归纳出的规律/模式：",
+                lambda: _wm.inductive_patterns(db, min_support=2, limit=5),
+            ),
             "analogical": ("类比映射：", lambda: _wm.analogical_mappings(db, limit=5)),
             "systems_feedback": ("系统反馈回路：", lambda: _wm.system_feedback_loops(db, limit=3)),
-            "first_principles": ("第一性原理拆解：", lambda: _wm.first_principles_breakdown(db, limit=5)),
+            "first_principles": (
+                "第一性原理拆解：",
+                lambda: _wm.first_principles_breakdown(db, limit=5),
+            ),
             "timeline": ("时间线演化：", lambda: _wm.build_timeline(db, days=30, limit=8)),
             "dialectic": ("辩证综合（正→反→合）：", lambda: _wm.dialectic_synthesis(db, limit=3)),
             "deductive": ("演绎推导：", lambda: _wm.deductive_inference(db, limit=3)),
@@ -163,177 +164,41 @@ def _build_reasoning_injection(user_message: str) -> str:
 from openkitsune.core.engine_bridge import engine_stream, is_dual_loop, to_engine
 
 from ..schemas import (
-    AttachmentInfo,
     ChatAnswerRequest,
     ChatAttachmentRecord,
     ChatControlRequest,
     ChatRequest,
 )
+from .chat_background_save import _schedule_background_save
+from .chat_events import (
+    _append_unique_artifacts,
+    _extract_artifact_events,
+    _extract_mcp_call,
+    _extract_org_structure_change,
+    _extract_source_used,
+    _strip_org_structure_marker,
+)
+from .chat_message_payload import build_assistant_message_meta, resolve_assistant_text
+from .chat_session_context import (
+    _bootstrap_working_directory,
+    _chat_endpoint_names,
+    _chat_startup_error_response,
+    _history_attachments_from_request,
+    _should_emit_resume_task_idle,
+    _should_replace_context_usage,
+)
+from .chat_todo_projection import (
+    _attach_todo_snapshot_meta,
+    _complete_active_todo_after_final_answer,
+    _observe_progress_event_journal,
+    _observe_todo_snapshot_event,
+)
+from .chat_usage_projection import collect_turn_usage
 from .conversation_lifecycle import get_lifecycle_manager
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-
-def _should_replace_context_usage(
-    previous: dict[str, Any] | None,
-    incoming: dict[str, Any],
-) -> bool:
-    """Keep provider usage authoritative within the same request iteration."""
-    if not isinstance(previous, dict):
-        return True
-    previous_scope = str(previous.get("context_scope_id") or "")
-    incoming_scope = str(incoming.get("context_scope_id") or "")
-    if previous_scope and incoming_scope and previous_scope != incoming_scope:
-        return True
-    previous_provider = (
-        previous.get("source") == "provider" and previous.get("usage_estimated") is not True
-    )
-    incoming_provider = (
-        incoming.get("source") == "provider" and incoming.get("usage_estimated") is not True
-    )
-    if previous_provider and not incoming_provider:
-        return False
-    previous_updated = float(previous.get("updated_at") or 0)
-    incoming_updated = float(incoming.get("updated_at") or 0)
-    return incoming_provider or incoming_updated >= previous_updated
-
-
-def _bootstrap_working_directory(
-    request: Request,
-    body: ChatRequest,
-    session_manager: object | None,
-):
-    """Create/validate the immutable conversation root before streaming starts."""
-    if session_manager is None or not body.conversation_id:
-        return None
-    requested: str | None = None
-    try:
-        from ...core.feature_flags import is_enabled
-
-        enabled = is_enabled("session_working_directory_v1")
-    except Exception:
-        enabled = True
-    if enabled and body.working_directory:
-        from ..working_directories import authorize_working_directory
-
-        requested = str(authorize_working_directory(request, body.working_directory))
-
-    existing = session_manager.get_session(
-        channel="desktop",
-        chat_id=body.conversation_id,
-        user_id="desktop_user",
-        create_if_missing=False,
-    )
-    if existing is not None and requested:
-        from ...core.working_directory import session_working_directory
-
-        if session_working_directory(existing) != __import__("pathlib").Path(requested):
-            raise HTTPException(status_code=409, detail="working_directory_locked")
-    session = existing or session_manager.get_session(
-        channel="desktop",
-        chat_id=body.conversation_id,
-        user_id="desktop_user",
-        create_if_missing=True,
-        working_directory=requested,
-    )
-    if session is not None:
-        from ..working_directories import resolve_chat_attachments
-
-        resolve_chat_attachments(body.attachments, session)
-    return session
-
-
-def _history_attachments_from_request(
-    attachments: list[AttachmentInfo] | None,
-) -> list[dict[str, Any]]:
-    return [att.to_chat_attachment_dict() for att in attachments or []]
-
-
-def _session_for_desktop(
-    session_manager: object | None,
-    conversation_id: str,
-    *,
-    create_if_missing: bool = True,
-):
-    if not session_manager or not conversation_id:
-        return None
-    try:
-        return session_manager.get_session(
-            channel="desktop",
-            chat_id=conversation_id,
-            user_id="desktop_user",
-            create_if_missing=create_if_missing,
-        )
-    except Exception:
-        return None
-
-
-def _chat_startup_error_response(
-    exc: Exception,
-    *,
-    conversation_id: str,
-    request_id: str,
-    stage: str,
-) -> JSONResponse:
-    """Return a structured pre-stream error instead of FastAPI's bare 500 page."""
-    logger.exception(
-        "[Chat API] Pre-stream startup failed stage=%s conv=%s request=%s",
-        stage,
-        conversation_id,
-        request_id,
-    )
-    detail = str(exc)[:300] if str(exc) else type(exc).__name__
-    return JSONResponse(
-        status_code=503,
-        content={
-            "error": "chat_startup_failed",
-            "stage": stage,
-            "conversation_id": conversation_id,
-            "request_id": request_id,
-            "retryable": True,
-            "message": "聊天服务启动本轮回复时遇到临时异常，消息没有丢失。请稍后重试，或切换一个可用的模型端点。",
-            "hint": "如果后端健康但仍反复出现，请检查模型端点网络、API Key 或当前端点是否可用。",
-            "detail": detail,
-        },
-    )
-
-
-def _chat_endpoint_names() -> set[str]:
-    """Return configured main-chat endpoint names.
-
-    Compiler/STT endpoints are intentionally excluded here: they can validate
-    API keys or support prompt compilation, but they cannot serve chat turns.
-    """
-    try:
-        from openkitsune.api.routes.config import _get_endpoint_manager
-
-        mgr = _get_endpoint_manager()
-        return {
-            str(ep.get("name"))
-            for ep in (mgr.list_endpoints("endpoints") or [])
-            if ep.get("name") and ep.get("enabled", True)
-        }
-    except Exception as exc:
-        logger.warning("[Chat API] Failed to inspect chat endpoints: %s", exc)
-        return set()
-
-
-def _should_emit_resume_task_idle(
-    *,
-    busy: bool,
-    terminal_seen: bool,
-    seconds_since_event: float,
-) -> bool:
-    """Whether ``/api/chat/resume`` may close with synthetic task_idle.
-
-    Busy state alone is not a completion signal: the lifecycle lease can be
-    released by stale cleanup, explicit cancel, or background handoff.  Resume
-    only uses synthetic ``done`` after the SSE session itself has observed a
-    real terminal event for the current turn.
-    """
-    return (not busy) and terminal_seen and seconds_since_event > 1.0
 
 
 def _format_controlled_action_result(
@@ -355,116 +220,6 @@ def _format_controlled_action_result(
         f"原始请求：{original_message}\n\n"
         f"结果：\n```json\n{json.dumps(result, ensure_ascii=False, indent=2)}\n```"
     )
-
-
-def _observe_todo_snapshot_event(current: dict | None, event: dict) -> dict | None:
-    """Fold one progress event into the latest todo snapshot.
-
-    Kept as a compatibility wrapper for tests and older call sites; the
-    persisted source of truth is now the progress-event journal.
-    """
-    from ..message_parts import append_progress_event, project_progress_events_to_todo
-
-    journal: list[dict] = []
-    if isinstance(current, dict):
-        journal = append_progress_event(journal, {"type": "todo_created", "plan": current})
-    journal = append_progress_event(journal, event)
-    return project_progress_events_to_todo(journal) or current
-
-
-def _observe_progress_event_journal(current: list[dict] | None, event: dict) -> list[dict]:
-    """Append a progress SSE event to this turn's persisted event journal."""
-    from ..message_parts import append_progress_event
-
-    return append_progress_event(current, event)
-
-
-def _attach_todo_snapshot_meta(
-    meta: dict,
-    *,
-    conversation_id: str,
-    todo_snapshot: dict | None,
-    progress_events: list[dict] | None = None,
-) -> None:
-    """Attach progress journal and latest todo projection to assistant metadata."""
-    try:
-        from ..message_parts import (
-            normalize_progress_events,
-            project_progress_events_to_todo,
-            serialize_plan_to_chat_todo,
-        )
-
-        journal = normalize_progress_events(progress_events)
-        snapshot = project_progress_events_to_todo(journal)
-        if snapshot is None and isinstance(todo_snapshot, dict):
-            snapshot = serialize_plan_to_chat_todo(todo_snapshot)
-        if not (snapshot and snapshot.get("steps")):
-            from ...tools.handlers.plan import get_todo_handler_for_session, has_active_todo
-
-            if conversation_id and has_active_todo(conversation_id):
-                handler = get_todo_handler_for_session(conversation_id)
-                plan = handler.get_plan_for(conversation_id) if handler else None
-                snapshot = serialize_plan_to_chat_todo(plan)
-                if snapshot and not journal:
-                    journal = normalize_progress_events(
-                        [{"type": "todo_created", "plan": snapshot, "restored": True}]
-                    )
-        if journal:
-            meta["progress_events"] = journal
-        if snapshot and snapshot.get("steps"):
-            meta["todo"] = snapshot
-    except Exception:
-        pass
-
-
-def _complete_active_todo_after_final_answer(
-    conversation_id: str,
-    todo_snapshot: dict | None,
-    progress_events: list[dict] | None,
-) -> tuple[dict | None, list[dict]]:
-    """Finalize an active todo when a normal visible assistant answer ends the turn."""
-    next_events = list(progress_events or [])
-    if not conversation_id:
-        return todo_snapshot, next_events
-
-    try:
-        from ...tools.handlers.plan import (
-            complete_todo_after_final_answer,
-            get_active_plan_id,
-            get_todo_handler_for_session,
-            has_active_todo,
-        )
-        from ..message_parts import serialize_plan_to_chat_todo
-
-        if not has_active_todo(conversation_id):
-            return todo_snapshot, next_events
-
-        plan_id = get_active_plan_id(conversation_id) or ""
-        handler = get_todo_handler_for_session(conversation_id)
-        plan = handler.get_plan_for(conversation_id) if handler else None
-        seed_snapshot = serialize_plan_to_chat_todo(plan) if isinstance(plan, dict) else None
-
-        if not complete_todo_after_final_answer(conversation_id):
-            return seed_snapshot or todo_snapshot, next_events
-
-        next_snapshot = serialize_plan_to_chat_todo(plan) or seed_snapshot or todo_snapshot
-        event_plan_id = plan_id or (seed_snapshot or {}).get("id") or ""
-        already_completed = any(
-            ev.get("type") == "todo_completed"
-            and (not event_plan_id or not ev.get("planId") or ev.get("planId") == event_plan_id)
-            for ev in next_events
-            if isinstance(ev, dict)
-        )
-        if not already_completed:
-            event: dict[str, Any] = {"type": "todo_completed"}
-            if event_plan_id:
-                event["planId"] = event_plan_id
-            next_events = _observe_progress_event_journal(next_events, event)
-            next_snapshot = _observe_todo_snapshot_event(next_snapshot, event)
-        return next_snapshot, next_events
-    except Exception:
-        logger.debug("[Chat API] final-answer todo completion failed", exc_info=True)
-        return todo_snapshot, next_events
 
 
 class _RiskAuthorizedReplay:
@@ -861,201 +616,6 @@ async def _broadcast_chat_event(event: str, data: dict) -> None:
         pass
 
 
-def _extract_source_used(event: dict) -> dict | None:
-    """Extract OpenKitsune source provenance from tool results.
-
-    Tool handlers prefix result text with ``[OPENKITSUNE_SOURCE] {json}`` so the
-    API can emit a small, stable UI event without parsing the full tool output.
-    """
-    if event.get("type") != "tool_call_end":
-        return None
-    source = event.get("source")
-    if isinstance(source, dict):
-        payload = dict(source)
-    else:
-        result = str(event.get("result", ""))
-        marker = "[OPENKITSUNE_SOURCE]"
-        if marker not in result:
-            return None
-        line = result[result.index(marker) + len(marker) :].strip().splitlines()[0].strip()
-        try:
-            payload = json.loads(line)
-        except (json.JSONDecodeError, TypeError, ValueError):
-            return None
-    payload.setdefault("tool_name", event.get("tool_name") or event.get("tool", ""))
-    payload.setdefault("tool_use_id", event.get("call_id") or event.get("id", ""))
-    payload.setdefault("requested_url", "")
-    payload.setdefault("final_url", payload.get("requested_url", ""))
-    payload.setdefault("hostname", "")
-    payload.setdefault("redirected", False)
-    payload.setdefault("from_cache", False)
-    payload.setdefault("status", "ok")
-    payload.setdefault("hint", "")
-    return payload
-
-
-def _extract_mcp_call(event: dict) -> dict | None:
-    """Extract a structured MCP call summary from a tool result.
-
-    Mirrors :func:`_extract_source_used`: ``call_mcp_tool`` results carry a
-    ``[OPENKITSUNE_MCP] {json}`` marker so the chat route can emit a stable
-    ``mcp_call`` SSE event without scraping prose.
-    """
-    if event.get("type") != "tool_call_end":
-        return None
-    if (event.get("tool_name") or event.get("tool", "")) != "call_mcp_tool":
-        return None
-    result = str(event.get("result", ""))
-    marker = "[OPENKITSUNE_MCP]"
-    if marker not in result:
-        return None
-    try:
-        line = result[result.index(marker) + len(marker) :].strip().splitlines()[0].strip()
-        payload = json.loads(line)
-    except (json.JSONDecodeError, TypeError, ValueError, IndexError):
-        return None
-    payload.setdefault("tool_use_id", event.get("call_id") or event.get("id", ""))
-    payload.setdefault("server", "")
-    payload.setdefault("tool", "")
-    payload.setdefault("status", "ok")
-    payload.setdefault("auto_connected", False)
-    payload.setdefault("reconnected", False)
-    payload.setdefault("error", "")
-    return payload
-
-
-def _extract_org_structure_change(event: dict) -> dict | None:
-    """Extract org create/update/delete metadata from setup_organization results."""
-    if event.get("type") != "tool_call_end":
-        return None
-    if (event.get("tool_name") or event.get("tool", "")) != "setup_organization":
-        return None
-    result = str(event.get("result", ""))
-    marker = "[OPENKITSUNE_ORG]"
-    if marker not in result:
-        return None
-    try:
-        line = result[result.index(marker) + len(marker) :].strip().splitlines()[0].strip()
-        payload = json.loads(line)
-    except (json.JSONDecodeError, TypeError, ValueError, IndexError):
-        return None
-    if not isinstance(payload, dict):
-        return None
-    payload.setdefault("tool_use_id", event.get("call_id") or event.get("id", ""))
-    payload.setdefault("action", "updated")
-    payload.setdefault("org_id", "")
-    payload.setdefault("org_name", "")
-    return payload
-
-
-def _strip_org_structure_marker(event: dict) -> dict:
-    """Hide the OpenKitsune org marker from frontend tool-result rendering."""
-    result = event.get("result")
-    if not isinstance(result, str) or "[OPENKITSUNE_ORG]" not in result:
-        return event
-    next_event = dict(event)
-    lines = [
-        line for line in result.splitlines() if not line.strip().startswith("[OPENKITSUNE_ORG]")
-    ]
-    next_event["result"] = "\n".join(lines).rstrip()
-    return next_event
-
-
-def _artifact_data_from_receipt(receipt: dict) -> dict | None:
-    """Convert one delivery receipt into the chat artifact shape."""
-    if not isinstance(receipt, dict):
-        return None
-    if receipt.get("status") != "delivered" or not receipt.get("file_url"):
-        return None
-    return {
-        "artifact_type": receipt.get("type", "file"),
-        "file_url": receipt["file_url"],
-        "path": receipt.get("path", ""),
-        "name": receipt.get("name", ""),
-        "caption": receipt.get("caption", ""),
-        "size": receipt.get("size"),
-    }
-
-
-def _extract_artifact_events(event: dict) -> list[dict]:
-    """Extract delivered artifacts from tool events without emitting SSE."""
-    if event.get("type") != "tool_call_end":
-        return []
-    tool_name = event.get("tool")
-    artifacts: list[dict] = []
-    if tool_name in ("deliver_artifacts", "send_sticker"):
-        try:
-            result_str = event.get("result", "{}")
-            _log_marker = "\n\n[执行日志]"
-            if _log_marker in result_str:
-                result_str = result_str[: result_str.index(_log_marker)]
-            result_data = json.loads(result_str)
-            for receipt in result_data.get("receipts", []):
-                art_data = _artifact_data_from_receipt(receipt)
-                if art_data:
-                    artifacts.append(art_data)
-            logger.info(
-                "[Chat API] Artifact parsed: tool=%s receipts=%d emitted=%d",
-                tool_name,
-                len(result_data.get("receipts", [])),
-                len(artifacts),
-            )
-        except (json.JSONDecodeError, TypeError, KeyError) as exc:
-            logger.warning(
-                f"[Chat API] Artifact parse failed for {event.get('tool')}: {exc!r}, "
-                f"result preview: {str(event.get('result', ''))[:200]}"
-            )
-    elif tool_name in ("delegate_to_agent", "delegate_parallel", "spawn_agent"):
-        _art_marker = "__ARTIFACT_RECEIPTS__\n"
-        _del_result = event.get("result", "")
-        _search_pos = 0
-        while _art_marker in _del_result[_search_pos:]:
-            try:
-                _idx = _del_result.index(_art_marker, _search_pos) + len(_art_marker)
-                _eol = _del_result.find("\n", _idx)
-                _chunk = _del_result[_idx:] if _eol < 0 else _del_result[_idx:_eol]
-                _search_pos = _idx + len(_chunk)
-                for receipt in json.loads(_chunk):
-                    art_data = _artifact_data_from_receipt(receipt)
-                    if art_data:
-                        artifacts.append(art_data)
-            except (json.JSONDecodeError, TypeError, KeyError, ValueError) as exc:
-                logger.warning(
-                    f"[Chat API] Delegation artifact parse failed: {exc!r}, "
-                    f"chunk preview: {_del_result[max(0, _search_pos - 50) : _search_pos + 100]}"
-                )
-                break
-        if _art_marker in _del_result:
-            logger.info(
-                "[Chat API] Delegation artifact parsed: tool=%s emitted=%d",
-                tool_name,
-                len(artifacts),
-            )
-    return artifacts
-
-
-def _append_unique_artifacts(collected: list[dict], artifacts: list[dict]) -> list[dict]:
-    """Append artifacts by stable identity, returning only newly-added items."""
-    seen = {
-        (
-            str(item.get("file_url", "")),
-            str(item.get("path", "")),
-            str(item.get("name", "")),
-        )
-        for item in collected
-        if isinstance(item, dict)
-    }
-    added: list[dict] = []
-    for art in artifacts:
-        key = (str(art.get("file_url", "")), str(art.get("path", "")), str(art.get("name", "")))
-        if key in seen:
-            continue
-        seen.add(key)
-        collected.append(art)
-        added.append(art)
-    return added
-
-
 def _resolve_agent(agent: object):
     """Resolve the actual Agent instance."""
     from openkitsune.agent.core import Agent
@@ -1286,122 +846,6 @@ def _apply_agent_profile(session: object, new_profile_id: str) -> bool:
     return True
 
 
-def _schedule_background_save(
-    agent_task: asyncio.Task,
-    agent_done: asyncio.Event,
-    agent_queue: asyncio.Queue,
-    sse_fn,
-    session,
-    session_manager,
-    conversation_id: str,
-    full_reply_snapshot: str,
-    collected_artifacts: list,
-    save_done: bool,
-    todo_snapshot: dict | None = None,
-    collected_sources: list | None = None,
-    collected_mcp_calls: list | None = None,
-    progress_events: list[dict] | None = None,
-    completion_actions: list[dict] | None = None,
-) -> None:
-    """Register a background callback so that when a long-running agent task
-    finally completes after the SSE stream has closed, the result is still
-    saved to the session.  The user will see it when they refresh the page."""
-
-    async def _bg_drain_and_save():
-        try:
-            await agent_done.wait()
-        except Exception:
-            return
-
-        bg_reply = full_reply_snapshot
-        bg_artifacts = list(collected_artifacts)
-        bg_sources = list(collected_sources or [])
-        bg_mcp_calls = list(collected_mcp_calls or [])
-        bg_todo_snapshot = todo_snapshot
-        bg_progress_events = list(progress_events or [])
-        bg_ask_user_seen = False
-        bg_pending_approval_seen = False
-        bg_plan_ready_for_approval_seen = False
-        try:
-            while not agent_queue.empty():
-                ev = agent_queue.get_nowait()
-                if ev is None or ev.get("type") == "__agent_error__":
-                    break
-                bg_progress_events = _observe_progress_event_journal(bg_progress_events, ev)
-                bg_todo_snapshot = _observe_todo_snapshot_event(bg_todo_snapshot, ev)
-                _append_unique_artifacts(bg_artifacts, _extract_artifact_events(ev))
-                _source_used = _extract_source_used(ev)
-                if _source_used:
-                    bg_sources.append(_source_used)
-                _mcp_call = _extract_mcp_call(ev)
-                if _mcp_call:
-                    bg_mcp_calls.append(_mcp_call)
-                et = ev.get("type", "")
-                if et == "text_delta" and "content" in ev:
-                    bg_reply += ev["content"]
-                elif et == "text_replace" and "content" in ev:
-                    bg_reply = ev["content"]
-                elif et == "ask_user":
-                    bg_ask_user_seen = True
-                elif et == "pending_approval":
-                    bg_pending_approval_seen = True
-                elif et == "plan_ready_for_approval":
-                    bg_plan_ready_for_approval_seen = True
-        except Exception:
-            pass
-
-        if session and bg_reply and not save_done:
-            try:
-                meta: dict = {}
-                if bg_artifacts:
-                    meta["artifacts"] = bg_artifacts
-                if bg_sources:
-                    meta["sources"] = bg_sources
-                if bg_mcp_calls:
-                    meta["mcp_calls"] = bg_mcp_calls
-                if completion_actions:
-                    meta["completion_actions"] = completion_actions
-                if (
-                    conversation_id
-                    and not bg_ask_user_seen
-                    and not bg_pending_approval_seen
-                    and not bg_plan_ready_for_approval_seen
-                ):
-                    bg_todo_snapshot, bg_progress_events = _complete_active_todo_after_final_answer(
-                        conversation_id,
-                        bg_todo_snapshot,
-                        bg_progress_events,
-                    )
-                _attach_todo_snapshot_meta(
-                    meta,
-                    conversation_id=conversation_id,
-                    todo_snapshot=bg_todo_snapshot,
-                    progress_events=bg_progress_events,
-                )
-                session.add_message("assistant", bg_reply, **meta)
-                if session_manager:
-                    await asyncio.to_thread(session_manager.persist)
-                logger.info(
-                    "[Chat API] Background save: %d chars (conv=%s)",
-                    len(bg_reply),
-                    conversation_id,
-                )
-            except Exception as e:
-                logger.warning("[Chat API] Background save failed: %s", e)
-
-        if conversation_id:
-            try:
-                await get_lifecycle_manager().finish(conversation_id)
-            except Exception:
-                pass
-
-    asyncio.create_task(_bg_drain_and_save())
-    logger.info(
-        "[Chat API] Scheduled background save for long-running task (conv=%s)",
-        conversation_id,
-    )
-
-
 async def _stream_chat(
     chat_request: ChatRequest,
     agent: object,
@@ -1422,7 +866,9 @@ async def _stream_chat(
     - ask_user 文本捕获
     - Session 回复保存
     """
-    logger.info(f"[_stream_chat] Entered _stream_chat, session_manager={session_manager is not None}")
+    logger.info(
+        f"[_stream_chat] Entered _stream_chat, session_manager={session_manager is not None}"
+    )
 
     _reply_chars = 0
     _reply_preview = ""
@@ -1621,7 +1067,9 @@ async def _stream_chat(
         await _refresh_busy_lease(force=True)
 
         if session_manager and conversation_id:
-            logger.info(f"[SessionMgmt] Entered session management block, conversation_id={conversation_id}")
+            logger.info(
+                f"[SessionMgmt] Entered session management block, conversation_id={conversation_id}"
+            )
             try:
                 session = session_manager.get_session(
                     channel="desktop",
@@ -1675,7 +1123,9 @@ async def _stream_chat(
                     )
 
                     # ── 参考 xiaozhi：每轮对话自动查询记忆，注入世界状态上下文 ──
-                    logger.info(f"[Injection] Entering injection block, session_messages_history len={len(session_messages_history)}")
+                    logger.info(
+                        f"[Injection] Entering injection block, session_messages_history len={len(session_messages_history)}"
+                    )
                     try:
                         _okmem_brain_root()  # 解析 okmem 根并确保可导入
 
@@ -1692,6 +1142,7 @@ async def _stream_chat(
 
                         # 1. 注入世界状态
                         from okmem.world_model import get_world_state_cached
+
                         _db = _okmem_memory_db()
                         _world = get_world_state_cached(_db, user_input=chat_request.message or "")
                         if _world and len(_world) > 50:
@@ -1700,10 +1151,13 @@ async def _stream_chat(
                                 "content": f"【世界状态上下文】\n{_world}\n\n（以上是当前世界状态和历史记忆摘要，请基于这些上下文理解用户的问题。）",
                             }
                             session_messages_history.insert(0, _ctx_msg)
-                            logger.info(f"[WorldState] injected into session_messages: {len(_world)} chars")
+                            logger.info(
+                                f"[WorldState] injected into session_messages: {len(_world)} chars"
+                            )
 
                         # 2. 注入相关历史对话记忆（参考 xiaozhi：根据 query 自动检索）
                         from okmem.agent import AgentMemory
+
                         _agent = AgentMemory(db_path=_db)
                         _recall = _agent.recall_for(chat_request.message or "", budget_chars=500)
                         _recall_text = _recall.get("text", "")
@@ -1713,6 +1167,7 @@ async def _stream_chat(
 
                         # 3. 注入实体图谱（解决记忆间缺乏关联的问题）
                         from okmem.world_model import build_entity_graph
+
                         _graph = build_entity_graph(_db, limit=30)
                         _ents = _graph.get("entities", {})
                         _graph_lines = []
@@ -1731,6 +1186,7 @@ async def _stream_chat(
 
                         # 4. 注入时间线推演（让记忆有"生长"演化的感觉）
                         from okmem.world_model import build_timeline
+
                         _timeline = build_timeline(_db, days=30, limit=8)
                         if _timeline:
                             _tl_lines = []
@@ -1747,9 +1203,13 @@ async def _stream_chat(
                                 "content": _history_content,
                             }
                             session_messages_history.insert(1, _mem_msg)
-                            logger.info(f"[HistoryMem+Graph+Timeline] injected into session_messages: {len(_history_content)} chars")
+                            logger.info(
+                                f"[HistoryMem+Graph+Timeline] injected into session_messages: {len(_history_content)} chars"
+                            )
                     except Exception as _e:
-                        logger.warning(f"[WorldState/Reasoning] injection failed: {type(_e).__name__}: {_e}")
+                        logger.warning(
+                            f"[WorldState/Reasoning] injection failed: {type(_e).__name__}: {_e}"
+                        )
 
                     session_manager.mark_dirty()
             except Exception as e:
@@ -2180,9 +1640,7 @@ async def _stream_chat(
                                 from openkitsune.voice.audio import segment_text_for_tts
 
                                 _max_chunk = int(_rv.get("max_chunk_chars") or 300)
-                                _segments = segment_text_for_tts(
-                                    _spoken, max_chunk=_max_chunk
-                                )
+                                _segments = segment_text_for_tts(_spoken, max_chunk=_max_chunk)
                             else:
                                 _segments = [_spoken] if _spoken else []
                             _gap_ms = int(_rv.get("gap_ms") or 350)
@@ -2220,9 +1678,7 @@ async def _stream_chat(
                                             _collected_parts.append(str(_Path(_pf).resolve()))
 
                                 try:
-                                    await asyncio.wait_for(
-                                        _synthesize_segments(), timeout=_timeout
-                                    )
+                                    await asyncio.wait_for(_synthesize_segments(), timeout=_timeout)
                                     _parts = list(_collected_parts)
                                     if len(_parts) == 1:
                                         _voice_file = _parts[0]
@@ -2279,9 +1735,7 @@ async def _stream_chat(
                                         # 关闭，避免切换/重放旧会话时突然出声。
                                         "auto_play": bool(_rv.get("auto_play", True)),
                                     }
-                                    _collected_artifacts.append(
-                                        {**_voice_art, "auto_play": False}
-                                    )
+                                    _collected_artifacts.append({**_voice_art, "auto_play": False})
                                     yield _sse("artifact", _voice_art)
                                     _last_emit_ts = time.time()
                                     logger.info(
@@ -2303,75 +1757,28 @@ async def _stream_chat(
 
         # Collect usage once and reuse the same payload for SSE and session history.
         # Missing provider usage must not be persisted as a real-looking zero.
-        _usage_data: dict | None = None
-        try:
-            _cached = getattr(actual_agent, "_last_usage_summary", None)
-            if _cached:
-                _usage_data = dict(_cached)
-            else:
-                re = getattr(actual_agent, "reasoning_engine", None)
-                trace = getattr(actual_agent, "_last_finalized_trace", None) or (
-                    getattr(re, "_last_react_trace", []) if re else []
-                )
-                if trace:
-                    total_in = sum(t.get("tokens", {}).get("input", 0) for t in trace)
-                    total_out = sum(t.get("tokens", {}).get("output", 0) for t in trace)
-                    if total_in or total_out:
-                        usage_estimated = any(bool(t.get("usage_estimated")) for t in trace)
-                        usage_sources = {
-                            str(t.get("usage_source"))
-                            for t in trace
-                            if str(t.get("usage_source") or "").strip()
-                        }
-                        _usage_data = {
-                            "input_tokens": total_in,
-                            "output_tokens": total_out,
-                            "total_tokens": total_in + total_out,
-                        }
-                        if usage_estimated:
-                            _usage_data["usage_estimated"] = True
-                        else:
-                            # Fix-13: 双写新字段名，前端可逐步切换。
-                            _usage_data["billable_input_tokens"] = total_in
-                            _usage_data["billable_output_tokens"] = total_out
-                            _usage_data["billable_total_tokens"] = total_in + total_out
-                        if usage_sources:
-                            _usage_data["usage_source"] = (
-                                "mixed" if len(usage_sources) > 1 else next(iter(usage_sources))
-                            )
-            _snapshot = context_snapshot_from_dict(
-                _latest_context_snapshot
-            ) or get_context_snapshot(
-                actual_agent,
-                conversation_id=conversation_id or None,
-            )
-            _usage_data = merge_context_snapshot_into_usage(_usage_data, _snapshot)
-        except Exception:
-            pass
+        _usage_data = collect_turn_usage(
+            actual_agent,
+            conversation_id=conversation_id,
+            latest_context_snapshot=_latest_context_snapshot,
+        )
 
         # ask_user 场景：_ask_user_question 已包含 LLM 文本 + 问题（由 reason_stream 拼接），
         # 优先使用它作为保存文本，确保下一轮 LLM 能看到完整的确认问题上下文。
-        if _ask_user_question or _ask_user_questions:
-            parts = []
-            if _ask_user_question:
-                parts.append(_ask_user_question)
-            if _ask_user_questions:
-                for q in _ask_user_questions:
-                    q_prompt = q.get("prompt", "")
-                    q_opts = q.get("options", [])
-                    if q_prompt:
-                        parts.append(f"\n{q_prompt}")
-                    if q_opts:
-                        for o in q_opts:
-                            parts.append(f"  - {o.get('id', '')}: {o.get('label', '')}")
-            elif _ask_user_options:
-                parts.append("\n选项：")
-                for o in _ask_user_options:
-                    parts.append(f"  - {o.get('id', '')}: {o.get('label', '')}")
-            ask_text = "\n".join(parts)
-            assistant_text_to_save = ask_text if ask_text.strip() else (_full_reply or _chain_reply)
-        else:
-            assistant_text_to_save = _full_reply or _chain_reply
+        _task = (
+            actual_agent.agent_state.current_task
+            if hasattr(actual_agent, "agent_state") and actual_agent.agent_state
+            else None
+        )
+        _task_cancelled = bool(_task and _task.cancelled)
+        assistant_text_to_save = resolve_assistant_text(
+            full_reply=_full_reply,
+            chain_reply=_chain_reply,
+            ask_user_question=_ask_user_question,
+            ask_user_options=_ask_user_options,
+            ask_user_questions=_ask_user_questions,
+            task_cancelled=_task_cancelled,
+        )
 
         # Collect tool execution summary as structured metadata
         _tool_summary = None
@@ -2389,16 +1796,6 @@ async def _stream_chat(
                 session.set_metadata("_last_chain_summary", None)
             except Exception:
                 pass
-
-        _task = (
-            actual_agent.agent_state.current_task
-            if hasattr(actual_agent, "agent_state") and actual_agent.agent_state
-            else None
-        )
-        _task_cancelled = bool(_task and _task.cancelled)
-        if not assistant_text_to_save:
-            if _task_cancelled:
-                assistant_text_to_save = "[任务已取消]"
 
         if (
             conversation_id
@@ -2418,33 +1815,21 @@ async def _stream_chat(
 
         if session and assistant_text_to_save:
             try:
-                _msg_meta: dict = {}
-                if _chain_summary:
-                    _msg_meta["chain_summary"] = _chain_summary
-                _chain_timeline = _chain_timeline_builder.build()
-                if _chain_timeline:
-                    _msg_meta["chain_timeline"] = _chain_timeline
-                if _tool_summary:
-                    _msg_meta["tool_summary"] = _tool_summary
-                if _collected_artifacts:
-                    _msg_meta["artifacts"] = _collected_artifacts
-                if _collected_sources:
-                    _msg_meta["sources"] = _collected_sources
-                if _collected_mcp_calls:
-                    _msg_meta["mcp_calls"] = _collected_mcp_calls
-                if _usage_data and (
-                    _usage_data.get("input_tokens") or _usage_data.get("output_tokens")
-                ):
-                    _msg_meta["usage"] = _usage_data
-                if _completion_actions:
-                    _msg_meta["completion_actions"] = _completion_actions
-                if _ask_user_question:
-                    _ask_user_data: dict = {"question": _ask_user_question}
-                    if _ask_user_options:
-                        _ask_user_data["options"] = _ask_user_options
-                    if _ask_user_questions:
-                        _ask_user_data["questions"] = _ask_user_questions
-                    _msg_meta["ask_user"] = _ask_user_data
+                _msg_meta = build_assistant_message_meta(
+                    chain_summary=_chain_summary,
+                    chain_timeline=_chain_timeline_builder.build(),
+                    tool_summary=_tool_summary,
+                    artifacts=_collected_artifacts,
+                    sources=_collected_sources,
+                    mcp_calls=_collected_mcp_calls,
+                    usage=_usage_data,
+                    completion_actions=_completion_actions,
+                    ask_user_question=_ask_user_question,
+                    ask_user_options=_ask_user_options,
+                    ask_user_questions=_ask_user_questions,
+                    agent_errored=_agent_errored,
+                    agent_error_msg=_agent_error_msg,
+                )
                 # Snapshot the plan onto the assistant message so the plan card
                 # survives reload / multi-window switch (#615). Prefer the
                 # snapshot captured from the live SSE stream (which retains the
@@ -2457,10 +1842,6 @@ async def _stream_chat(
                     todo_snapshot=_last_todo_snapshot,
                     progress_events=_progress_events,
                 )
-                if _agent_errored:
-                    _msg_meta["is_truncated"] = True
-                    _msg_meta["truncation_reason"] = "mid_stream_failure"
-                    _msg_meta["stream_error"] = _agent_error_msg
                 session.add_message("assistant", assistant_text_to_save, **_msg_meta)
                 if session_manager:
                     await asyncio.to_thread(session_manager.persist)
