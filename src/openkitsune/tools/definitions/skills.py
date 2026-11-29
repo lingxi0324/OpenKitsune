@@ -53,7 +53,7 @@ SKILLS_TOOLS = [
     {
         "name": "get_skill_info",
         "category": "Skills",
-        "description": "Get skill detailed instructions and usage guide (Level 2 disclosure). When you need to: (1) Understand how to use a skill, (2) Check skill capabilities, (3) Learn skill parameters. NOTE: This is for SKILL instructions (pdf, docx, code-review, etc.). For system TOOL parameter schemas (run_shell, browser_navigate, etc.), use get_tool_info instead.",
+        "description": "Get skill detailed instructions and usage guide (Level 2 disclosure). When you need to: (1) Understand how to use a skill, (2) Check skill capabilities, (3) Learn skill parameters. NOTE: This is for SKILL instructions (pdf, docx, code-review, etc.). For system TOOL parameter schemas (bash_start, browser_navigate, etc.), use get_tool_info instead.",
         "detail": """获取技能的详细信息和指令（Level 2 披露）。
 
 **返回信息**：
@@ -91,7 +91,7 @@ SKILLS_TOOLS = [
 此时**不要重试 run_skill_script**，而应：
 1. 用 get_skill_info 读取技能的完整指令
 2. 按照指令编写 Python 代码
-3. 用平台命令工具执行代码（Windows 优先 run_powershell；需要 bash/POSIX 语义时用 run_shell）
+3. 用平台命令工具执行代码（Windows 优先 run_powershell；后台/交互式执行用 bash_start）
 
 **适用场景**：
 - 执行技能内预置的脚本（如 recalc.py 等）

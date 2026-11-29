@@ -27,6 +27,8 @@
 - config.py       # Config 工具（1 个，统一配置管理）
 """
 
+from typing import Any, cast
+
 # 基础模块
 from .agent import AGENT_TOOLS
 from .agent_hub import AGENT_HUB_TOOLS
@@ -71,6 +73,7 @@ from .persona import PERSONA_TOOLS
 from .plan import PLAN_TOOLS
 from .plugins import PLUGIN_TOOLS
 from .powershell import POWERSHELL_TOOLS
+from .process import PROCESS_TOOLS
 from .profile import PROFILE_TOOLS
 from .scheduled import SCHEDULED_TOOLS
 from .search import SEARCH_TOOLS
@@ -110,6 +113,7 @@ BASE_TOOLS = (
     + AGENT_PACKAGE_TOOLS
     + PLUGIN_TOOLS
     + POWERSHELL_TOOLS
+    + PROCESS_TOOLS
     + CODE_EXECUTION_TOOLS
     + TOOL_SEARCH_TOOLS
     + LSP_TOOLS
@@ -127,7 +131,10 @@ BASE_TOOLS = (
 # 平台连接工具（Agent Hub + Skill Store），仅在 hub_enabled=True 时注册
 HUB_TOOLS = AGENT_HUB_TOOLS + SKILL_STORE_TOOLS
 
-_ALL_TOOLS = list(BASE_TOOLS) + list(HUB_TOOLS) + list(AGENT_TOOLS)
+_ALL_TOOLS: list[dict[str, Any]] = cast(
+    "list[dict[str, Any]]",
+    list(BASE_TOOLS) + list(HUB_TOOLS) + list(AGENT_TOOLS),
+)
 _TOOL_DEFINITIONS_BY_NAME = {tool["name"]: tool for tool in _ALL_TOOLS}
 
 
@@ -191,6 +198,7 @@ __all__ = [
     "CLI_ANYTHING_TOOLS",
     "PLUGIN_TOOLS",
     "POWERSHELL_TOOLS",
+    "PROCESS_TOOLS",
     "CODE_EXECUTION_TOOLS",
     "TOOL_SEARCH_TOOLS",
     "LSP_TOOLS",

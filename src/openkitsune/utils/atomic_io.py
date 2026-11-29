@@ -59,10 +59,11 @@ def path_transaction_lock(path: Path):
         if os.name == "nt":
             import msvcrt
 
+            msvcrt_mod: Any = msvcrt
             deadline = time.monotonic() + 30
             while True:
                 try:
-                    msvcrt.locking(lock_file.fileno(), msvcrt.LK_NBLCK, 1)
+                    msvcrt_mod.locking(lock_file.fileno(), msvcrt_mod.LK_NBLCK, 1)
                     break
                 except OSError as exc:
                     if time.monotonic() >= deadline:
@@ -71,15 +72,16 @@ def path_transaction_lock(path: Path):
         else:
             import fcntl
 
-            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+            fcntl_mod: Any = fcntl
+            fcntl_mod.flock(lock_file.fileno(), fcntl_mod.LOCK_EX)
         try:
             yield
         finally:
             lock_file.seek(0)
             if os.name == "nt":
-                msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+                msvcrt_mod.locking(lock_file.fileno(), msvcrt_mod.LK_UNLCK, 1)
             else:
-                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+                fcntl_mod.flock(lock_file.fileno(), fcntl_mod.LOCK_UN)
 
 
 def _fsync_parent_dir(path: Path) -> None:

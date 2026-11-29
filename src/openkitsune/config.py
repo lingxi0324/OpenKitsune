@@ -493,7 +493,7 @@ class Settings(BaseSettings):
         le=600000,
         description=(
             "QUEUE wait 第一次 timeout 时，若老 task 仍有 block 类工具在跑"
-            "（write_file / run_shell / browser_click 等会留下副作用的工具），"
+            "（write_file / bash_start / browser_click 等会留下副作用的工具），"
             "再延长这么多毫秒等一次。覆盖大多数长写场景；第二次 timeout 才"
             "硬 cancel。设为 0 即关闭延长机制（保持 v1.28.2 之前的行为）。"
             "v1.28.2 FOLLOW-UP-S4-A。"
@@ -553,16 +553,6 @@ class Settings(BaseSettings):
         default=200,
         ge=10,
         description="工具超长输出 overflow 目录保留的最大文件数",
-    )
-    run_shell_default_block_timeout_ms: int = Field(
-        default=30000,
-        ge=0,
-        description="run_shell 未显式设置 block_timeout_ms/timeout 时的阻塞等待毫秒数；0=立即后台化",
-    )
-    run_shell_max_block_timeout_ms: int = Field(
-        default=1800000,
-        ge=0,
-        description="run_shell 兼容 timeout 参数换算后的最大阻塞等待毫秒数；0=不额外钳制",
     )
     powershell_default_timeout_seconds: int = Field(
         default=120,
@@ -1298,15 +1288,15 @@ class Settings(BaseSettings):
         description="KV 驱逐适配层目录（默认空 = 未配置则跳过桥接；可配置/环境变量 KV_EVICT_LLAMACPP_ADAPTER_PATH 指定，动态加入 sys.path 按名导入）",
     )
     kv_evict_llamacpp_base_url: str = Field(
-        default="http://127.0.0.1:8220",
-        description="llama.cpp server 主模型 base_url（常驻 Qwen3.6-35B-A3B）",
+        default="http://127.0.0.1:8200",
+        description="llama.cpp server 主模型 base_url（常驻 Qwen3.8-35B-A3B）",
     )
     kv_evict_llamacpp_manager_url: str = Field(
         default="http://127.0.0.1:8240",
         description="model-manager base_url（显存级驱逐走 /persistent-servers/{id}/restart）",
     )
     kv_evict_llamacpp_model_id: str = Field(
-        default="Qwen3.6-35B-A3B-APEX-MTP-I-Compact",
+        default="Qwen3.8-35B-A3B-IQ3_M",
         description="model-manager 中持久服务的 model_id",
     )
     kv_evict_llamacpp_restart_threshold: float = Field(
@@ -1481,7 +1471,7 @@ class Settings(BaseSettings):
         default=3,
         ge=1,
         le=10,
-        description="轮次骨架压缩影子模式下，最近 N 轮保留完整原文",
+        description="轮次骨架压缩时，最近 N 轮保留完整原文（主路径与影子模式共用）",
     )
     context_turn_skeleton_primary_enabled: bool = Field(
         default=True,
@@ -1948,7 +1938,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="before")
     @classmethod
-    def _strip_inline_comments(cls, values: dict) -> dict:  # type: ignore[override]
+    def _strip_inline_comments(cls, values: dict) -> dict:
         """Strip inline comments from env values before type coercion.
 
         .env files may contain lines like ``MAX_TOKENS=4096  # 常规推荐值``.
@@ -2181,8 +2171,6 @@ _PERSISTABLE_KEYS: list[str] = [
     "long_running_tool_timeout_seconds",
     "tool_result_max_chars",
     "tool_overflow_max_files",
-    "run_shell_default_block_timeout_ms",
-    "run_shell_max_block_timeout_ms",
     "powershell_default_timeout_seconds",
     "powershell_max_timeout_seconds",
     "code_execution_default_timeout_seconds",

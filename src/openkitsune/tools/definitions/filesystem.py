@@ -2,7 +2,6 @@
 File System 工具定义
 
 包含文件系统操作相关的工具：
-- run_shell: 执行 Shell 命令（持久会话 + 后台进程）
 - write_file: 写入文件
 - read_file: 读取文件
 - edit_file: 精确字符串替换编辑
@@ -16,104 +15,6 @@ Description 质量对齐 Cursor Agent Mode — 所有行为约束前置到 descr
 """
 
 FILESYSTEM_TOOLS = [
-    {
-        "name": "run_shell",
-        "category": "File System",
-        "description": (
-            "Execute shell commands in a persistent terminal session.\n\n"
-            "The shell is stateful — working directory and environment variables persist "
-            "across calls within the same session. Use working_directory parameter to run "
-            "in a different directory (rather than cd && command).\n\n"
-            "IMPORTANT — Use specialized tools instead of shell equivalents when available:\n"
-            "- read_file instead of cat/head/tail\n"
-            "- write_file/edit_file instead of sed/awk/echo >\n"
-            "- move_file instead of mv/move/ren for moving or renaming files\n"
-            "- grep/glob instead of find/grep/rg\n"
-            "- web_fetch instead of curl (for reading webpage content)\n\n"
-            "Windows routing:\n"
-            "- Prefer run_powershell for Windows command execution, including python, pip, git, npm, and PowerShell cmdlets.\n"
-            "- Use run_shell on Windows only when you explicitly need bash/Git Bash/POSIX shell semantics.\n\n"
-            "Long-running commands:\n"
-            "- Commands that don't complete within block_timeout_ms (default 30s) are moved "
-            "to background. Output streams to data/terminals/{session_id}.txt.\n"
-            "- Set block_timeout_ms to 0 for dev servers, watchers, or any long-running process.\n"
-            "- Flask/FastAPI/Vite/other local web servers are normally successful when they keep running; "
-            "verify them with port checks and HTTP health/API requests instead of treating timeout as failure.\n"
-            "- Monitor background commands by reading the terminal file with read_file.\n"
-            "- Terminal file header has pid and running_for_ms (updated every 5s).\n"
-            "- When finished, footer with exit_code and elapsed_ms appears.\n"
-            "- Poll with exponential backoff: read file → check → wait → read again.\n"
-            '- If hung, kill the process using run_shell(command="kill {pid}").\n\n'
-            "Multiple commands:\n"
-            "- Independent commands → make separate run_shell calls in parallel\n"
-            "- Dependent commands → chain with && (e.g., mkdir foo && cd foo && git init)\n"
-            "- Don't use newlines to separate commands\n\n"
-            "Output handling:\n"
-            "- Output >200 lines is truncated; full output saved to overflow file, "
-            "readable with read_file"
-        ),
-        "detail": """执行 Shell 命令，用于运行系统命令、创建目录、执行脚本等。
-
-**持久会话**:
-- 同一 session_id 的命令共享工作目录和环境变量
-- 用 working_directory 参数切换目录（而非 cd &&）
-- 默认 session_id=1
-
-**后台进程**:
-- block_timeout_ms 控制阻塞等待时间，默认 30000ms (30 秒)
-- 超时后命令自动转后台，输出流式写入 data/terminals/{session_id}.txt
-- 设为 0 可立即后台化（用于 dev server 等长驻进程）
-
-**Windows 特殊处理**:
-- 默认优先使用 run_powershell 执行 Windows 命令
-- 本工具仅在明确需要 bash/Git Bash/POSIX shell 语义时使用
-- UTF-8 代码页自动设置（chcp 65001）
-- 多行 python -c 自动修复""",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "command": {"type": "string", "description": "要执行的 Shell 命令"},
-                "working_directory": {
-                    "type": "string",
-                    "description": "工作目录（可选，持久生效于本会话）",
-                },
-                "description": {
-                    "type": "string",
-                    "description": "命令的 5-10 字简要描述",
-                },
-                "block_timeout_ms": {
-                    "type": "integer",
-                    "description": (
-                        "阻塞等待毫秒数。默认 30000（30秒）。"
-                        "设为 0 立即后台化（用于 dev server 等长驻进程）。"
-                    ),
-                    "default": 30000,
-                },
-                "session_id": {
-                    "type": "integer",
-                    "description": "终端会话 ID。同一会话的命令共享工作目录和环境变量。默认 1。",
-                    "default": 1,
-                },
-                "env_scope": {
-                    "type": "string",
-                    "description": (
-                        "Python 环境作用域，可选：agent（当前 Agent 环境，默认）、"
-                        "scratch（一次性临时环境）、shared（历史共享 agent-venv）。"
-                    ),
-                    "enum": ["agent", "scratch", "shared"],
-                },
-                "timeout": {
-                    "type": "integer",
-                    "description": "（兼容旧参数）超时时间（秒），优先使用 block_timeout_ms",
-                },
-                "cwd": {
-                    "type": "string",
-                    "description": "（兼容旧参数）工作目录，优先使用 working_directory",
-                },
-            },
-            "required": ["command"],
-        },
-    },
     {
         "name": "write_file",
         "category": "File System",
@@ -383,7 +284,7 @@ FILESYSTEM_TOOLS = [
             "- Automatically skips binary files\n"
             "- Results capped at max_results (default 50); increase for comprehensive searches\n"
             "- Returns format: file:line_number:content\n"
-            "- Prefer grep over run_shell('grep ...') — this tool is optimized and cross-platform"
+            "- Prefer grep over bash_start('grep ...') — this tool is optimized and cross-platform"
         ),
         "detail": """跨平台内容搜索工具（纯 Python 实现，无需 ripgrep/grep/findstr）。
 
@@ -482,7 +383,7 @@ FILESYSTEM_TOOLS = [
             "Move or rename a file or directory, then verify the source disappeared "
             "and the destination exists.\n\n"
             "Use this when the user asks to move, rename, archive, or relocate a file. "
-            "Prefer this over run_shell('mv ...') / run_shell('move ...') so paths and "
+            "Prefer this over bash_start('mv ...') / bash_start('move ...') so paths and "
             "results are verified consistently.\n\n"
             "IMPORTANT:\n"
             "- `src` is the existing source file or directory path\n"
@@ -525,7 +426,7 @@ FILESYSTEM_TOOLS = [
             "Delete a file or empty directory. The operation will fail gracefully if:\n"
             "- The file doesn't exist\n"
             "- The operation is rejected for security reasons\n"
-            "- The directory is not empty (use run_shell for recursive deletion)\n"
+            "- The directory is not empty (use bash_start for recursive deletion)\n"
             "- The file cannot be deleted"
         ),
         "detail": """删除文件或空目录。
@@ -537,7 +438,7 @@ FILESYSTEM_TOOLS = [
 
 **注意事项**:
 - 仅删除文件或空目录
-- 非空目录会被拒绝，需使用 run_shell 执行 rm -rf 等命令
+- 非空目录会被拒绝，需使用 bash_start 执行 rm -rf 等命令
 - 路径受安全策略保护""",
         "input_schema": {
             "type": "object",

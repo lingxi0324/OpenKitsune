@@ -67,10 +67,7 @@ def _blocked_ip_reason(ip_str: str) -> str:
         return "invalid IP address"
 
     if isinstance(addr, ipaddress.IPv4Address) and addr in _PROXY_INTERCEPT_NET:
-        return (
-            "reserved benchmark range 198.18.0.0/15, often caused by proxy/TUN/DNS "
-            "interception"
-        )
+        return "reserved benchmark range 198.18.0.0/15, often caused by proxy/TUN/DNS interception"
 
     if addr.is_loopback:
         return "loopback address"
@@ -105,7 +102,7 @@ def _resolve_and_check(hostname: str) -> tuple[bool, str]:
     try:
         results = socket.getaddrinfo(hostname, None, socket.AF_UNSPEC, socket.SOCK_STREAM)
         for _family, _, _, _, sockaddr in results:
-            ip_str = sockaddr[0]
+            ip_str = str(sockaddr[0])
             reason = _blocked_ip_reason(ip_str)
             if reason:
                 return False, f"DNS resolved to blocked IP: {hostname} → {ip_str} ({reason})"

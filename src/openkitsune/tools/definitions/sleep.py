@@ -2,7 +2,7 @@
 Sleep 工具定义
 
 参考 CC SleepTool：可中断的等待，不占 shell 进程。
-优于 run_shell("sleep N") — 不持有 shell 会话。
+优于 bash_start("sleep N") — 不持有后台进程。
 """
 
 SLEEP_TOOLS: list[dict] = [
@@ -11,7 +11,7 @@ SLEEP_TOOLS: list[dict] = [
         "category": "System",
         "description": (
             "Wait for a specified duration (seconds). The user can interrupt at "
-            "any time. Prefer this over run_shell('sleep ...') — it doesn't hold "
+            "any time. Prefer this over bash_start('sleep ...') — it doesn't hold "
             "a shell process. Can be called concurrently with other tools."
         ),
         "input_schema": {

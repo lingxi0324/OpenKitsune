@@ -395,4 +395,3 @@ MEMORY_TOOLS.extend(
     {**schema, "detail": _OKMEM_TOOL_DETAILS.get(schema["name"], "")}
     for schema in _OKMEM_TOOL_SCHEMAS
 )
-

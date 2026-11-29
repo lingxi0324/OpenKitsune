@@ -78,7 +78,11 @@ OKMEM_HTTP_TOOLS = [
         "input_schema": {
             "type": "object",
             "properties": {
-                "limit": {"type": "integer", "description": "返回条数（默认 10，最大 50）", "default": 10},
+                "limit": {
+                    "type": "integer",
+                    "description": "返回条数（默认 10，最大 50）",
+                    "default": 10,
+                },
                 "offset": {"type": "integer", "description": "跳过前 N 条（默认 0）", "default": 0},
             },
         },
@@ -100,7 +104,11 @@ OKMEM_HTTP_TOOLS = [
         "input_schema": {
             "type": "object",
             "properties": {
-                "limit": {"type": "integer", "description": "最多返回条数（默认 10，最大 20，超出客户端截断）", "default": 10},
+                "limit": {
+                    "type": "integer",
+                    "description": "最多返回条数（默认 10，最大 20，超出客户端截断）",
+                    "default": 10,
+                },
             },
         },
     },
@@ -142,7 +150,11 @@ OKMEM_HTTP_TOOLS = [
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "搜索关键词或问题"},
-                "limit": {"type": "integer", "description": "最多返回条数（默认 5，最大 10）", "default": 5},
+                "limit": {
+                    "type": "integer",
+                    "description": "最多返回条数（默认 5，最大 10）",
+                    "default": 5,
+                },
             },
             "required": ["query"],
         },
@@ -170,7 +182,11 @@ OKMEM_HTTP_TOOLS = [
             "type": "object",
             "properties": {
                 "text": {"type": "string", "description": "待分析的文本"},
-                "mode": {"type": "string", "description": "分析模式（默认 quick）", "default": "quick"},
+                "mode": {
+                    "type": "string",
+                    "description": "分析模式（默认 quick）",
+                    "default": "quick",
+                },
             },
             "required": ["text"],
         },

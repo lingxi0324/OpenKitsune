@@ -1,7 +1,7 @@
 """
 PowerShell 工具定义
 
-独立于 run_shell 的 PowerShell 专用工具，参考 CC PowerShellTool 设计：
+独立于 bash_start 的 PowerShell 专用工具，参考 CC PowerShellTool 设计：
 - Windows 平台自动启用
 - PS 版本感知（Desktop 5.1 vs Core 7+）语法指导
 - 只读 cmdlet 识别

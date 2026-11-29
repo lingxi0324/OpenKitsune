@@ -18,7 +18,7 @@ CODE_EXECUTION_TOOLS: list[dict] = [
             "on the sandbox allow-list (read-only tools by default) via the "
             "``kitsune_tools`` module:\n"
             "    from kitsune_tools import read_file, web_search\n"
-            "    content = read_file(path=\"...\")[\"content\"]\n"
+            '    content = read_file(path="...")["content"]\n'
             "Helpers: ``from kitsune_tools import json_parse, shell_quote, retry``.\n\n"
             "Rules:\n"
             "- Use Python stdlib; third-party packages may be missing in the kernel.\n"
@@ -26,7 +26,7 @@ CODE_EXECUTION_TOOLS: list[dict] = [
             "(next call starts fresh).\n"
             "- Output over the inline cap is truncated to head/tail and the FULL text "
             "is saved to disk (path reported) — page it with read_file instead of re-running.\n\n"
-            "Prefer execute_code over run_shell/run_powershell for in-memory Python "
+            "Prefer execute_code over bash_start/run_powershell for in-memory Python "
             "work: no temp files, no per-call process spawn, state persists."
         ),
         "input_schema": {
@@ -73,7 +73,9 @@ CODE_EXECUTION_TOOLS: list[dict] = [
         "examples": [
             {
                 "scenario": "Persistent variable across calls",
-                "params": {"code": "counter = (counter + 1 if 'counter' in globals() else 1); print(counter)"},
+                "params": {
+                    "code": "counter = (counter + 1 if 'counter' in globals() else 1); print(counter)"
+                },
                 "expected": "1 on first call, 2 on second, ... (state persists)",
             },
             {
@@ -83,12 +85,17 @@ CODE_EXECUTION_TOOLS: list[dict] = [
             },
             {
                 "scenario": "Call a host tool from the script",
-                "params": {"code": "from kitsune_tools import list_directory\nprint(list_directory(path='.'))"},
+                "params": {
+                    "code": "from kitsune_tools import list_directory\nprint(list_directory(path='.'))"
+                },
                 "expected": "Directory listing returned via the host tool",
             },
         ],
         "related_tools": [
-            {"name": "run_powershell", "relation": "heavier alternative (spawns a process per call)"},
+            {
+                "name": "run_powershell",
+                "relation": "heavier alternative (spawns a process per call)",
+            },
             {"name": "read_file", "relation": "page spilled stdout with read_file"},
         ],
     },
