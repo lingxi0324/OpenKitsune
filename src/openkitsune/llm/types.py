@@ -282,7 +282,7 @@ class ToolResultBlock(ContentBlock):
         return "\n".join(texts)
 
     def to_dict(self) -> dict:
-        result = {
+        result: dict = {
             "type": "tool_result",
             "tool_use_id": self.tool_use_id,
             "content": self.content,

@@ -570,7 +570,7 @@ class LLMProvider(ABC):
         pass
 
     @abstractmethod
-    async def chat_stream(self, request: LLMRequest) -> AsyncIterator[dict]:
+    def chat_stream(self, request: LLMRequest) -> AsyncIterator[dict]:
         """
         流式聊天请求
 

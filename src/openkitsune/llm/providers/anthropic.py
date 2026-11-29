@@ -7,6 +7,7 @@ Anthropic Provider
 
 import logging
 from collections.abc import AsyncIterator
+from typing import Any, cast
 
 import httpx
 
@@ -26,6 +27,7 @@ from ..sse import parse_sse_stream
 from ..thinking import is_minimax_endpoint, minimax_thinking_depth
 from ..types import (
     AuthenticationError,
+    ContentBlockType,
     EndpointConfig,
     LLMError,
     LLMRequest,
@@ -150,7 +152,7 @@ class AnthropicProvider(LLMProvider):
             # trust_env=False: 代理由 get_proxy_config() 显式管理（含可达性验证）。
             # 避免 macOS/Windows 残留系统代理（Clash/V2Ray 等）导致请求被路由到
             # 不存在的代理端口而失败。
-            client_kwargs = {
+            client_kwargs: dict[str, Any] = {
                 "timeout": build_httpx_timeout(self.config.timeout, default=60.0),
                 "follow_redirects": True,
                 "trust_env": False,
@@ -166,8 +168,10 @@ class AnthropicProvider(LLMProvider):
 
             self._client = httpx.AsyncClient(**client_kwargs)
             self._client_loop_id = current_loop_id
+            return self._client
 
-        return self._client
+        # need_recreate 已保证此处 client 非空；mypy 无法跨语句传播该布尔窄化
+        return cast(httpx.AsyncClient, self._client)
 
     async def chat(self, request: LLMRequest) -> LLMResponse:
         """发送聊天请求"""
@@ -187,25 +191,27 @@ class AnthropicProvider(LLMProvider):
             )
 
             if response.status_code >= 400:
-                body = (response.text or "")[:500]
+                body_text = (response.text or "")[:500]
                 if response.status_code == 401:
                     raise AuthenticationError(
-                        f"Authentication failed: {body}",
+                        f"Authentication failed: {body_text}",
                         status_code=401,
-                        raw_body=body,
+                        raw_body=body_text,
                     )
                 if response.status_code == 429:
                     retry_after = response.headers.get("retry-after")
-                    raw_body = f"{body}\nretry-after: {retry_after}" if retry_after else body
+                    raw_body = (
+                        f"{body_text}\nretry-after: {retry_after}" if retry_after else body_text
+                    )
                     raise RateLimitError(
-                        f"Rate limit exceeded: {body}",
+                        f"Rate limit exceeded: {body_text}",
                         status_code=429,
                         raw_body=raw_body,
                     )
                 raise LLMError(
-                    f"API error ({response.status_code}): {body}",
+                    f"API error ({response.status_code}): {body_text}",
                     status_code=response.status_code,
-                    raw_body=body,
+                    raw_body=body_text,
                 )
 
             data = response.json()
@@ -434,7 +440,7 @@ class AnthropicProvider(LLMProvider):
         - 检测并解析 <minimax:tool_call> 格式
         - 转换为标准的 ToolUseBlock
         """
-        content_blocks = []
+        content_blocks: list[ContentBlockType] = []
         has_tool_calls = False
         text_content = ""  # 收集文本内容，用于检测文本格式工具调用
         thinking_content = ""  # 收集 thinking 内容，检测嵌入的工具调用

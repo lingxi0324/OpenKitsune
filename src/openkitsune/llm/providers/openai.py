@@ -18,6 +18,7 @@ import re
 import time
 from collections.abc import AsyncIterator
 from json import JSONDecodeError
+from typing import Any, cast
 
 import httpx
 
@@ -39,6 +40,7 @@ from ..thinking import (
 )
 from ..types import (
     AuthenticationError,
+    ContentBlockType,
     EndpointConfig,
     LLMError,
     LLMRequest,
@@ -106,7 +108,7 @@ def _is_connection_closed_error(exc: Exception) -> bool:
 def _parse_openai_usage(data: dict) -> dict[str, int]:
     """Keep total input tokens and cache subsets consistent across response paths."""
 
-    def count(value: object) -> int:
+    def count(value: Any) -> int:
         try:
             return max(0, int(value or 0))
         except (TypeError, ValueError, OverflowError):
@@ -308,9 +310,7 @@ def _extract_retry_after_seconds(body: str, headers=None) -> float | None:
                 return float(m.group(1))
             except ValueError:
                 pass
-        m2 = re.search(
-            r"retry[-_]after[\"'\s:=]+(\d+(?:\.\d+)?)", body, flags=re.IGNORECASE
-        )
+        m2 = re.search(r"retry[-_]after[\"'\s:=]+(\d+(?:\.\d+)?)", body, flags=re.IGNORECASE)
         if m2:
             try:
                 return float(m2.group(1))
@@ -393,7 +393,7 @@ def _sanitize_local_llama_output(text: str) -> str:
     marker = "<|im_start|>assistant"
     if marker in text:
         idx = text.rfind(marker)
-        tail = text[idx + len(marker):].lstrip("\n\r ")
+        tail = text[idx + len(marker) :].lstrip("\n\r ")
         for end in ("<|im_end|>", "<|endoftext|>", "<end_of_turn>", "<|eot_id|>"):
             if tail.endswith(end):
                 tail = tail[: -len(end)].rstrip()
@@ -405,7 +405,7 @@ def _sanitize_local_llama_output(text: str) -> str:
     if "loading model" in low or "available commands" in low:
         banner_end = None
         if "available commands" in low:
-            seg = text[low.find("available commands"):]
+            seg = text[low.find("available commands") :]
             m = re.search(r">\s*", seg)
             if m:
                 banner_end = low.find("available commands") + m.end()
@@ -523,12 +523,12 @@ class OpenAIProvider(LLMProvider):
             # 本地端点（Ollama 等）自动放大 read timeout
             # 本地推理受 CPU/GPU 资源限制，推理时间远大于云端 API
             # 默认 read timeout 可能导致频繁超时被误判为故障
-            timeout_value = self.config.timeout
+            timeout_value: int | dict[str, float] = self.config.timeout
             if is_local:
                 base_timeout = build_httpx_timeout(timeout_value, default=60.0)
                 current_read = (
                     base_timeout.read if isinstance(base_timeout, httpx.Timeout) else 60.0
-                )
+                ) or 60.0
                 if current_read < 300.0:
                     timeout_value = {"read": 300.0, "connect": 30.0, "write": 30.0, "pool": 30.0}
                     logger.info(
@@ -551,7 +551,7 @@ class OpenAIProvider(LLMProvider):
             # trust_env=False: 代理由 get_proxy_config() 显式管理（含可达性验证）。
             # 避免 macOS/Windows 残留系统代理（Clash/V2Ray 等）导致请求被路由到
             # 不存在的代理端口而失败。
-            client_kwargs = {
+            client_kwargs: dict[str, Any] = {
                 "timeout": build_httpx_timeout(timeout_value, default=60.0),
                 "follow_redirects": True,
                 "trust_env": False,
@@ -567,8 +567,10 @@ class OpenAIProvider(LLMProvider):
 
             self._client = httpx.AsyncClient(**client_kwargs)
             self._client_loop_id = current_loop_id
+            return self._client
 
-        return self._client
+        # need_recreate 已保证此处 client 非空；mypy 无法跨语句传播该布尔窄化
+        return cast(httpx.AsyncClient, self._client)
 
     def _estimate_request_timeout(self, body: dict) -> httpx.Timeout | None:
         """根据请求体大小动态计算超时
@@ -702,7 +704,7 @@ class OpenAIProvider(LLMProvider):
             _reason = (
                 f"non-stream error: {non_stream_error}"
                 if non_stream_error
-                else f"empty content with {response.usage.output_tokens} output tokens"  # type: ignore[union-attr]
+                else f"empty content with {response.usage.output_tokens} output tokens"
             )
             logger.warning(f"[OpenAI] '{self.name}': {_reason}, attempting stream fallback")
             try:
@@ -743,11 +745,12 @@ class OpenAIProvider(LLMProvider):
             # 超过上限仍未就绪则照常抛错（带上 retry_after_seconds 供 client 层退避）。
             _loading_deadline = time.monotonic() + _MODEL_LOADING_MAX_WAIT_SECONDS
             while True:
+                timeout_kwargs: dict[str, Any] = {"timeout": req_timeout} if req_timeout else {}
                 response = await client.post(
                     self._api_url,
                     headers=self._build_headers(),
                     json=body,
-                    **({"timeout": req_timeout} if req_timeout else {}),
+                    **timeout_kwargs,
                 )
                 if (
                     response.status_code == 503
@@ -755,12 +758,10 @@ class OpenAIProvider(LLMProvider):
                     and time.monotonic() < _loading_deadline
                 ):
                     wait_s = (
-                        _extract_retry_after_seconds(response.text or "", response.headers)
-                        or 3.0
+                        _extract_retry_after_seconds(response.text or "", response.headers) or 3.0
                     )
                     logger.info(
-                        "[OpenAIProvider] '%s': model loading (503), "
-                        "waiting %.1fs before retry",
+                        "[OpenAIProvider] '%s': model loading (503), waiting %.1fs before retry",
                         self.name,
                         wait_s,
                     )
@@ -769,38 +770,38 @@ class OpenAIProvider(LLMProvider):
                 break
 
             if response.status_code >= 400:
-                body = (response.text or "")[:500]
+                body_text = (response.text or "")[:500]
                 logger.error(
                     "[OpenAIProvider] upstream non-stream error status=%s body=%s",
                     response.status_code,
-                    body[:1000],
+                    body_text[:1000],
                 )
                 if response.status_code == 401:
                     raise AuthenticationError(
-                        _humanize_upstream_error(401, body),
+                        _humanize_upstream_error(401, body_text),
                         status_code=401,
-                        raw_body=body,
+                        raw_body=body_text,
                     )
                 if response.status_code == 429:
                     retry_after = response.headers.get("retry-after")
-                    raw_body = f"{body}\nretry-after: {retry_after}" if retry_after else body
+                    raw_body = (
+                        f"{body_text}\nretry-after: {retry_after}" if retry_after else body_text
+                    )
                     raise RateLimitError(
-                        _humanize_upstream_error(429, body),
+                        _humanize_upstream_error(429, body_text),
                         status_code=429,
                         raw_body=raw_body,
                         retry_after_seconds=_extract_retry_after_seconds(
-                            body, response.headers
+                            body_text, response.headers
                         ),
                     )
                 # 503 上游声明了重试等待秒数（body 内 retry_after_sec / Retry-After 头）：
                 # 传给 client 层 _get_retry_delay，使其按上游建议等待而非过早退避重试。
                 raise LLMError(
-                    _humanize_upstream_error(response.status_code, body),
+                    _humanize_upstream_error(response.status_code, body_text),
                     status_code=response.status_code,
-                    raw_body=body,
-                    retry_after_seconds=_extract_retry_after_seconds(
-                        body, response.headers
-                    ),
+                    raw_body=body_text,
+                    retry_after_seconds=_extract_retry_after_seconds(body_text, response.headers),
                 )
 
             try:
@@ -857,7 +858,7 @@ class OpenAIProvider(LLMProvider):
             # 附加原始响应诊断（content lost 时由 _parse_response 设置）
             _diag = self._last_raw_diagnostic
             if _diag and not result.content:
-                result._raw_diagnostic = _diag  # type: ignore[attr-defined]
+                result._raw_diagnostic = _diag
             return result
 
         except httpx.TimeoutException as e:
@@ -898,12 +899,15 @@ class OpenAIProvider(LLMProvider):
             _text_buf: list[dict] = []
             _text_probe = ""
             try:
+                stream_timeout_kwargs: dict[str, Any] = (
+                    {"timeout": req_timeout} if req_timeout else {}
+                )
                 async with client.stream(
                     "POST",
                     self._api_url,
                     headers=self._build_headers(),
                     json=body,
-                    **({"timeout": req_timeout} if req_timeout else {}),
+                    **stream_timeout_kwargs,
                 ) as response:
                     if response.status_code >= 400:
                         error_body = await response.aread()
@@ -914,8 +918,7 @@ class OpenAIProvider(LLMProvider):
                             and time.monotonic() < _loading_deadline
                         ):
                             wait_s = (
-                                _extract_retry_after_seconds(error_text, response.headers)
-                                or 3.0
+                                _extract_retry_after_seconds(error_text, response.headers) or 3.0
                             )
                             logger.info(
                                 "[OpenAIProvider] '%s': model loading (503 stream), "
@@ -975,7 +978,9 @@ class OpenAIProvider(LLMProvider):
                                     has_content = True
                                     received_chunks += 1
                                     converted = self._convert_stream_event(event)
-                                    events = converted if isinstance(converted, list) else [converted]
+                                    events = (
+                                        converted if isinstance(converted, list) else [converted]
+                                    )
                                     for ev in events:
                                         # 思考增量先缓冲探测：退化（连续同一字符）则整段丢弃，
                                         # 避免把模型卡死时的无效思考推给前端。
@@ -1141,9 +1146,7 @@ class OpenAIProvider(LLMProvider):
                 detail = f"{type(e).__name__}: {e}"
                 self.mark_unhealthy(f"Timeout: {detail}", is_local=self._is_local_endpoint())
                 timeout_phase = "stalled" if has_content else "first-byte timeout"
-                raise LLMError(
-                    f"Stream {timeout_phase} after {received_chunks} chunk(s): {detail}"
-                )
+                raise LLMError(f"Stream {timeout_phase} after {received_chunks} chunk(s): {detail}")
             except httpx.RequestError as e:
                 detail = f"{type(e).__name__}: {e}" if str(e) else f"{type(e).__name__}({repr(e)})"
                 conn_closed = _is_connection_closed_error(e)
@@ -1413,7 +1416,7 @@ class OpenAIProvider(LLMProvider):
             vision_available=_vision_available,
         )
 
-        body = {
+        body: dict[str, Any] = {
             "model": self.config.model,
             "messages": messages,
         }
@@ -1554,7 +1557,7 @@ class OpenAIProvider(LLMProvider):
             if request.enable_thinking or is_always_thinking:
                 depth_map = {"low": "low", "medium": "medium", "high": "high", "max": "high"}
                 depth = normalize_thinking_depth(request.thinking_depth or "medium")
-                effort = depth_map.get(depth or "medium", "medium")
+                effort: str | None = depth_map.get(depth or "medium", "medium")
                 body["reasoning"] = {"effort": effort}
             else:
                 body.pop("reasoning", None)
@@ -1776,7 +1779,7 @@ class OpenAIProvider(LLMProvider):
     def _parse_responses_api(self, data: dict, output: list) -> LLMResponse:
         """解析 OpenAI Responses API 格式的响应。"""
         text = self._extract_from_responses_output(output)
-        content_blocks = [TextBlock(text=text)] if text else []
+        content_blocks: list[ContentBlockType] = [TextBlock(text=text)] if text else []
 
         usage_data = data.get("usage", {})
         usage = Usage(
@@ -1819,7 +1822,7 @@ class OpenAIProvider(LLMProvider):
 
         choice = choices[0]
         message = choice.get("message", {})
-        content_blocks = []
+        content_blocks: list[ContentBlockType] = []
         has_tool_calls = False
 
         # 文本内容 — 兼容 string 和 array 两种格式
@@ -1955,9 +1958,7 @@ class OpenAIProvider(LLMProvider):
                 # 只是模型思考到一半被 max_tokens 切断，不是可用回复：
                 # 不提升为可见文本（避免把 "Here's a thinking process:" 当答案），
                 # 保留 reasoning_content 供调用方（如健康检查）作为"已响应"信号。
-                _finish_reason = (
-                    choice.get("finish_reason") if isinstance(choice, dict) else ""
-                )
+                _finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else ""
                 # [fix 2026-10-18] 短思考碎片（<200 字符）无论 finish_reason 均不提升：
                 # 例如 31 字符的思考过程不可能是可用回复，
                 # 避免每次健康/探测请求触发 WARN 刷屏。

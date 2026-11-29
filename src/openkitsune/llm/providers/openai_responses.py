@@ -15,6 +15,7 @@ Responses API 与 Chat Completions 的核心差异：
 import json
 import logging
 from collections.abc import AsyncIterator
+from typing import Any
 
 from ..converters.messages import convert_messages_to_responses
 from ..converters.tools import (
@@ -27,6 +28,7 @@ from ..model_registry import resolve_output_token_budget
 from ..thinking import reasoning_effort_for_depth
 from ..types import (
     AuthenticationError,
+    ContentBlockType,
     EndpointConfig,
     LLMError,
     LLMRequest,
@@ -123,19 +125,24 @@ class OpenAIResponsesProvider(OpenAIProvider):
             )
 
             if response.status_code >= 400:
-                body = (response.text or "")[:500]
+                body_text = (response.text or "")[:500]
                 if response.status_code == 401:
-                    raise AuthenticationError(f"Authentication failed: {body}", status_code=401)
+                    raise AuthenticationError(
+                        f"Authentication failed: {body_text}", status_code=401
+                    )
                 if response.status_code == 429:
                     retry_after = response.headers.get("retry-after")
-                    raw_body = f"{body}\nretry-after: {retry_after}" if retry_after else body
+                    raw_body = (
+                        f"{body_text}\nretry-after: {retry_after}" if retry_after else body_text
+                    )
                     raise RateLimitError(
-                        f"Rate limit exceeded: {body}",
+                        f"Rate limit exceeded: {body_text}",
                         status_code=429,
                         raw_body=raw_body,
                     )
                 raise LLMError(
-                    f"API error ({response.status_code}): {body}", status_code=response.status_code
+                    f"API error ({response.status_code}): {body_text}",
+                    status_code=response.status_code,
                 )
 
             from json import JSONDecodeError
@@ -280,7 +287,7 @@ class OpenAIResponsesProvider(OpenAIProvider):
 
     def _parse_response(self, data: dict) -> LLMResponse:
         output_items = data.get("output", [])
-        content_blocks = []
+        content_blocks: list[ContentBlockType] = []
         has_tool_calls = False
 
         text_content = ""
@@ -477,12 +484,13 @@ class OpenAIResponsesProvider(OpenAIProvider):
         try:
             import httpx
 
+            stream_timeout_kwargs: dict[str, Any] = {"timeout": req_timeout} if req_timeout else {}
             async with client.stream(
                 "POST",
                 self._api_url,
                 headers=self._build_headers(),
                 json=body,
-                **({"timeout": req_timeout} if req_timeout else {}),
+                **stream_timeout_kwargs,
             ) as response:
                 if response.status_code >= 400:
                     error_body = await response.aread()

@@ -152,9 +152,9 @@ def _add_endpoint_from_provider(endpoints: list[EndpointConfig], provider_info: 
         return
 
     # 设置优先级
-    priority = input(f"设置优先级 (数字越小优先级越高, 默认 {len(endpoints) + 1}): ").strip()
+    priority_input = input(f"设置优先级 (数字越小优先级越高, 默认 {len(endpoints) + 1}): ").strip()
     try:
-        priority = int(priority) if priority else len(endpoints) + 1
+        priority = int(priority_input) if priority_input else len(endpoints) + 1
     except ValueError:
         priority = len(endpoints) + 1
 
@@ -247,9 +247,9 @@ def _add_custom_endpoint(endpoints: list[EndpointConfig]):
     api_type = "anthropic" if api_type_choice == "2" else "openai"
 
     # 优先级
-    priority = input(f"\n优先级 (数字越小越优先, 默认 {len(endpoints) + 1}): ").strip()
+    priority_input = input(f"\n优先级 (数字越小越优先, 默认 {len(endpoints) + 1}): ").strip()
     try:
-        priority = int(priority) if priority else len(endpoints) + 1
+        priority = int(priority_input) if priority_input else len(endpoints) + 1
     except ValueError:
         priority = len(endpoints) + 1
 

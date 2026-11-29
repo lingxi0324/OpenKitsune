@@ -23,6 +23,7 @@ import json
 import logging
 from importlib import import_module
 from pathlib import Path
+from typing import cast
 
 from .anthropic import AnthropicRegistry
 from .base import ModelInfo, ProviderInfo, ProviderRegistry
@@ -196,7 +197,7 @@ def reload_registries() -> int:
 
         for slug, reg in PLUGIN_REGISTRY_MAP.items():
             if slug not in {r.info.slug for r in ALL_REGISTRIES}:
-                ALL_REGISTRIES.append(reg)
+                ALL_REGISTRIES.append(cast(ProviderRegistry, reg))
     except ImportError:
         pass
 

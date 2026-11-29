@@ -90,11 +90,11 @@ def build_httpx_timeout(timeout_value: object, default: float = 60.0) -> httpx.T
 
     # dict 形式：{"connect":10,"read":300,"write":30,"pool":30,"total":300}
     if isinstance(timeout_value, dict):
-        total = _to_float_or_none(timeout_value.get("total"))  # type: ignore[union-attr]
-        connect = _to_float_or_none(timeout_value.get("connect"))  # type: ignore[union-attr]
-        read = _to_float_or_none(timeout_value.get("read"))  # type: ignore[union-attr]
-        write = _to_float_or_none(timeout_value.get("write"))  # type: ignore[union-attr]
-        pool = _to_float_or_none(timeout_value.get("pool"))  # type: ignore[union-attr]
+        total = _to_float_or_none(timeout_value.get("total"))
+        connect = _to_float_or_none(timeout_value.get("connect"))
+        read = _to_float_or_none(timeout_value.get("read"))
+        write = _to_float_or_none(timeout_value.get("write"))
+        pool = _to_float_or_none(timeout_value.get("pool"))
 
         kwargs: dict = {}
         if total is not None:

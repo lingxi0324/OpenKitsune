@@ -7,6 +7,7 @@
 import base64
 import logging as _multimodal_logging
 import re
+from collections.abc import Callable, Sequence
 
 from ..types import (
     AudioBlock,
@@ -325,19 +326,19 @@ def convert_document_to_gemini(document: DocumentContent) -> dict:
 # 每种媒体类型对应一个 provider -> converter 映射
 # 不在表中的 provider 将走降级链
 
-VIDEO_CONVERTERS: dict[str, object] = {
+VIDEO_CONVERTERS: dict[str, Callable[[VideoContent], dict]] = {
     "moonshot": convert_video_to_kimi,
     "google": convert_video_to_gemini,
     "dashscope": convert_video_to_dashscope,
 }
 
-AUDIO_CONVERTERS: dict[str, object] = {
+AUDIO_CONVERTERS: dict[str, Callable[[AudioContent], dict]] = {
     "openai": convert_audio_to_openai,
     "google": convert_audio_to_gemini,
     "dashscope": convert_audio_to_dashscope,
 }
 
-DOCUMENT_CONVERTERS: dict[str, object] = {
+DOCUMENT_CONVERTERS: dict[str, Callable[[DocumentContent], dict]] = {
     "anthropic": convert_document_to_anthropic,
     "google": convert_document_to_gemini,
 }
@@ -372,7 +373,7 @@ def _degrade_document(block: DocumentBlock) -> dict:
 
 
 def convert_content_blocks(
-    blocks: list[ContentBlock],
+    blocks: Sequence[ContentBlock],
     provider: str = "openai",
     *,
     vision_available: bool = True,
@@ -421,23 +422,23 @@ def convert_content_blocks(
                 image_placeholder_emitted = True
 
         elif isinstance(block, VideoBlock):
-            converter = VIDEO_CONVERTERS.get(provider)
-            if converter:
-                result.append(converter(block.video))
+            video_converter = VIDEO_CONVERTERS.get(provider)
+            if video_converter:
+                result.append(video_converter(block.video))
             else:
                 result.append(_degrade_video(block))
 
         elif isinstance(block, AudioBlock):
-            converter = AUDIO_CONVERTERS.get(provider)
-            if converter:
-                result.append(converter(block.audio))
+            audio_converter = AUDIO_CONVERTERS.get(provider)
+            if audio_converter:
+                result.append(audio_converter(block.audio))
             else:
                 result.append(_degrade_audio(block))
 
         elif isinstance(block, DocumentBlock):
-            converter = DOCUMENT_CONVERTERS.get(provider)
-            if converter:
-                result.append(converter(block.document))
+            document_converter = DOCUMENT_CONVERTERS.get(provider)
+            if document_converter:
+                result.append(document_converter(block.document))
             else:
                 result.append(_degrade_document(block))
 
