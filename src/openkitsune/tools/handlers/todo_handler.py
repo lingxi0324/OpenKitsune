@@ -215,9 +215,7 @@ class PlanHandler:
         try:
             from ...process_rules import plan_guard
 
-            return await plan_guard.run_plan_created_hook(
-                plan, require_expected=require_expected
-            )
+            return await plan_guard.run_plan_created_hook(plan, require_expected=require_expected)
         except Exception as e:  # noqa: BLE001
             logger.debug(f"[PlanGuard] plan created hook degraded: {e}")
             return None

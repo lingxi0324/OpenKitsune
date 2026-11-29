@@ -61,17 +61,15 @@ async def test_runner_called_with_parsed_arguments_and_returns_success() -> None
         node = ToolNode(
             node_id="t-1",
             org_id="org-1",
-            tool_name="run_shell",
+            tool_name="bash_start",
             tool_runner=runner,
         )
         await node.on_activate(ctx)
-        result = await node.on_message(
-            _msg(instruction='{"cmd": "echo hi", "timeout": 5}')
-        )
+        result = await node.on_message(_msg(instruction='{"cmd": "echo hi", "timeout": 5}'))
         events = await collector.flush(2)
     assert result.success
     assert result.message == "ok"
-    assert result.metadata["tool_name"] == "run_shell"
+    assert result.metadata["tool_name"] == "bash_start"
     assert result.metadata["data"]["echo"] == {"cmd": "echo hi", "timeout": 5}
     assert len(captured) == 1
     assert captured[0].arguments == {"cmd": "echo hi", "timeout": 5}

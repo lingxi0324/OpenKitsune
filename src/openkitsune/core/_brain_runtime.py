@@ -427,7 +427,7 @@ class Brain:
                 f"[LLM] think_lightweight completed via {client_name} endpoint "
                 f"({time.monotonic() - _req_start:.1f}s)"
             )
-        except asyncio.TimeoutError as te:
+        except TimeoutError as te:
             if use_compiler:
                 self._compiler_on_failure(f"timeout after {request_timeout}s")
                 logger.warning(
@@ -445,7 +445,7 @@ class Brain:
                         ),
                         timeout=90,
                     )
-                except asyncio.TimeoutError as _fallback_te:
+                except TimeoutError as _fallback_te:
                     raise TimeoutError(
                         "think_lightweight: compiler timed out after "
                         f"{request_timeout}s AND main fallback timed out after 90s"
@@ -457,8 +457,7 @@ class Brain:
                 )
             else:
                 raise TimeoutError(
-                    "think_lightweight: main endpoint timed out after "
-                    f"{request_timeout}s"
+                    f"think_lightweight: main endpoint timed out after {request_timeout}s"
                 ) from te
         except Exception as e:
             if use_compiler:

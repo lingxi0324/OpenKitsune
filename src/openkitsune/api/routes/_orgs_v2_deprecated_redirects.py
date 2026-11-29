@@ -100,6 +100,7 @@ def get_deprecated_redirect_stats() -> dict[str, int]:
     with _SHIM_HIT_LOCK:
         return dict(_SHIM_HIT_COUNTER)
 
+
 # RFC 8594 / IETF draft-ietf-httpapi-deprecation-header headers added to
 # every redirect response so HTTP clients and proxies can detect the
 # upcoming removal of this shim. See RCA v11 §3 (Fix-G5).

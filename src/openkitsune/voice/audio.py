@@ -58,12 +58,24 @@ GEMINI_TTS_SAMPLE_RATE, GEMINI_TTS_CHANNELS, GEMINI_TTS_SAMPLE_WIDTH = 24000, 1,
 
 
 def wrap_pcm_as_wav(
-    pcm_bytes: bytes, sample_rate: int = GEMINI_TTS_SAMPLE_RATE,
-    channels: int = GEMINI_TTS_CHANNELS, sample_width: int = GEMINI_TTS_SAMPLE_WIDTH) -> bytes:
+    pcm_bytes: bytes,
+    sample_rate: int = GEMINI_TTS_SAMPLE_RATE,
+    channels: int = GEMINI_TTS_CHANNELS,
+    sample_width: int = GEMINI_TTS_SAMPLE_WIDTH,
+) -> bytes:
     """将 raw 小端 PCM 包装为最小 WAV RIFF 头。"""
     block_align = channels * sample_width
-    fmt_chunk = struct.pack("<4sIHHIIHH", b"fmt ", 16, 1, channels, sample_rate,
-                            sample_rate * block_align, block_align, sample_width * 8)
+    fmt_chunk = struct.pack(
+        "<4sIHHIIHH",
+        b"fmt ",
+        16,
+        1,
+        channels,
+        sample_rate,
+        sample_rate * block_align,
+        block_align,
+        sample_width * 8,
+    )
     data_chunk_header = struct.pack("<4sI", b"data", len(pcm_bytes))
     riff_size = 4 + len(fmt_chunk) + len(data_chunk_header) + len(pcm_bytes)
     riff_header = struct.pack("<4sI4s", b"RIFF", riff_size, b"WAVE")
@@ -74,17 +86,35 @@ def ffmpeg_available() -> bool:
     return shutil.which("ffmpeg") is not None
 
 
-def _ffmpeg_run(ffmpeg: str, args: list[str], *, timeout: int = 30, check: bool = False,
-                capture: bool = True) -> subprocess.CompletedProcess:
+def _ffmpeg_run(
+    ffmpeg: str, args: list[str], *, timeout: int = 30, check: bool = False, capture: bool = True
+) -> subprocess.CompletedProcess:
     """运行 ``ffmpeg <args>``（无 stdin，Windows 隐藏窗口）。"""
-    return subprocess.run([ffmpeg, *args], capture_output=capture, check=check, timeout=timeout,
-                          stdin=subprocess.DEVNULL, creationflags=_windows_hide_flags())
+    return subprocess.run(
+        [ffmpeg, *args],
+        capture_output=capture,
+        check=check,
+        timeout=timeout,
+        stdin=subprocess.DEVNULL,
+        creationflags=_windows_hide_flags(),
+    )
 
 
 # ffmpeg 生成 Telegram 等语音气泡所需的 Ogg/Opus 参数
 OPUS_VOICE_ARGS = [
-    "-acodec", "libopus", "-ac", "1", "-b:a", "48k", "-vbr", "on",
-    "-application", "voip", "-compression_level", "10"]
+    "-acodec",
+    "libopus",
+    "-ac",
+    "1",
+    "-b:a",
+    "48k",
+    "-vbr",
+    "on",
+    "-application",
+    "voip",
+    "-compression_level",
+    "10",
+]
 
 
 def write_wav_bytes_as(wav_bytes: bytes, output_path: str) -> str:
@@ -102,20 +132,25 @@ def write_wav_bytes_as(wav_bytes: bytes, output_path: str) -> str:
         ffmpeg = shutil.which("ffmpeg")
         if ffmpeg:
             opus = OPUS_VOICE_ARGS if output_path.lower().endswith(".ogg") else []
-            result = _ffmpeg_run(ffmpeg, ["-i", wav_path, *opus, "-y", "-loglevel", "error", output_path])
+            result = _ffmpeg_run(
+                ffmpeg, ["-i", wav_path, *opus, "-y", "-loglevel", "error", output_path]
+            )
             if result.returncode != 0:
                 stderr = result.stderr.decode("utf-8", errors="ignore")[:300]
                 raise RuntimeError(f"ffmpeg conversion failed: {stderr}")
         else:
-            logger.warning("ffmpeg not found; writing raw WAV to %s (extension may be misleading)", output_path)
+            logger.warning(
+                "ffmpeg not found; writing raw WAV to %s (extension may be misleading)", output_path
+            )
             shutil.copyfile(wav_path, output_path)
     finally:
         _remove_quietly(wav_path)
     return output_path
 
 
-def transcode_to_ogg_opus(input_path: str, *, bitrate: str = "48k", timeout: int = 30,
-                          output_path: str | None = None) -> str | None:
+def transcode_to_ogg_opus(
+    input_path: str, *, bitrate: str = "48k", timeout: int = 30, output_path: str | None = None
+) -> str | None:
     """将任意 ffmpeg 可读音频转码为 Ogg/Opus；失败返回 None。"""
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
@@ -123,13 +158,35 @@ def transcode_to_ogg_opus(input_path: str, *, bitrate: str = "48k", timeout: int
     out = output_path or (input_path.rsplit(".", 1)[0] + ".ogg")
     try:
         result = _ffmpeg_run(
-            ffmpeg, ["-i", input_path, "-acodec", "libopus", "-ac", "1", "-b:a", bitrate,
-                     "-vbr", "on", "-application", "voip", "-compression_level", "10",
-                     "-y", "-loglevel", "error", out], timeout=timeout)
+            ffmpeg,
+            [
+                "-i",
+                input_path,
+                "-acodec",
+                "libopus",
+                "-ac",
+                "1",
+                "-b:a",
+                bitrate,
+                "-vbr",
+                "on",
+                "-application",
+                "voip",
+                "-compression_level",
+                "10",
+                "-y",
+                "-loglevel",
+                "error",
+                out,
+            ],
+            timeout=timeout,
+        )
         if result.returncode == 0 and os.path.exists(out) and os.path.getsize(out) > 0:
             return out
-        logger.warning("ffmpeg Ogg/Opus transcode failed: %s",
-                       result.stderr.decode("utf-8", errors="ignore")[:300])
+        logger.warning(
+            "ffmpeg Ogg/Opus transcode failed: %s",
+            result.stderr.decode("utf-8", errors="ignore")[:300],
+        )
     except (OSError, subprocess.TimeoutExpired) as exc:
         logger.warning("ffmpeg Ogg/Opus transcode failed: %s", exc)
     return None
@@ -182,7 +239,11 @@ def repair_ogg_container(file_str: str) -> str:
     container = sniff_audio_container(file_str) if file_str.endswith(".ogg") else "ogg"
     if container in ("ogg", "unknown"):
         return file_str
-    logger.info("TTS wrote %s bytes into a .ogg path (%s) — transcoding to real Ogg/Opus", container, file_str)
+    logger.info(
+        "TTS wrote %s bytes into a .ogg path (%s) — transcoding to real Ogg/Opus",
+        container,
+        file_str,
+    )
     repaired = transcode_to_ogg_opus(file_str, bitrate="48k", timeout=30, output_path=file_str)
     if repaired:
         return repaired
@@ -191,13 +252,14 @@ def repair_ogg_container(file_str: str) -> str:
         os.replace(file_str, honest)
     except OSError:
         return file_str
-    logger.warning("Could not transcode %s to Ogg/Opus — renamed to %s",
-                   file_str, honest)
+    logger.warning("Could not transcode %s to Ogg/Opus — renamed to %s", file_str, honest)
     return honest
 
 
 # ---- 长文本分块 ----
-def pack_under_cap(pieces: list[str], max_chars: int, *, slice_oversized: bool = False) -> list[str]:
+def pack_under_cap(
+    pieces: list[str], max_chars: int, *, slice_oversized: bool = False
+) -> list[str]:
     """贪心以单空格连接 *pieces*，超过 *max_chars* 另起块；``slice_oversized`` 时
     超长 piece 硬切为独立块。"""
     chunks: list[str] = []
@@ -207,7 +269,7 @@ def pack_under_cap(pieces: list[str], max_chars: int, *, slice_oversized: bool =
             if current:
                 chunks.append(current)
                 current = ""
-            chunks.extend(piece[i:i + max_chars] for i in range(0, len(piece), max_chars))
+            chunks.extend(piece[i : i + max_chars] for i in range(0, len(piece), max_chars))
             continue
         candidate = f"{current} {piece}".strip()
         if current and len(candidate) > max_chars:
@@ -231,7 +293,7 @@ _CLAUSE_CHARS = frozenset("，、,：:；;")
 def _is_cjk_char(ch: str) -> bool:
     code = ord(ch)
     return (
-        0x4E00 <= code <= 0x9FFF   # CJK 统一汉字
+        0x4E00 <= code <= 0x9FFF  # CJK 统一汉字
         or 0x3000 <= code <= 0x303F  # CJK 标点
         or 0xFF00 <= code <= 0xFFEF  # 全角字符
         or 0x2E80 <= code <= 0x2EFF  # CJK 部首
@@ -296,7 +358,7 @@ def _pack_pieces_cjk(pieces: list[str], max_chunk: int) -> list[str]:
                 chunks.append(current)
                 current = ""
             for idx in range(0, len(piece), max_chunk):
-                chunks.append(piece[idx:idx + max_chunk])
+                chunks.append(piece[idx : idx + max_chunk])
             continue
         if not current:
             current = piece
@@ -318,11 +380,13 @@ def _truncate_keeping_sentences(text: str, max_total: int) -> str:
     head = text[:max_total]
     for idx in range(len(head) - 1, -1, -1):
         if head[idx] in _SENT_END_CHARS:
-            return head[:idx + 1].strip()
+            return head[: idx + 1].strip()
     return head.rstrip()
 
 
-def segment_text_for_tts(text: str, max_chunk: int = 300, max_total: int | None = None) -> list[str]:
+def segment_text_for_tts(
+    text: str, max_chunk: int = 300, max_total: int | None = None
+) -> list[str]:
     """把朗读文本切分为自然的 TTS 分段。
 
     - 段界优先落在句末标点（中文。！？…；; 与英文 .!?;），句子不跨段
@@ -374,27 +438,37 @@ _PLATFORM_AUDIO_DEFAULTS: dict[str, dict[str, Any]] = {
     "discord": {"max_file_bytes": 10 * 1024 * 1024, "safety_ratio": 0.85},
     "telegram": {"max_file_bytes": 50 * 1024 * 1024, "safety_ratio": 0.85},
     "feishu": {"max_file_bytes": 100 * 1024 * 1024, "safety_ratio": 0.85},
-    "default": {"max_file_bytes": 10 * 1024 * 1024, "safety_ratio": 0.85}}
+    "default": {"max_file_bytes": 10 * 1024 * 1024, "safety_ratio": 0.85},
+}
 
 
-def resolve_audio_delivery_profile(platform: str | None,
-                                   tts_config: dict[str, Any] | None = None) -> AudioDeliveryProfile:
+def resolve_audio_delivery_profile(
+    platform: str | None, tts_config: dict[str, Any] | None = None
+) -> AudioDeliveryProfile:
     """按平台解析上传约束（含 ``tts.delivery_profiles`` 覆盖）。"""
     key = (platform or "default").lower().strip() or "default"
     defaults = dict(_PLATFORM_AUDIO_DEFAULTS.get(key) or _PLATFORM_AUDIO_DEFAULTS["default"])
     overrides = _section(_section(tts_config, "delivery_profiles"), key)
     defaults.update({k: v for k, v in overrides.items() if v is not None})
-    max_file_bytes = (_positive_int(defaults.get("max_file_bytes"))
-                      or _PLATFORM_AUDIO_DEFAULTS["default"]["max_file_bytes"])
+    max_file_bytes = (
+        _positive_int(defaults.get("max_file_bytes"))
+        or _PLATFORM_AUDIO_DEFAULTS["default"]["max_file_bytes"]
+    )
     safety_ratio = defaults.get("safety_ratio", 0.85)
-    if (isinstance(safety_ratio, bool) or not isinstance(safety_ratio, (int, float))
-            or not 0 < safety_ratio <= 1):
+    if (
+        isinstance(safety_ratio, bool)
+        or not isinstance(safety_ratio, (int, float))
+        or not 0 < safety_ratio <= 1
+    ):
         safety_ratio = 0.85
-    return AudioDeliveryProfile(platform=key, max_file_bytes=max_file_bytes, safety_ratio=float(safety_ratio))
+    return AudioDeliveryProfile(
+        platform=key, max_file_bytes=max_file_bytes, safety_ratio=float(safety_ratio)
+    )
 
 
-def concat_audio_files(audio_paths: list[str], output_path: str, *, voice_compatible: bool = False,
-                       gap_ms: int = 0) -> str | None:
+def concat_audio_files(
+    audio_paths: list[str], output_path: str, *, voice_compatible: bool = False, gap_ms: int = 0
+) -> str | None:
     """ffmpeg 合并独立编码的分块（绝不字节拼接）。Ogg/Opus 总是重编码；同后缀 MP3 保留帧
     （``-c:a copy``）。``gap_ms`` > 0 时改走 filter_complex，在每个分块末尾垫入静音
     （段间自然停顿，避免长回复断句生硬）。ffmpeg 缺失/失败返回 None，调用方保留有效分块。"""
@@ -412,11 +486,24 @@ def concat_audio_files(audio_paths: list[str], output_path: str, *, voice_compat
     if gap_ms and gap_ms > 0:
         return _concat_audio_with_gap(ffmpeg, audio_paths, destination, voice_compatible, gap_ms)
     concat_path = destination.with_name(f".{destination.name}.{uuid.uuid4().hex}.concat.txt")
-    temp_output = destination.with_name(f".{destination.stem}.{uuid.uuid4().hex}.combining{destination.suffix}")
+    temp_output = destination.with_name(
+        f".{destination.stem}.{uuid.uuid4().hex}.combining{destination.suffix}"
+    )
     try:
         entries = "".join(f"file {shlex.quote(os.path.abspath(p))}\n" for p in audio_paths)
         concat_path.write_text(entries, encoding="utf-8")
-        args = ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(concat_path), "-vn"]
+        args = [
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            str(concat_path),
+            "-vn",
+        ]
         suffix = destination.suffix.lower()
         if voice_compatible or suffix in {".ogg", ".opus"}:
             args += ["-c:a", "libopus", "-ac", "1", "-b:a", "64k", "-vbr", "off"]
@@ -426,8 +513,9 @@ def concat_audio_files(audio_paths: list[str], output_path: str, *, voice_compat
         if result.returncode == 0 and temp_output.exists() and temp_output.stat().st_size > 0:
             os.replace(temp_output, destination)
             return str(destination)
-        logger.warning("ffmpeg audio combine failed: %s",
-                       result.stderr.decode("utf-8", errors="ignore")[:500])
+        logger.warning(
+            "ffmpeg audio combine failed: %s", result.stderr.decode("utf-8", errors="ignore")[:500]
+        )
     except (OSError, subprocess.TimeoutExpired) as exc:
         logger.warning("ffmpeg audio combine failed: %s", exc)
     finally:
@@ -436,10 +524,13 @@ def concat_audio_files(audio_paths: list[str], output_path: str, *, voice_compat
     return None
 
 
-def _concat_audio_with_gap(ffmpeg: str, audio_paths: list[str], destination: Path,
-                           voice_compatible: bool, gap_ms: int) -> str | None:
+def _concat_audio_with_gap(
+    ffmpeg: str, audio_paths: list[str], destination: Path, voice_compatible: bool, gap_ms: int
+) -> str | None:
     """ffmpeg filter_complex 合并，并在每个分块末尾 ``apad`` 垫入静音。"""
-    temp_output = destination.with_name(f".{destination.stem}.{uuid.uuid4().hex}.gap{destination.suffix}")
+    temp_output = destination.with_name(
+        f".{destination.stem}.{uuid.uuid4().hex}.gap{destination.suffix}"
+    )
     try:
         gap = max(0.0, float(gap_ms) / 1000.0)
         n = len(audio_paths)
@@ -463,14 +554,28 @@ def _concat_audio_with_gap(ffmpeg: str, audio_paths: list[str], destination: Pat
             out_args = ["-c:a", "pcm_s16le", "-ac", "1", "-ar", "44100"]
         else:
             out_args = ["-c:a", "libmp3lame", "-ac", "1", "-b:a", "48k"]
-        result = _ffmpeg_run(ffmpeg, ["-y", "-loglevel", "error", *inputs,
-                                      "-filter_complex", ";".join(chain),
-                                      "-map", "[out]", *out_args, str(temp_output)], timeout=120)
+        result = _ffmpeg_run(
+            ffmpeg,
+            [
+                "-y",
+                "-loglevel",
+                "error",
+                *inputs,
+                "-filter_complex",
+                ";".join(chain),
+                "-map",
+                "[out]",
+                *out_args,
+                str(temp_output),
+            ],
+            timeout=120,
+        )
         if result.returncode == 0 and temp_output.exists() and temp_output.stat().st_size > 0:
             os.replace(temp_output, destination)
             return str(destination)
-        logger.warning("ffmpeg gap-merge failed: %s",
-                       result.stderr.decode("utf-8", errors="ignore")[:500])
+        logger.warning(
+            "ffmpeg gap-merge failed: %s", result.stderr.decode("utf-8", errors="ignore")[:500]
+        )
     except (OSError, subprocess.TimeoutExpired) as exc:
         logger.warning("ffmpeg gap-merge failed: %s", exc)
     finally:
@@ -479,7 +584,11 @@ def _concat_audio_with_gap(ffmpeg: str, audio_paths: list[str], destination: Pat
 
 
 def build_audio_delivery_files(
-    audio_paths: list[str], output_path: str, profile: AudioDeliveryProfile, *, voice_compatible: bool = False,
+    audio_paths: list[str],
+    output_path: str,
+    profile: AudioDeliveryProfile,
+    *,
+    voice_compatible: bool = False,
 ) -> tuple[list[str], bool]:
     """按上传硬上限打包最终编码块 -> ``(final_paths, combined_any)``。
 
@@ -493,7 +602,8 @@ def build_audio_delivery_files(
         if size > profile.max_file_bytes:
             raise ValueError(
                 f"Final-encoded TTS chunk exceeds {profile.platform} delivery "
-                f"limit ({size} > {profile.max_file_bytes} bytes): {path}")
+                f"limit ({size} > {profile.max_file_bytes} bytes): {path}"
+            )
     base = Path(output_path)
     scratch_outputs: list[str] = []
     combined_any, combine_index = False, 0
@@ -503,7 +613,9 @@ def build_audio_delivery_files(
         if len(group) == 1:
             return list(group)
         combine_index += 1
-        scratch = base.with_name(f".{base.stem}.delivery{combine_index:03d}.{uuid.uuid4().hex}{base.suffix}")
+        scratch = base.with_name(
+            f".{base.stem}.delivery{combine_index:03d}.{uuid.uuid4().hex}{base.suffix}"
+        )
         combined = concat_audio_files(group, str(scratch), voice_compatible=voice_compatible)
         if not combined:
             return list(group)
@@ -520,7 +632,9 @@ def build_audio_delivery_files(
     current_size, current_suffix = 0, ""
     for path in audio_paths:
         size, suffix = Path(path).stat().st_size, Path(path).suffix.lower()
-        if current and (current_size + size > profile.target_file_bytes or suffix != current_suffix):
+        if current and (
+            current_size + size > profile.target_file_bytes or suffix != current_suffix
+        ):
             groups.append(current)
             current, current_size = [], 0
         current.append(path)
@@ -531,12 +645,16 @@ def build_audio_delivery_files(
     for index, source in enumerate(packed, start=1):
         destination = base
         if len(packed) > 1:
-            destination = base.with_name(f"{base.stem}.part{index:02d}{Path(source).suffix or base.suffix}")
+            destination = base.with_name(
+                f"{base.stem}.part{index:02d}{Path(source).suffix or base.suffix}"
+            )
         if os.path.abspath(source) != os.path.abspath(destination):
             destination.parent.mkdir(parents=True, exist_ok=True)
             os.replace(source, destination)
         if destination.stat().st_size > profile.max_file_bytes:
-            raise ValueError(f"Final TTS deliverable exceeds {profile.platform} delivery limit: {destination}")
+            raise ValueError(
+                f"Final TTS deliverable exceeds {profile.platform} delivery limit: {destination}"
+            )
         final_paths.append(str(destination))
     try:
         return final_paths, combined_any

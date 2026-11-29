@@ -217,11 +217,11 @@ def test_new_memory_immediately_recallable(tmp_path):
             ["delegate_to_agent"],
             True,
         ),
-        # 跑了 run_shell → 不触发
+        # 跑了 bash_start → 不触发
         (
             "蒙特卡洛模拟 1000 次抛硬币",
             "正面概率约 49.8%",
-            ["run_shell"],
+            ["bash_start"],
             False,
         ),
         # 任务非数值 → 不触发

@@ -30,8 +30,10 @@ def test_interrupted_download_retries_once_without_cache(tmp_path, runner, strea
     calls, results = runner
     results.extend([(1, "ERROR: Connection broken: IncompleteRead(428516, 46522)"), (0, "ok")])
     assert installer.install_pip_deps(
-        tmp_path, {"pip": ["docxtpl"]},
-        progress=installer.InstallProgress() if streaming else None, raise_on_error=True,
+        tmp_path,
+        {"pip": ["docxtpl"]},
+        progress=installer.InstallProgress() if streaming else None,
+        raise_on_error=True,
     )
     assert len(calls) == 2
     assert "--no-cache-dir" not in calls[0]
@@ -56,10 +58,13 @@ def test_dependency_conflicts_are_not_retried(tmp_path, runner):
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize("exc,reason", [
-    (subprocess.TimeoutExpired("pip", 600), "dependency_timeout"),
-    (FileNotFoundError("Python executable missing"), "dependency_runtime"),
-])
+@pytest.mark.parametrize(
+    "exc,reason",
+    [
+        (subprocess.TimeoutExpired("pip", 600), "dependency_timeout"),
+        (FileNotFoundError("Python executable missing"), "dependency_runtime"),
+    ],
+)
 def test_runtime_failures_have_specific_reasons(tmp_path, runner, exc, reason):
     _, results = runner
     results.append(exc)
@@ -79,17 +84,29 @@ def test_failure_cleanup_does_not_discard_pip_error(tmp_path, runner):
     results.append((1, "ERROR: No matching distribution found for missing-package"))
     plugin_dir = tmp_path / "demo"
     plugin_dir.mkdir()
-    (plugin_dir / "plugin.json").write_text(json.dumps({
-        "id": "demo", "name": "Demo", "version": "1.0.0", "type": "python",
-        "entry": "plugin.py", "permissions": [], "requires": {"pip": ["missing-package"]},
-    }))
+    (plugin_dir / "plugin.json").write_text(
+        json.dumps(
+            {
+                "id": "demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "type": "python",
+                "entry": "plugin.py",
+                "permissions": [],
+                "requires": {"pip": ["missing-package"]},
+            }
+        )
+    )
     with pytest.raises(installer.PluginInstallError, match="No matching distribution"):
         installer._finalize_install(plugin_dir)
     assert not plugin_dir.exists()
 
 
 def test_diagnostics_redact_credentials_before_truncation():
-    raw = "x" * 5000 + "\nhttps://user:password123@example.test/package?token=private123\nAuthorization: Bearer abc.def\nERROR: IncompleteRead(1, 2)"
+    raw = (
+        "x" * 5000
+        + "\nhttps://user:password123@example.test/package?token=private123\nAuthorization: Bearer abc.def\nERROR: IncompleteRead(1, 2)"
+    )
     error = installer.PluginInstallError(raw)
     assert len(str(error)) <= 4000
     assert "password123" not in str(error)

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from openkitsune.api.routes.chat import _history_attachments_from_request
+from openkitsune.api.routes.chat_session_context import _history_attachments_from_request
 from openkitsune.api.routes.sessions import AppendBatchRequest, _history_entry
 from openkitsune.api.schemas import AttachmentInfo, ChatAttachmentRecord
 

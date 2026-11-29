@@ -54,21 +54,30 @@ contract directly rather than asserting v1==v2.
 ```python
 from tests.parity.harness import ParityCase, ParityResult, assert_parity
 
+
 def _blackboard_v1(case: ParityCase) -> ParityResult:
     from openkitsune.orgs.blackboard import OrgBlackboard
+
     # ... call v1 path ...
     return ParityResult(...)
 
+
 def _blackboard_v2(case: ParityCase) -> ParityResult:
     from openkitsune.orgs.blackboard import OrgBlackboard
+
     # ... call v2 path ...
     return ParityResult(...)
 
+
 CASES = [
-    ParityCase(id="bb_read_after_write", kind="blackboard",
-               inputs={"scope": "org", "key": "x", "value": "y"}),
+    ParityCase(
+        id="bb_read_after_write",
+        kind="blackboard",
+        inputs={"scope": "org", "key": "x", "value": "y"},
+    ),
     # ... 7 more ...
 ]
+
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c.id)
 def test_blackboard_parity(case):

@@ -65,7 +65,7 @@ TOOL_MIX: tuple[tuple[str, dict], ...] = (
     ("write_file", {"path": "tmp.txt", "content": "x"}),
     ("delete_file", {"path": "tmp.txt"}),
     ("install_skill", {"name": "x"}),
-    ("run_shell", {"command": "echo hi"}),
+    ("bash_start", {"command": "echo hi"}),
     ("web_search", {"query": "policy v2"}),
     ("update_scheduled_task", {"id": "1"}),
     ("a_brand_new_unknown_tool", {}),

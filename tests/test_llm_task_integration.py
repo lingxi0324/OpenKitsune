@@ -17,7 +17,6 @@ LLM 驱动方式：注入 ``_reason_stream_iter``（async generator 产出 Decis
 
 from __future__ import annotations
 
-import asyncio
 import uuid
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -139,8 +138,7 @@ async def test_llm_text_task_completes_successfully() -> None:
 
     # 最终答复可见（_handle_final_answer 产物流化输出）
     assert any(
-        e.get("type") == "text_delta" and "可见的最终答复" in e.get("content", "")
-        for e in events
+        e.get("type") == "text_delta" and "可见的最终答复" in e.get("content", "") for e in events
     )
 
 
@@ -153,9 +151,7 @@ def _tool_decision() -> Decision:
     return Decision(
         type=DecisionType.TOOL_CALLS,
         text_content="",
-        tool_calls=[
-            {"id": "call_1", "name": "read_file", "input": {"path": "a.txt"}}
-        ],
+        tool_calls=[{"id": "call_1", "name": "read_file", "input": {"path": "a.txt"}}],
         assistant_content=[{"type": "text", "text": "先读取文件"}],
         thinking_content="需要先读取文件再总结",
     )
@@ -176,8 +172,7 @@ def _has_tool_result(messages: list[dict]) -> bool:
         content = msg.get("content")
         if isinstance(content, list):
             if any(
-                isinstance(block, dict) and block.get("type") == "tool_result"
-                for block in content
+                isinstance(block, dict) and block.get("type") == "tool_result" for block in content
             ):
                 return True
         elif isinstance(content, str) and "tool_result" in content:
@@ -219,9 +214,7 @@ async def test_llm_tool_task_full_cycle() -> None:
     assert tool_executor.executed == [("read_file", {"path": "a.txt"})]
 
     # 工具调用过程可见（chain_text / tool_call_start）
-    assert any(
-        e.get("type") in ("chain_text", "tool_call_start") for e in events
-    ), events
+    assert any(e.get("type") in ("chain_text", "tool_call_start") for e in events), events
 
     # 两轮 LLM 决策都被消费（工具轮 + 最终轮）
     assert engine._handle_final_answer.called
@@ -238,9 +231,7 @@ async def test_reasoning_route_all_decisions() -> None:
     graph = build_reasoning_graph()
 
     async def route(kind: str) -> str | None:
-        return await graph.route(
-            "reason", SimpleNamespace(type=SimpleNamespace(value=kind))
-        )
+        return await graph.route("reason", SimpleNamespace(type=SimpleNamespace(value=kind)))
 
     # TOOL_CALLS → act；FINAL_ANSWER → verify；扩展退出码归位
     assert await route("tool_calls") == "act"
@@ -284,9 +275,7 @@ def _make_self_verify_respond():
         for m in messages:
             c = m.get("content")
             if isinstance(c, list):
-                joined += " ".join(
-                    str(b.get("text", "")) for b in c if isinstance(b, dict)
-                )
+                joined += " ".join(str(b.get("text", "")) for b in c if isinstance(b, dict))
             elif isinstance(c, str):
                 joined += c
         if "自证嫌疑" in joined or calls["n"] > 1:
@@ -317,10 +306,9 @@ async def test_no_self_verify_intercepted_at_runtime() -> None:
     assert engine._last_exit_reason == "normal"
 
     # 自证拦截已生效：事件流出现回退提示，且 LLM 被要求重新决策（≥2 轮）
-    assert any(
-        e.get("type") == "chain_text" and "自证" in e.get("content", "")
-        for e in events
-    ), events
+    assert any(e.get("type") == "chain_text" and "自证" in e.get("content", "") for e in events), (
+        events
+    )
     assert engine._handle_final_answer.called
 
 
@@ -359,9 +347,7 @@ def _make_empty_product_respond():
             c = m.get("content")
             if isinstance(c, list):
                 joined += " ".join(
-                    str(b.get("content", "") or b.get("text", ""))
-                    for b in c
-                    if isinstance(b, dict)
+                    str(b.get("content", "") or b.get("text", "")) for b in c if isinstance(b, dict)
                 )
             elif isinstance(c, str):
                 joined += c

@@ -80,10 +80,16 @@ class AccountFeatureConfig:
                 values.get("OPENKITSUNE_ACCOUNT_BASE_URL", DEFAULT_ACCOUNT_BASE_URL),
                 variable="OPENKITSUNE_ACCOUNT_BASE_URL",
             )
-            client_id = values.get("OPENKITSUNE_ACCOUNT_CLIENT_ID", DEFAULT_ACCOUNT_CLIENT_ID).strip()
+            client_id = values.get(
+                "OPENKITSUNE_ACCOUNT_CLIENT_ID", DEFAULT_ACCOUNT_CLIENT_ID
+            ).strip()
             provider = "openkitsune"
-            display_name = values.get("OPENKITSUNE_ACCOUNT_DISPLAY_NAME", "OpenKitsune Account").strip()
-            namespace = values.get("OPENKITSUNE_ACCOUNT_CREDENTIAL_NAMESPACE", "openkitsune").strip()
+            display_name = values.get(
+                "OPENKITSUNE_ACCOUNT_DISPLAY_NAME", "OpenKitsune Account"
+            ).strip()
+            namespace = values.get(
+                "OPENKITSUNE_ACCOUNT_CREDENTIAL_NAMESPACE", "openkitsune"
+            ).strip()
         else:
             raw_base_url = values.get("OPENKITSUNE_ACCOUNT_BASE_URL", "").strip()
             client_id = values.get("OPENKITSUNE_ACCOUNT_CLIENT_ID", "").strip()

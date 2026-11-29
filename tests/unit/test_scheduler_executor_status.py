@@ -188,7 +188,10 @@ async def test_start_notification_channel_unavailable_skips_before_agent_creatio
 
     assert execution is not None
     assert execution.status == "failed"
-    assert execution.error == "IM 通道不可投递：微信会话或 context_token 已失效，请在微信中发送一条新消息刷新会话，或重新扫码登录。"
+    assert (
+        execution.error
+        == "IM 通道不可投递：微信会话或 context_token 已失效，请在微信中发送一条新消息刷新会话，或重新扫码登录。"
+    )
     assert factory_calls == 0
     stored = scheduler.get_task(task_id)
     assert stored is not None
@@ -210,7 +213,10 @@ async def test_successful_task_with_channel_unavailable_result_does_not_incremen
 
     assert execution is not None
     assert execution.status == "failed"
-    assert execution.error == "IM 通道不可投递：微信会话或 context_token 已失效，请在微信中发送一条新消息刷新会话，或重新扫码登录。"
+    assert (
+        execution.error
+        == "IM 通道不可投递：微信会话或 context_token 已失效，请在微信中发送一条新消息刷新会话，或重新扫码登录。"
+    )
     assert gateway.start_calls == 1
     assert gateway.reliable_calls == 1
     stored = scheduler.get_task(task_id)

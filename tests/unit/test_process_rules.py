@@ -15,6 +15,7 @@ if str(SRC) not in sys.path:
 
 from openkitsune.process_rules import (
     AgentResult,
+    ErrorClass,
     classify_error_class,
     classify_memory_candidate,
     classify_preflight,
@@ -22,13 +23,11 @@ from openkitsune.process_rules import (
     detect_risk_signal,
     end_of_turn_scan,
     estimate_step_count,
-    ErrorClass,
     get_preflight_tracker,
     get_rule_engine,
     handle_failure,
     memory_event,
     note_todo_completed,
-    preflight_check,
     todo_policy_check,
     trigger_checkpoint,
 )
@@ -44,6 +43,7 @@ def _fresh_engine():
 
 
 # ── R1 todo_policy ──────────────────────────────────────────────
+
 
 class TestTodoPolicy:
     def test_step_estimate_multistep(self):
@@ -82,6 +82,7 @@ class TestTodoPolicy:
 
 # ── R2 checkpoints ──────────────────────────────────────────────
 
+
 class TestCheckpoints:
     def test_high_risk_triggers_questions(self):
         qs = trigger_checkpoint(
@@ -106,11 +107,14 @@ class TestCheckpoints:
 
 # ── R3 preflight ────────────────────────────────────────────────
 
+
 class TestPreflight:
     def test_first_use_detail(self):
         pf = get_preflight_tracker("t3")
         pf.mark_known("read_file")
-        assert classify_preflight(session_id="t3", tool_name="read_file", known_tool=True) == "detail"
+        assert (
+            classify_preflight(session_id="t3", tool_name="read_file", known_tool=True) == "detail"
+        )
 
     def test_fast_after_two_success_same_shape(self):
         pf = get_preflight_tracker("t3")
@@ -151,13 +155,19 @@ class TestPreflight:
     def test_last_failed_detail(self):
         pf = get_preflight_tracker("t3")
         pf.note_result("delete_file", ok=False, params={"path": "x"})
-        assert classify_preflight(session_id="t3", tool_name="delete_file", known_tool=True) == "detail"
+        assert (
+            classify_preflight(session_id="t3", tool_name="delete_file", known_tool=True)
+            == "detail"
+        )
 
     def test_high_risk_detail(self):
-        assert classify_preflight(session_id="t3", tool_name="run_shell", known_tool=True) == "detail"
+        assert (
+            classify_preflight(session_id="t3", tool_name="bash_start", known_tool=True) == "detail"
+        )
 
 
 # ── R4 arbiter ──────────────────────────────────────────────────
+
 
 class TestArbiter:
     def test_evidence_strong_wins(self):
@@ -177,6 +187,7 @@ class TestArbiter:
 
 # ── R5 exception_tree ───────────────────────────────────────────
 
+
 class TestExceptionTree:
     def test_classify_timeout_transient(self):
         assert classify_error_class(error_type="timeout") == ErrorClass.TRANSIENT
@@ -188,24 +199,31 @@ class TestExceptionTree:
         assert classify_error_class(error_type="validation") == ErrorClass.PARAM
 
     def test_classify_missing_cmd_prereq(self):
-        assert (
-            classify_error_class(message="command not found: foo") == ErrorClass.PREREQ
-        )
+        assert classify_error_class(message="command not found: foo") == ErrorClass.PREREQ
 
     def test_transient_backoff_sequence(self):
-        d1 = handle_failure(session_id="t5", tool_name="web_fetch", error_type="timeout", message="timeout")
+        d1 = handle_failure(
+            session_id="t5", tool_name="web_fetch", error_type="timeout", message="timeout"
+        )
         assert d1["retry"] is True and d1["backoff_seconds"] == 1.0
-        d2 = handle_failure(session_id="t5", tool_name="web_fetch", error_type="timeout", message="timeout")
+        d2 = handle_failure(
+            session_id="t5", tool_name="web_fetch", error_type="timeout", message="timeout"
+        )
         assert d2["backoff_seconds"] == 3.0
-        d3 = handle_failure(session_id="t5", tool_name="web_fetch", error_type="timeout", message="timeout")
+        d3 = handle_failure(
+            session_id="t5", tool_name="web_fetch", error_type="timeout", message="timeout"
+        )
         assert d3["retry"] is False and d3["action"] in ("switch_channel", "check_common_cause")
 
     def test_permission_ask_user(self):
-        d = handle_failure(session_id="t5", tool_name="send_message", error_type="permission", message="403")
+        d = handle_failure(
+            session_id="t5", tool_name="send_message", error_type="permission", message="403"
+        )
         assert d["action"] == "ask_user"
 
 
 # ── R7 memory_events ────────────────────────────────────────────
+
 
 class TestMemoryEvents:
     def test_correction_signal(self):
@@ -218,7 +236,9 @@ class TestMemoryEvents:
         assert classify_memory_candidate("帮我写封邮件") is None
 
     def test_event_save(self):
-        ev = memory_event(event_type="preference", content="用户始终用简体中文交流", session_id="t6")
+        ev = memory_event(
+            event_type="preference", content="用户始终用简体中文交流", session_id="t6"
+        )
         assert isinstance(ev, dict) and ev["action"] == "save"
 
     def test_event_conflict_update(self):
@@ -234,6 +254,7 @@ class TestMemoryEvents:
 
 # ── 引擎 fail-open ──────────────────────────────────────────────
 
+
 class TestEngineFailOpen:
     def test_rule_exception_degrades(self):
         eng = get_rule_engine()
@@ -246,30 +267,24 @@ class TestEngineFailOpen:
 
 # ── 自主决策层 autonomy ─────────────────────────────────────────
 
+
 class TestAutonomyDeterministic:
     """L0 确定性置信度：高置信直接采用，不调 LLM。"""
 
     def test_high_confidence_skips_llm(self):
-        from openkitsune.process_rules.autonomy import get_tracker, decide
+        from openkitsune.process_rules.autonomy import get_tracker
         from openkitsune.process_rules.config import get_process_rules_config
 
         cfg = get_process_rules_config()
         cfg.autonomy_enabled = True
         cfg.autonomy_mode = "auto"
         # 高风险工具名 → 置信 0.95 → 纯确定性
-        det = {
-            "decision": "detail",
-            "confidence": 0.95,
-            "reason": "高风险工具确定性详检",
-        }
         result = get_tracker("a1")
         result.budget_left = lambda *a: True  # 不实际调 LLM
         # 直接测确定性函数
         from openkitsune.process_rules.preflight import deterministic_preflight_decision
 
-        det2 = deterministic_preflight_decision(
-            tool_name="delete_file", known_tool=False
-        )
+        det2 = deterministic_preflight_decision(tool_name="delete_file", known_tool=False)
         assert det2["decision"] == "detail" and det2["confidence"] >= 0.9
 
 
@@ -277,7 +292,7 @@ class TestAutonomyGrayZone:
     """L1 灰色地带：低置信触发 LLM；失败/预算尽回退确定性。"""
 
     def test_low_confidence_calls_llm(self, monkeypatch):
-        from openkitsune.process_rules.autonomy import decide, _call_llm
+        from openkitsune.process_rules.autonomy import decide
         from openkitsune.process_rules.config import get_process_rules_config
 
         cfg = get_process_rules_config()
@@ -292,9 +307,7 @@ class TestAutonomyGrayZone:
             called["n"] += 1
             return {"r3_preflight": "fast", "reason": "AI 判断参数形态变化安全"}
 
-        monkeypatch.setattr(
-            "openkitsune.process_rules.autonomy._call_llm", _fake_llm
-        )
+        monkeypatch.setattr("openkitsune.process_rules.autonomy._call_llm", _fake_llm)
 
         async def _run():
             det = {"decision": "detail", "confidence": 0.4, "reason": "边界情况"}
@@ -338,9 +351,7 @@ class TestAutonomyGrayZone:
         async def _fake_llm(ctx, keys, mt):
             raise RuntimeError("llm down")
 
-        monkeypatch.setattr(
-            "openkitsune.process_rules.autonomy._call_llm", _fake_llm
-        )
+        monkeypatch.setattr("openkitsune.process_rules.autonomy._call_llm", _fake_llm)
 
         async def _run():
             det = {"decision": "detail", "confidence": 0.4, "reason": "边界"}
@@ -357,7 +368,7 @@ class TestAutonomyGrayZone:
         assert result["decided_by"] == "fallback"
 
     def test_budget_exhausted_uses_deterministic(self, monkeypatch):
-        from openkitsune.process_rules.autonomy import decide, get_tracker
+        from openkitsune.process_rules.autonomy import decide
         from openkitsune.process_rules.config import get_process_rules_config
 
         cfg = get_process_rules_config()
@@ -371,9 +382,7 @@ class TestAutonomyGrayZone:
             called["n"] += 1
             return {"r5_retry": "retry"}
 
-        monkeypatch.setattr(
-            "openkitsune.process_rules.autonomy._call_llm", _fake_llm
-        )
+        monkeypatch.setattr("openkitsune.process_rules.autonomy._call_llm", _fake_llm)
 
         async def _run():
             det = {"decision": "retry", "confidence": 0.3, "reason": "模糊"}
@@ -404,9 +413,7 @@ class TestAutonomyGrayZone:
             called["n"] += 1
             return {"r7_memory": "save", "reason": "偏好"}
 
-        monkeypatch.setattr(
-            "openkitsune.process_rules.autonomy._call_llm", _fake_llm
-        )
+        monkeypatch.setattr("openkitsune.process_rules.autonomy._call_llm", _fake_llm)
 
         async def _run():
             det = {"decision": "skip", "confidence": 0.4, "reason": "信号不明"}
@@ -445,6 +452,7 @@ class TestAutonomyGrayZone:
 
 # ── 各规则确定性置信度函数 ───────────────────────────────────────
 
+
 class TestDeterministicConfidence:
     def test_todo_high_risk(self):
         from openkitsune.process_rules.todo_policy import deterministic_todo_decision
@@ -481,6 +489,8 @@ class TestDeterministicConfidence:
     def test_preflight_known_fast(self):
         from openkitsune.process_rules.preflight import (
             deterministic_preflight_decision,
+        )
+        from openkitsune.process_rules.preflight import (
             get_tracker as get_pt,
         )
 
@@ -560,6 +570,7 @@ class TestDeterministicConfidence:
 
 # ── 工具函数：同步上下文兼容 ─────────────────────────────────────
 
+
 def _run_and_await(coro):
     """在无运行 loop 的测试环境中执行 async 协程。"""
     import asyncio
@@ -576,8 +587,6 @@ def test_decide_async_or_sync_without_loop():
     from openkitsune.process_rules.autonomy import decide_async_or_sync
 
     det = {"decision": "none", "confidence": 0.95, "reason": "高置信"}
-    result = decide_async_or_sync(
-        "r1_todo", deterministic=lambda: det, context={"tool_name": "x"}
-    )
+    result = decide_async_or_sync("r1_todo", deterministic=lambda: det, context={"tool_name": "x"})
     assert result["decided_by"] == "deterministic"
     assert result["decision"] == "none"

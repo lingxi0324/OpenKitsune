@@ -58,7 +58,8 @@ _NUMERIC_OUTPUT_PATTERNS: tuple[re.Pattern, ...] = (
 
 CODE_EXEC_TOOLS: frozenset[str] = frozenset(
     {
-        "run_shell",
+        "bash_start",
+        "bash_stdin",
         "shell",
         "execute_shell",
         "python",
@@ -70,7 +71,7 @@ CODE_EXEC_TOOLS: frozenset[str] = frozenset(
 
 DISCLAIMER_TEXT = (
     "\n\n> ⚠️ **数据未经代码执行验证**：本次子 Agent 输出包含具体数值，"
-    "但任务执行轨迹中未发现任何代码运行（`run_shell` 等）。"
+    "但任务执行轨迹中未发现任何代码运行（`bash_start` / `execute_code` 等）。"
     "若数值用于决策，请要求 Agent 重新跑一次真实计算。"
 )
 

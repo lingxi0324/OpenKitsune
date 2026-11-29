@@ -108,9 +108,7 @@ class ReviewQueue(Protocol):
         payload: dict[str, Any],
     ) -> Awaitable[ReviewDecision]: ...
 
-    async def resolve(
-        self, correlation_id: str, decision: ReviewDecision
-    ) -> None: ...
+    async def resolve(self, correlation_id: str, decision: ReviewDecision) -> None: ...
 
 
 class InMemoryReviewQueue:
@@ -130,9 +128,7 @@ class InMemoryReviewQueue:
     ) -> Awaitable[ReviewDecision]:
         async with self._lock:
             if correlation_id in self._pending:
-                raise ValueError(
-                    f"duplicate review request for {correlation_id!r}"
-                )
+                raise ValueError(f"duplicate review request for {correlation_id!r}")
             fut: asyncio.Future[ReviewDecision] = asyncio.get_running_loop().create_future()
             self._pending[correlation_id] = fut
             self._questions[correlation_id] = {
@@ -142,9 +138,7 @@ class InMemoryReviewQueue:
             }
         return fut
 
-    async def resolve(
-        self, correlation_id: str, decision: ReviewDecision
-    ) -> None:
+    async def resolve(self, correlation_id: str, decision: ReviewDecision) -> None:
         async with self._lock:
             fut = self._pending.pop(correlation_id, None)
             self._questions.pop(correlation_id, None)
@@ -155,10 +149,7 @@ class InMemoryReviewQueue:
 
     async def pending(self) -> list[dict[str, Any]]:
         async with self._lock:
-            return [
-                {"correlation_id": cid, **details}
-                for cid, details in self._questions.items()
-            ]
+            return [{"correlation_id": cid, **details} for cid, details in self._questions.items()]
 
     async def cancel(self, correlation_id: str, reason: str) -> None:
         async with self._lock:
@@ -191,9 +182,7 @@ class HumanReviewNode(BaseNode):
         self._queue = queue
         self._question_template = question_template
 
-    async def handle_message(
-        self, ctx: NodeContext, msg: NodeMessage
-    ) -> DelegationResult:
+    async def handle_message(self, ctx: NodeContext, msg: NodeMessage) -> DelegationResult:
         ctx.cancel_token.raise_if_cancelled()
         question = msg.metadata.get("question") or self._question_template
         payload = dict(msg.metadata.get("payload") or {})
@@ -300,9 +289,7 @@ class HumanReviewNode(BaseNode):
                 )
         return None
 
-    def _result_from_decision(
-        self, msg: NodeMessage, decision: ReviewDecision
-    ) -> DelegationResult:
+    def _result_from_decision(self, msg: NodeMessage, decision: ReviewDecision) -> DelegationResult:
         success = decision.verdict is not ReviewVerdict.REJECT
         message: str
         metadata: dict[str, Any] = {

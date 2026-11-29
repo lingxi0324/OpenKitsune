@@ -269,7 +269,7 @@ _HTML_TEMPLATE = """<!DOCTYPE html>
 # explicit font-size is required because the template default is ~0.
 _FOOTER_TEMPLATE = (
     '<div style="font-size:8px;width:100%;margin:0 16mm;color:#94a3b8;'
-    'display:flex;justify-content:space-between;align-items:center;'
+    "display:flex;justify-content:space-between;align-items:center;"
     'border-top:1px solid #e2e8f0;padding-top:4px;">'
     "<span>{note}</span>"
     '<span>第 <span class="pageNumber"></span> / <span class="totalPages"></span> 页</span>'

@@ -452,7 +452,7 @@ class PolicyConfigV2(_Strict):
       _apply_security_profile_defaults("trust")`` 套用的 bundle 之间有意保留
       差异——bundle 是 UI 套餐（用户主动点"信任方案"按钮才整体覆盖），
       schema 默认是原子字段层的"安全侧"。引擎在 TRUST 模式下走矩阵直接
-      ALLOW shell 类时，``sandbox.enabled=True`` 仍会让 ``run_shell``
+      ALLOW shell 类时，``sandbox.enabled=True`` 仍会让 ``bash_start``
       在 ``CommandSandbox`` 模式检查后通过 ``asyncio.create_subprocess_shell``
       执行（不强制 docker/wsl，详见 ``core/sandbox.py``）。
 

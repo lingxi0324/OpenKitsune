@@ -22,12 +22,48 @@ logger = logging.getLogger(__name__)
 # 与 api/routes/library.py 保持一致
 DEFAULT_LIBRARY_ROOT = r"E:\agents\CM-agentic\lynzie\图书馆"
 TEXT_EXTENSIONS = {
-    ".md", ".markdown", ".mdown", ".mkd", ".mdx",
-    ".txt", ".text", ".log", ".csv", ".tsv", ".tab",
-    ".json", ".jsonc", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf",
-    ".html", ".htm", ".xml", ".rst", ".org", ".adoc", ".asciidoc",
-    ".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java",
-    ".c", ".h", ".cpp", ".hpp", ".sh", ".bat", ".ps1", ".sql",
+    ".md",
+    ".markdown",
+    ".mdown",
+    ".mkd",
+    ".mdx",
+    ".txt",
+    ".text",
+    ".log",
+    ".csv",
+    ".tsv",
+    ".tab",
+    ".json",
+    ".jsonc",
+    ".yaml",
+    ".yml",
+    ".toml",
+    ".ini",
+    ".cfg",
+    ".conf",
+    ".html",
+    ".htm",
+    ".xml",
+    ".rst",
+    ".org",
+    ".adoc",
+    ".asciidoc",
+    ".py",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".go",
+    ".rs",
+    ".java",
+    ".c",
+    ".h",
+    ".cpp",
+    ".hpp",
+    ".sh",
+    ".bat",
+    ".ps1",
+    ".sql",
 }
 MAX_FILE_BYTES = 32 * 1024 * 1024
 DEFAULT_PAGE_SIZE = 150
@@ -144,11 +180,15 @@ class LibraryHandler:
             return {"error": f"读取文件失败: {exc}"}
         content, encoding = _decode(raw)
         rel_pos = str(target.relative_to(root_resolved)).replace("\\", "/")
-        return [line.rstrip("\r") for line in content.split("\n")], {
-            "name": target.name,
-            "path": rel_pos,
-            "encoding": encoding,
-        }, rel_pos
+        return (
+            [line.rstrip("\r") for line in content.split("\n")],
+            {
+                "name": target.name,
+                "path": rel_pos,
+                "encoding": encoding,
+            },
+            rel_pos,
+        )
 
     async def _read_page(self, params: dict[str, Any]) -> dict:
         """读取书库内指定书籍的指定页（增量分批阅读）。"""
@@ -199,7 +239,9 @@ class LibraryHandler:
         try:
             from_page = max(1, int(params.get("from_page", 1)))
             page_size = max(1, min(int(params.get("page_size", DEFAULT_PAGE_SIZE)), MAX_PAGE_SIZE))
-            max_pages = max(1, min(int(params.get("max_pages", DEFAULT_STUDY_MAX_PAGES)), MAX_STUDY_MAX_PAGES))
+            max_pages = max(
+                1, min(int(params.get("max_pages", DEFAULT_STUDY_MAX_PAGES)), MAX_STUDY_MAX_PAGES)
+            )
             to_page = None
             if params.get("to_page") not in (None, ""):
                 to_page = max(from_page, int(params["to_page"]))
@@ -254,7 +296,11 @@ class LibraryHandler:
                     f"内容已到单次上限（{STUDY_CHAR_CAP} 字符），如需继续请以 from_page={actual_end + 1} "
                     "再次调用 library_study。"
                     if has_more and chars >= STUDY_CHAR_CAP
-                    else ("还有后续内容，如需继续请以 from_page={actual_end + 1} 再次调用 library_study。" if has_more else "已读到全书末尾。")
+                    else (
+                        "还有后续内容，如需继续请以 from_page={actual_end + 1} 再次调用 library_study。"
+                        if has_more
+                        else "已读到全书末尾。"
+                    )
                 )
             ),
         }

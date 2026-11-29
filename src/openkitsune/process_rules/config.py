@@ -14,13 +14,13 @@ logger = logging.getLogger(__name__)
 
 # 默认启用集合（R1-R5, R7, autonomy；R6 模糊补全边界由 preflight/ask 路径承载）
 _DEFAULT_ENABLED: tuple[str, ...] = (
-    "todo_policy",      # R1
-    "checkpoints",      # R2
-    "preflight",        # R3
-    "arbiter",          # R4
-    "exception_tree",   # R5
-    "memory_events",    # R7
-    "autonomy",         # AI 自主决策层
+    "todo_policy",  # R1
+    "checkpoints",  # R2
+    "preflight",  # R3
+    "arbiter",  # R4
+    "exception_tree",  # R5
+    "memory_events",  # R7
+    "autonomy",  # AI 自主决策层
 )
 
 
@@ -37,15 +37,15 @@ class ProcessRulesConfig:
     audit_dir: str = ""
 
     # ── R1 todo 常态化 ──────────────────────────────────────
-    todo_min_steps: int = 2          # 步骤数 ≥2 且非纯问答 → 建 todo
-    todo_max_steps: int = 8          # 超过 8 条则合并/分层
+    todo_min_steps: int = 2  # 步骤数 ≥2 且非纯问答 → 建 todo
+    todo_max_steps: int = 8  # 超过 8 条则合并/分层
     # Plan 模式风险信号（命中任一即进 Plan）
     plan_risk_signals: tuple[str, ...] = (
-        "irreversible",   # 删除/覆盖/重置/移动用户文件
-        "external",       # 对外发送消息/发布/写入共享系统/资金
-        "permission",     # 需授权/凭证/跨账号写入
+        "irreversible",  # 删除/覆盖/重置/移动用户文件
+        "external",  # 对外发送消息/发布/写入共享系统/资金
+        "permission",  # 需授权/凭证/跨账号写入
         "user_requested",  # 用户点名先出计划
-        "first_time",     # 首次执行的陌生长流程
+        "first_time",  # 首次执行的陌生长流程
     )
 
     # ── R2 检查点 ───────────────────────────────────────────
@@ -68,10 +68,10 @@ class ProcessRulesConfig:
 
     # ── R5 异常决策树 ───────────────────────────────────────
     exception_tree_enabled: bool = True
-    retry_max_transient: int = 2      # 瞬时错误重试上限
+    retry_max_transient: int = 2  # 瞬时错误重试上限
     retry_backoff_seconds: tuple[float, float] = (1.0, 3.0)  # 1s → 3s
-    retry_max_param: int = 1          # 参数修正重试上限
-    retry_max_preflight: int = 1      # 前置补齐重试上限
+    retry_max_param: int = 1  # 参数修正重试上限
+    retry_max_preflight: int = 1  # 前置补齐重试上限
     # 同类错误累计 ≥N 次 → 停止重试，查共同成因
     common_cause_threshold: int = 3
     # 换通道界限：同一动作失败 ≥N 次 → 换命令/目录/依赖/库/路径
@@ -83,17 +83,17 @@ class ProcessRulesConfig:
     autonomy_mode: str = "auto"
     # 确定性置信 < 阈值 → 交给 LLM 自主判断
     autonomy_confidence_threshold: float = 0.75
-    autonomy_max_tokens: int = 160          # 单次 LLM 决策输出预算（含 reason 字段）
-    autonomy_budget_per_rule: int = 3       # 每会话每规则 LLM 调用预算（成本约束）
+    autonomy_max_tokens: int = 160  # 单次 LLM 决策输出预算（含 reason 字段）
+    autonomy_budget_per_rule: int = 3  # 每会话每规则 LLM 调用预算（成本约束）
 
     # ── R7 记忆保存 ────────────────────────────────────────
     memory_events_enabled: bool = True
-    memory_max_chars: int = 50        # 单条记忆 ≤50 字
+    memory_max_chars: int = 50  # 单条记忆 ≤50 字
     memory_event_types: tuple[str, ...] = (
-        "preference",     # 稳定偏好浮现
-        "correction",     # 用户纠正 / 明确"记住"
-        "decision",       # 关键决策完成（长期约束/口径）
-        "conflict",       # 与已存偏好冲突 → update 而非新增
+        "preference",  # 稳定偏好浮现
+        "correction",  # 用户纠正 / 明确"记住"
+        "decision",  # 关键决策完成（长期约束/口径）
+        "conflict",  # 与已存偏好冲突 → update 而非新增
     )
 
     # ── R8 Plan 合规门禁（代码 Hook 层）─────────────────────
@@ -143,14 +143,18 @@ class ProcessRulesConfig:
         cfg.preflight_fast_check_threshold = int(
             _get("preflight_fast_check_threshold", cfg.preflight_fast_check_threshold)
         )
-        cfg.preflight_detail_checks = int(_get("preflight_detail_checks", cfg.preflight_detail_checks))
+        cfg.preflight_detail_checks = int(
+            _get("preflight_detail_checks", cfg.preflight_detail_checks)
+        )
 
         cfg.arbiter_enabled = bool(_get("arbiter_enabled", cfg.arbiter_enabled))
         cfg.arbiter_dispute_threshold = int(
             _get("arbiter_dispute_threshold", cfg.arbiter_dispute_threshold)
         )
 
-        cfg.exception_tree_enabled = bool(_get("exception_tree_enabled", cfg.exception_tree_enabled))
+        cfg.exception_tree_enabled = bool(
+            _get("exception_tree_enabled", cfg.exception_tree_enabled)
+        )
         cfg.retry_max_transient = int(_get("retry_max_transient", cfg.retry_max_transient))
         backoff = _get("retry_backoff_seconds", None)
         if isinstance(backoff, (list, tuple)) and len(backoff) == 2:

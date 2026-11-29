@@ -668,13 +668,27 @@ class OkmemProvider:
         self._background_tasks.add(task)
         task.add_done_callback(self._background_tasks.discard)
 
-        # 写入成功后异步触发世界模型刷新（fire-and-forget，不阻塞）
+        # 写入成功后异步触发世界模型刷新 + 可生长记忆收割 + LLM 人性叙事（fire-and-forget，不阻塞）
         async def _refresh_world() -> None:
             try:
+                from okmem.world_growth import harvest_world_growth
                 from okmem.world_model import refresh_world_snapshot
-                db = getattr(self, "_db_path", "") or getattr(self, "db_path", "")
+                from okmem.world_narrative import refresh_world_narrative
+
+                db = str(getattr(self, "okmem_db", "") or "")
                 if db:
+                    # 1) 世界快照重算（已有行为：10 种推演叙事写入 world_snapshots）
                     await loop.run_in_executor(None, refresh_world_snapshot, db)
+                    # 2) 可生长记忆：十种推理产出的稳定规律幂等回写记忆库
+                    #    （relations / causal_edges / semantic 事实 / entities），
+                    #    使世界模型"看到规律 → 长回记忆 → 下次推理看到更多"。
+                    #    开关与阈值由 OKMEM_WORLD_GROWTH* 环境变量控制，
+                    #    模块内部 enabled=False 时直接返回，零开销。
+                    await loop.run_in_executor(None, harvest_world_growth, db)
+                    # 3) LLM 人性叙事：Qwen3.6-35B 生成"亲眼看见"的世界画面，
+                    #    TTL 1800s 节流（未过期直接跳过，不重复烧算力），
+                    #    失败静默降级为规则版叙事，不阻塞写入主链路。
+                    await loop.run_in_executor(None, refresh_world_narrative, db)
             except Exception:
                 pass
 
@@ -773,6 +787,14 @@ class OkmemProvider:
                 session_id=self.session_id,
                 summary=memory.predicate or None,
             )
+        # 场景记忆提取（缺陷#1补全：从对话文本提取场景/物件/氛围入库，
+        # 为 LLM 人性叙事提供"一草一木"的生活素材；幂等、零依赖、失败静默）
+        try:
+            from okmem.world_scene import extract_scene_memory
+
+            extract_scene_memory(memory.content, str(self.okmem_db))
+        except Exception:
+            pass
         return f"okmem:{mid}"
 
     async def search(self, query: str = "", limit: int = 10) -> list[MemoryRecord]:
@@ -977,13 +999,37 @@ class OkmemProvider:
             used += cost
             return True
 
+        # ── L3：灵汐开口层（人格开场，先于世界状态注入）──
+        try:
+            import sys as _sys
+
+            _brain_root = str(self.home)
+            if _brain_root and _brain_root not in _sys.path:
+                _sys.path.insert(0, _brain_root)
+            from okmem.lingxi_voice import build_lingxi_opening
+
+            db_path = str(self.okmem_db)
+            if db_path:
+                _opening = build_lingxi_opening(db_path, user_input=query)
+                if _opening:
+                    add(_opening)
+        except Exception as e:
+            import sys as _sysdbg
+
+            print(
+                f"[okmem] provider lingxi_voice inject failed: {type(e).__name__}: {e}",
+                file=_sysdbg.stderr,
+            )
+
         # ── 模块C：世界状态叙事注入（每轮对话自动注入，含10种逻辑推演+缓存）──
         try:
             import sys as _sys
+
             _brain_root = str(self.home)
             if _brain_root and _brain_root not in _sys.path:
                 _sys.path.insert(0, _brain_root)
             from okmem.world_model import get_world_state_cached
+
             db_path = str(self.okmem_db)
             if db_path:
                 world = get_world_state_cached(db_path, user_input=query)
@@ -991,31 +1037,36 @@ class OkmemProvider:
                     add(world)
         except Exception as e:
             import sys as _sysdbg
-            print(f"[okmem] provider world_state inject failed: {type(e).__name__}: {e}", file=_sysdbg.stderr)
+
+            print(
+                f"[okmem] provider world_state inject failed: {type(e).__name__}: {e}",
+                file=_sysdbg.stderr,
+            )
 
         # ── 推理预处理：根据问题类型自动匹配推理方法，代码驱动（五行协同版）──
         try:
             import re as _re
+
             # 简单的问题类型检测（避免从 chat.py import 导致循环依赖）
             _msg = query.lower()
             _primary_method = None
-            if _re.search(r'为什么|原因|怎么回事|为啥|何故', _msg):
+            if _re.search(r"为什么|原因|怎么回事|为啥|何故", _msg):
                 _primary_method = "abductive"
-            elif _re.search(r'导致|引起|影响|后果|会怎样|会怎么样', _msg):
+            elif _re.search(r"导致|引起|影响|后果|会怎样|会怎么样", _msg):
                 _primary_method = "causal_chain"
-            elif _re.search(r'规律|总结|共同点|特点|特征|归纳', _msg):
+            elif _re.search(r"规律|总结|共同点|特点|特征|归纳", _msg):
                 _primary_method = "inductive"
-            elif _re.search(r'根本|本质|最基础|从原理|第一性|底层逻辑', _msg):
+            elif _re.search(r"根本|本质|最基础|从原理|第一性|底层逻辑", _msg):
                 _primary_method = "first_principles"
-            elif _re.search(r'像|类似|类比|对比|和.*相似', _msg):
+            elif _re.search(r"像|类似|类比|对比|和.*相似", _msg):
                 _primary_method = "analogical"
-            elif _re.search(r'怎么看|如何评价|好不好|利弊|优点缺点|正反', _msg):
+            elif _re.search(r"怎么看|如何评价|好不好|利弊|优点缺点|正反", _msg):
                 _primary_method = "dialectic"
-            elif _re.search(r'系统|反馈|循环|回路|生态', _msg):
+            elif _re.search(r"系统|反馈|循环|回路|生态", _msg):
                 _primary_method = "system_feedback"
-            elif _re.search(r'历史|发展|演变|过去|现在|未来|历程', _msg):
+            elif _re.search(r"历史|发展|演变|过去|现在|未来|历程", _msg):
                 _primary_method = "timeline"
-            elif _re.search(r'从.*角度|站在.*立场|谁的视角|换位思考', _msg):
+            elif _re.search(r"从.*角度|站在.*立场|谁的视角|换位思考", _msg):
                 _primary_method = "perspective"
             else:
                 _primary_method = None
@@ -1027,13 +1078,18 @@ class OkmemProvider:
             # 由 add() 的预算闸门自然控制注入量。
             if _primary_method:
                 from okmem.world_model import run_cooperative_reasoning
+
                 # 默认轻量档：主法 + 同类辅法 + 中宫
                 _reasoning_text = run_cooperative_reasoning(db_path, _primary_method, mode="light")
                 if _reasoning_text:
                     add(_reasoning_text)
         except Exception as e:
             import sys as _sysdbg
-            print(f"[okmem] provider reasoning inject failed: {type(e).__name__}: {e}", file=_sysdbg.stderr)
+
+            print(
+                f"[okmem] provider reasoning inject failed: {type(e).__name__}: {e}",
+                file=_sysdbg.stderr,
+            )
 
         # ── 记忆三重校验：因果链追溯 + 矛盾检测核对 + 关系图谱关联 ──
         # 落实"检索后处理流程"：不让记忆散点直接进回复，先做一致性校验。
@@ -1049,14 +1105,10 @@ class OkmemProvider:
                 _verify_lines: list[str] = []
                 _causal = analyze_causal_chain(db_path, limit=3)
                 if _causal:
-                    _verify_lines.append(
-                        "因果链：" + "；".join(str(r)[:60] for r in _causal[:3])
-                    )
+                    _verify_lines.append("因果链：" + "；".join(str(r)[:60] for r in _causal[:3]))
                 _contra = detect_contradictions(db_path, limit=3)
                 if _contra:
-                    _verify_lines.append(
-                        "矛盾：" + "；".join(str(r)[:60] for r in _contra[:3])
-                    )
+                    _verify_lines.append("矛盾：" + "；".join(str(r)[:60] for r in _contra[:3]))
                 else:
                     _verify_lines.append("矛盾：未发现新旧记忆冲突")
                 _graph = build_entity_graph(db_path, limit=30)
@@ -1064,9 +1116,7 @@ class OkmemProvider:
                 if _ents:
                     _top = sorted(
                         _ents.items(),
-                        key=lambda kv: (
-                            kv[1].get("mentions", 0) if isinstance(kv[1], dict) else 0
-                        ),
+                        key=lambda kv: kv[1].get("mentions", 0) if isinstance(kv[1], dict) else 0,
                         reverse=True,
                     )[:4]
                     _verify_lines.append(
@@ -1080,7 +1130,11 @@ class OkmemProvider:
                     add("【记忆三重校验】\n- " + "\n- ".join(_verify_lines))
         except Exception as e:
             import sys as _sysdbg
-            print(f"[okmem] provider memory verify inject failed: {type(e).__name__}: {e}", file=_sysdbg.stderr)
+
+            print(
+                f"[okmem] provider memory verify inject failed: {type(e).__name__}: {e}",
+                file=_sysdbg.stderr,
+            )
 
         def add_paged(
             label: str,
@@ -2223,24 +2277,31 @@ class OkmemRetrievalSource:
         # ── 世界状态叙事注入（每轮对话自动注入，含10种逻辑推演+缓存）──
         try:
             import sys as _sys
+
             _brain_root = str(getattr(self.provider, "home", ""))
             if _brain_root and _brain_root not in _sys.path:
                 _sys.path.insert(0, _brain_root)
             from okmem.world_model import get_world_state_cached
+
             db_path = str(getattr(self.provider, "okmem_db", ""))
             if db_path:
                 world = get_world_state_cached(db_path, user_input=query)
                 if world and len(world) > 50:
-                    items.append({
-                        "id": "world_state:injected",
-                        "content": world,
-                        "relevance": 1.0,
-                        "metadata": {"type": "world_state", "injected": True},
-                    })
+                    items.append(
+                        {
+                            "id": "world_state:injected",
+                            "content": world,
+                            "relevance": 1.0,
+                            "metadata": {"type": "world_state", "injected": True},
+                        }
+                    )
                     seen_ids.add("world_state:injected")
         except Exception as e:
             import sys as _sysdbg
-            print(f"[okmem] world_state inject failed: {type(e).__name__}: {e}", file=_sysdbg.stderr)
+
+            print(
+                f"[okmem] world_state inject failed: {type(e).__name__}: {e}", file=_sysdbg.stderr
+            )
 
         # Primary: hybrid search over memory.db + knowledge base
         records = await self.provider.search(query, limit=limit)
@@ -2251,20 +2312,24 @@ class OkmemRetrievalSource:
             if rid in seen_ids:
                 continue
             seen_ids.add(rid)
-            items.append({
-                "id": rid,
-                "content": record.content,
-                "relevance": float(record.score or 0.0),
-                "metadata": dict(record.metadata or {}),
-            })
+            items.append(
+                {
+                    "id": rid,
+                    "content": record.content,
+                    "relevance": float(record.score or 0.0),
+                    "metadata": dict(record.metadata or {}),
+                }
+            )
 
         # Supplement: six-pool active recall if primary returned few hits
         if len(items) < max(3, limit // 2):
             try:
                 result = await self.provider.recall_pipeline(
-                    query, scene="mix", budget_chars=1500,
+                    query,
+                    scene="mix",
+                    budget_chars=1500,
                 )
-                for entry in (result.get("stage3_deduped") or []):
+                for entry in result.get("stage3_deduped") or []:
                     mem = entry.get("memory") or {}
                     content = mem.get("content") or ""
                     if not content:
@@ -2273,16 +2338,18 @@ class OkmemRetrievalSource:
                     if rid in seen_ids:
                         continue
                     seen_ids.add(rid)
-                    items.append({
-                        "id": rid,
-                        "content": content,
-                        "relevance": float(mem.get("score") or 0.55),
-                        "metadata": {
-                            "pool": entry.get("pool", ""),
-                            "fmt": mem.get("fmt", ""),
-                            "source": "okmem_recall",
-                        },
-                    })
+                    items.append(
+                        {
+                            "id": rid,
+                            "content": content,
+                            "relevance": float(mem.get("score") or 0.55),
+                            "metadata": {
+                                "pool": entry.get("pool", ""),
+                                "fmt": mem.get("fmt", ""),
+                                "source": "okmem_recall",
+                            },
+                        }
+                    )
                     if len(items) >= limit:
                         break
             except Exception:

@@ -5,9 +5,13 @@ def test_history_keeps_active_jobs_and_only_recent_terminal_jobs_without_secrets
     manager = MarketplaceInstallManager(tmp_path)
     manager._jobs = {
         str(index): {
-            "id": str(index), "status": "installed", "started_at": index,
-            "token": "instruction-secret", "download_url": "signed-url",
-            "signature": "signature", "verification": {"private": True},
+            "id": str(index),
+            "status": "installed",
+            "started_at": index,
+            "token": "instruction-secret",
+            "download_url": "signed-url",
+            "signature": "signature",
+            "verification": {"private": True},
             "_installation_progress": "internal",
         }
         for index in range(60)

@@ -101,9 +101,7 @@ def test_bootstrap_templates_is_idempotent(isolated_data_dir: Path) -> None:
 
 def test_migrate_skips_when_no_legacy_db(isolated_data_dir: Path) -> None:
     legacy_backup = isolated_data_dir / "orgs.legacy.db"
-    seen, imported, skipped = _migrate._migrate_orgs_from_legacy(
-        legacy_backup, apply=True
-    )
+    seen, imported, skipped = _migrate._migrate_orgs_from_legacy(legacy_backup, apply=True)
     assert (seen, imported, skipped) == (0, 0, 0)
 
 
@@ -116,9 +114,7 @@ def test_migrate_skips_when_no_orgs_table(
     conn.commit()
     conn.close()
     with caplog.at_level(logging.INFO):
-        seen, imported, skipped = _migrate._migrate_orgs_from_legacy(
-            legacy_backup, apply=True
-        )
+        seen, imported, skipped = _migrate._migrate_orgs_from_legacy(legacy_backup, apply=True)
     assert (seen, imported, skipped) == (0, 0, 0)
     assert "no 'orgs' table" in caplog.text
 
@@ -130,9 +126,7 @@ def test_migrate_imports_known_template_and_is_reentrant(
     _migrate._bootstrap_templates()
     legacy_backup = isolated_data_dir / "orgs.legacy.db"
     conn = sqlite3.connect(legacy_backup)
-    conn.execute(
-        "CREATE TABLE orgs (id TEXT PRIMARY KEY, name TEXT, template_id TEXT)"
-    )
+    conn.execute("CREATE TABLE orgs (id TEXT PRIMARY KEY, name TEXT, template_id TEXT)")
     conn.execute(
         "INSERT INTO orgs (id, name, template_id) VALUES (?, ?, ?)",
         ("org_legacy_1", "Acme", "content_ops"),
@@ -166,9 +160,7 @@ def test_migrate_imports_known_template_and_is_reentrant(
     assert skipped2 >= 1
 
 
-def test_main_dry_run_is_safe(
-    isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_main_dry_run_is_safe(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     legacy = isolated_data_dir / "orgs.db"
     legacy.write_bytes(b"placeholder")
     monkeypatch.setattr(sys, "argv", ["migrate_orgs_to_v2.py"])

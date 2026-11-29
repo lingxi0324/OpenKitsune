@@ -96,7 +96,13 @@ _INTERRUPT_BEHAVIOR_MAP: dict[str, InterruptBehavior] = {
     "opencli_list": "cancel",
     "opencli_run": "block",
     "run_powershell": "block",
-    "run_shell": "block",
+    # Background process control: spawning/killing/writing stdin all have
+    # external side effects; status/list are pure reads.
+    "bash_start": "block",
+    "bash_kill": "block",
+    "bash_stdin": "block",
+    "bash_status": "cancel",
+    "bash_list": "cancel",
     # ── Code execution ──────────────────────────────────────────
     # Arbitrary code runs with real side effects (fs/network/process);
     # interrupt mid-run risks inconsistent state.
@@ -189,6 +195,16 @@ _INTERRUPT_BEHAVIOR_MAP: dict[str, InterruptBehavior] = {
     "search_memory": "cancel",
     "search_relational_memory": "cancel",
     "trace_memory": "cancel",
+    # okmem / fusion-memory HTTP diagnostics (tools/definitions/okmem_http.py)
+    # are all read-only endpoints: GET /stats, /health, /memory/*, /search,
+    # plus POST /analyze (read-only computation, no memory writes).
+    "okmem_analyze": "cancel",
+    "okmem_http_search": "cancel",
+    "okmem_memory_core": "cancel",
+    "okmem_memory_list": "cancel",
+    "okmem_memory_recent": "cancel",
+    "okmem_service_stats": "cancel",
+    "okmem_xuan_yi_stats": "cancel",
     # ── Knowledge bases ─────────────────────────────────────────
     # Connector tools only query remote services or return cached
     # search excerpts; they do not mutate provider-side content.

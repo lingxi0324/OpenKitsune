@@ -70,7 +70,7 @@ class SpatialReasoner:
         if answer_options:
             options_text = f"""
 
-Available answer options: {', '.join(answer_options)}. Choose one if applicable."""
+Available answer options: {", ".join(answer_options)}. Choose one if applicable."""
 
         prompt = f"""You are an expert spatial reasoning assistant. Analyze this image and answer the question.
 
@@ -106,7 +106,9 @@ Notes:
 - Use relative terms like 'to the left of', 'in front of', 'above'
 - Only return the JSON, nothing else."""
 
-        result_text = await analyzer._call_vision_model(prompt, image or (await self._get_analyzer()._capture.capture(use_cache=False)))
+        result_text = await analyzer._call_vision_model(
+            prompt, image or (await self._get_analyzer()._capture.capture(use_cache=False))
+        )
         return analyzer._parse_json_response(result_text) or {
             "question": question,
             "answer": "unknown",
@@ -158,7 +160,9 @@ Notes:
 
         prompt = relationship_prompts.get(relationship, relationship_prompts["relative_position"])
 
-        result_text = await analyzer._call_vision_model(prompt, image or (await self._get_analyzer()._capture.capture(use_cache=False)))
+        result_text = await analyzer._call_vision_model(
+            prompt, image or (await self._get_analyzer()._capture.capture(use_cache=False))
+        )
         return analyzer._parse_json_response(result_text) or {
             "question": f"{relationship}: {object1_description} vs {object2_description}",
             "answer": "unknown",
@@ -204,7 +208,9 @@ Return your answer in JSON format:
 
 Only return the JSON, nothing else."""
 
-        result_text = await analyzer._call_vision_model(prompt, image or (await self._get_analyzer()._capture.capture(use_cache=False)))
+        result_text = await analyzer._call_vision_model(
+            prompt, image or (await self._get_analyzer()._capture.capture(use_cache=False))
+        )
         return analyzer._parse_json_response(result_text) or {
             "question": question,
             "answer": "unknown",
@@ -261,7 +267,9 @@ Return objects and their positions in JSON format:
 
 Only return the JSON, nothing else."""
 
-        objects_result = await analyzer._call_vision_model(objects_prompt, image or (await self._get_analyzer()._capture.capture(use_cache=False)))
+        objects_result = await analyzer._call_vision_model(
+            objects_prompt, image or (await self._get_analyzer()._capture.capture(use_cache=False))
+        )
         objects = self._parse_json_response(objects_result) or []
 
         # 第二步：执行推理链
@@ -282,10 +290,9 @@ Only return the JSON, nothing else."""
         if not text:
             return []
         try:
-            json_match = re.search(r'\[([\s\S]*?)\]', text)
+            json_match = re.search(r"\[([\s\S]*?)\]", text)
             if json_match:
                 return json.loads(json_match.group(1))
             return []
         except (json.JSONDecodeError, IndexError):
             return []
-

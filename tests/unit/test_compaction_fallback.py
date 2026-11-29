@@ -19,7 +19,10 @@ def test_fallback_keeps_user_text_verbatim() -> None:
     cm = _manager()
     turns = [
         _turn("user", "把 src/ 下所有 .py 文件的行数统计出来并排序"),
-        _turn("assistant", [{"type": "tool_use", "id": "t1", "name": "bash", "input": {"cmd": "wc -l src/*.py"}}]),
+        _turn(
+            "assistant",
+            [{"type": "tool_use", "id": "t1", "name": "bash", "input": {"cmd": "wc -l src/*.py"}}],
+        ),
         _turn("user", [{"type": "tool_result", "tool_use_id": "t1", "content": "42 行"}]),
         _turn("user", "再检查 main.py 是否通过 lint"),
     ]
@@ -37,7 +40,10 @@ def test_fallback_structure_is_complete() -> None:
     cm = _manager()
     turns = [
         _turn("user", "查找 todo 列表"),
-        _turn("assistant", [{"type": "tool_use", "id": "t1", "name": "search_memory", "input": {"q": "todo"}}]),
+        _turn(
+            "assistant",
+            [{"type": "tool_use", "id": "t1", "name": "search_memory", "input": {"q": "todo"}}],
+        ),
         _turn("user", [{"type": "tool_result", "tool_use_id": "t1", "content": "3 条待办"}]),
     ]
     summary = cm._build_deterministic_fallback(turns, total_tokens=500)

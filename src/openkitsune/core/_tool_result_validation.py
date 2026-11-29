@@ -2,7 +2,7 @@
 
 现有机制只覆盖"显式失败"（is_error / 错误标记）→ 失败计数与回滚，缺少三层校验：
 
-1. **空/无信息结果**：工具返回"成功"标志但无实际数据（如 run_shell 探针静默失败、
+1. **空/无信息结果**：工具返回"成功"标志但无实际数据（如 bash_status 返回空增量、
    命令 exit 0 却无输出）——模型看到"成功"却没有数据，会反复执行同一调用；
 2. **结果与调用意图不匹配**：如 get_tool_info 返回 "Status : DEFERRED"（schema 未加载）
    这类状态占位而非实际数据——模型误读为"工具不可用/未激活"，反复查询状态；
@@ -44,11 +44,6 @@ _EMPTY_RESULTS = frozenset(
         "无输出",
         "",
     }
-)
-
-# run_shell 类"执行成功但无输出"的静默模式：如 "命令执行成功 (exit code: 0):" 后无实质内容
-_SILENT_SHELL_RE = re.compile(
-    r"命令执行成功.*exit code:\s*0\)?[：:]?\s*$|exit code:\s*0[）)]?\s*$"
 )
 
 # DEFERRED 占位（延迟加载工具状态，非实际数据）
@@ -129,8 +124,8 @@ def validate_tool_results(
             )
             continue
 
-        # 3b) 无信息结果：仅成功标志 / 静默 shell
-        if cleaned.lower() in _EMPTY_RESULTS or _SILENT_SHELL_RE.search(cleaned):
+        # 3b) 无信息结果：仅成功标志
+        if cleaned.lower() in _EMPTY_RESULTS:
             issues.append(
                 (
                     f"{name}:noop",

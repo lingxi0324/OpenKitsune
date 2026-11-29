@@ -2,7 +2,7 @@
 
 import pytest
 
-from openkitsune.api.routes.chat import _complete_active_todo_after_final_answer
+from openkitsune.api.routes.chat_todo_projection import _complete_active_todo_after_final_answer
 from openkitsune.tools.handlers import todo_state
 from openkitsune.tools.handlers.plan import (
     PlanHandler,

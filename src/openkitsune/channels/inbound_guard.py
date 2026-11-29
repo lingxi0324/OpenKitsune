@@ -76,10 +76,6 @@ class InboundGuard:
         return age > self._stale_threshold_seconds
 
     def _prune(self, now: float) -> None:
-        expired = [
-            key
-            for key, seen_at in self._seen.items()
-            if now - seen_at > self._ttl_seconds
-        ]
+        expired = [key for key, seen_at in self._seen.items() if now - seen_at > self._ttl_seconds]
         for key in expired:
             self._seen.pop(key, None)

@@ -6,7 +6,7 @@ Background
 Plan §13.5.2 B mandated an LRU cache around the shell classification
 hot path. Pre-C22 ``classify_shell_command`` was a plain regex scan over
 ~50 compiled patterns per call — fine in isolation but the engine hot
-path runs it per ``run_shell`` / ``run_powershell`` invocation, and a
+path runs it per ``bash_start`` / ``run_powershell`` invocation, and a
 typical dev loop repeats the same 10–20 commands hundreds of times in
 a session.
 

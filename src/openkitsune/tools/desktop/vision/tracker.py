@@ -84,17 +84,28 @@ class TemporalTracker:
 
         # 向左扩展
         left_results = await self._expand_direction(
-            analyzer, image_files, ref_index, "left", description,
-            max_expand_frames, verify_method
+            analyzer, image_files, ref_index, "left", description, max_expand_frames, verify_method
         )
         # 向右扩展
         right_results = await self._expand_direction(
-            analyzer, image_files, ref_index, "right", description,
-            max_expand_frames, verify_method
+            analyzer, image_files, ref_index, "right", description, max_expand_frames, verify_method
         )
 
         # 合并（注意 left_results 已经是逆序的）
-        results = left_results + [{"frame_index": ref_index, "frame_file": reference_image, "has_target": True, "bbox": None, "confidence": 1.0, "match_score": 1.0}] + right_results
+        results = (
+            left_results
+            + [
+                {
+                    "frame_index": ref_index,
+                    "frame_file": reference_image,
+                    "has_target": True,
+                    "bbox": None,
+                    "confidence": 1.0,
+                    "match_score": 1.0,
+                }
+            ]
+            + right_results
+        )
 
         return results
 
@@ -106,7 +117,7 @@ class TemporalTracker:
         """自动检测包含目标对象的参考帧"""
         for i, img_path in enumerate(image_files[:20]):
             try:
-                with open(img_path, 'rb') as f:
+                with open(img_path, "rb") as f:
                     img_bytes = f.read()
 
                 analyzer = self._get_analyzer()
@@ -169,7 +180,11 @@ Return only the JSON, nothing else."""
         image = await analyzer._capture.from_base64(image_bytes)
         result_text = await analyzer._call_vision_model(prompt, image)
         return analyzer._parse_json_response(result_text) or {
-            "has_target": False, "bbox": None, "confidence": 0, "match_score": 0, "reason": "parse_error"
+            "has_target": False,
+            "bbox": None,
+            "confidence": 0,
+            "match_score": 0,
+            "reason": "parse_error",
         }
 
     async def _expand_direction(
@@ -198,20 +213,20 @@ Return only the JSON, nothing else."""
 
             img_path = image_files[idx]
             try:
-                with open(img_path, 'rb') as f:
+                with open(img_path, "rb") as f:
                     img_bytes = f.read()
 
-                result = await self._verify_frame_has_target(
-                    analyzer, img_bytes, description
+                result = await self._verify_frame_has_target(analyzer, img_bytes, description)
+                results.append(
+                    {
+                        "frame_index": idx,
+                        "frame_file": img_path,
+                        "has_target": result.get("has_target", False),
+                        "bbox": result.get("bbox"),
+                        "confidence": result.get("confidence", 0),
+                        "match_score": result.get("match_score", 0),
+                    }
                 )
-                results.append({
-                    "frame_index": idx,
-                    "frame_file": img_path,
-                    "has_target": result.get("has_target", False),
-                    "bbox": result.get("bbox"),
-                    "confidence": result.get("confidence", 0),
-                    "match_score": result.get("match_score", 0),
-                })
                 if not result.get("has_target", False):
                     break  # 目标消失，停止扩展
             except Exception:
@@ -240,7 +255,9 @@ Return only the JSON, nothing else."""
 
         # 找与现有帧最远的候选帧
         distances = []
-        for i, (_img_path, _idx) in enumerate([(f, idx) for idx, f in enumerate(image_files) if idx not in existing_indices]):
+        for i, (_img_path, _idx) in enumerate(
+            [(f, idx) for idx, f in enumerate(image_files) if idx not in existing_indices]
+        ):
             min_dist = min(abs(_idx - existing) for existing in existing_indices)
             distances.append((i, min_dist))
 
@@ -251,20 +268,22 @@ Return only the JSON, nothing else."""
         for idx, _dist in distances[:max_candidate_frames]:
             img_path = image_files[idx]
             try:
-                with open(img_path, 'rb') as f:
+                with open(img_path, "rb") as f:
                     img_bytes = f.read()
                 result = await self._verify_frame_has_target(
                     self._get_analyzer(), img_bytes, description
                 )
-                candidates.append({
-                    "frame_index": idx,
-                    "frame_file": img_path,
-                    "has_target": result.get("has_target", False),
-                    "bbox": result.get("bbox"),
-                    "confidence": result.get("confidence", 0),
-                    "match_score": result.get("match_score", 0),
-                    "distance_from_existing": _dist,
-                })
+                candidates.append(
+                    {
+                        "frame_index": idx,
+                        "frame_file": img_path,
+                        "has_target": result.get("has_target", False),
+                        "bbox": result.get("bbox"),
+                        "confidence": result.get("confidence", 0),
+                        "match_score": result.get("match_score", 0),
+                        "distance_from_existing": _dist,
+                    }
+                )
             except Exception:
                 continue
 
@@ -296,7 +315,9 @@ class MultiViewTracker:
         for view in views:
             for item in view:
                 frame_idx = item.get("frame_index")
-                if frame_idx not in merged or item.get("match_score", 0) > merged[frame_idx].get("match_score", 0):
+                if frame_idx not in merged or item.get("match_score", 0) > merged[frame_idx].get(
+                    "match_score", 0
+                ):
                     merged[frame_idx] = item
 
         sorted_results = sorted(merged.values(), key=lambda x: x.get("frame_index", 0))

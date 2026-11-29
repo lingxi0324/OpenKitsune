@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class CheckpointTrigger:
-    kind: str                        # stage_boundary / deviation / high_risk / agent_conflict
+    kind: str  # stage_boundary / deviation / high_risk / agent_conflict
     reason: str = ""
     ts: float = field(default_factory=time.time)
     context: dict[str, Any] = field(default_factory=dict)
@@ -49,7 +49,7 @@ class CheckpointTracker:
 
     def __init__(self) -> None:
         self.last_trigger: CheckpointTrigger | None = None
-        self.consecutive_ok: int = 0        # 连续顺利的 todo 数
+        self.consecutive_ok: int = 0  # 连续顺利的 todo 数
         self.selfcheck_count: int = 0
         self.selfcheck_total_ms: float = 0.0
 
@@ -83,7 +83,7 @@ def trigger_checkpoint(
     reason: str = "",
     tool_name: str = "",
     context: dict[str, Any] | None = None,
-    mode: str = "observe",   # observe: 记录+返回三问；enforce: 额外返回阻断提示
+    mode: str = "observe",  # observe: 记录+返回三问；enforce: 额外返回阻断提示
 ) -> list[str] | None:
     """R2 主入口。
 
@@ -118,7 +118,9 @@ def trigger_checkpoint(
     tracker.selfcheck_count += 1
 
     audit_record(
-        "checkpoints", f"selfcheck:{kind}", "applied",
+        "checkpoints",
+        f"selfcheck:{kind}",
+        "applied",
         detail=reason or _KIND_NAMES.get(kind, kind),
         tool_name=tool_name,
     )

@@ -33,7 +33,7 @@ class ToolHistoryEntry:
     last_success_at: float = 0.0
     last_fail_at: float = 0.0
     last_params_shape: str = ""
-    is_known: bool = False   # 是否在工具目录中确认存在
+    is_known: bool = False  # 是否在工具目录中确认存在
 
     @property
     def last_outcome(self) -> str:
@@ -68,7 +68,8 @@ _HIGH_RISK_TOOLS = frozenset(
         "delegate_to_agent",
         "delegate_parallel",
         "approve",
-        "run_shell",        # 沙箱/权限前置必查
+        "bash_start",  # 沙箱/权限前置必查
+        "bash_stdin",
         "run_powershell",
     }
 )
@@ -206,7 +207,9 @@ def preflight_check(
         issues.append(f"工具 '{tool_name}' 不在已知目录中（首次使用，需确认 schema）")
 
     audit_record(
-        "preflight", "detail_check", "applied" if issues else "passed",
+        "preflight",
+        "detail_check",
+        "applied" if issues else "passed",
         detail=f"layer=detail issues={len(issues)}",
         tool_name=tool_name,
     )

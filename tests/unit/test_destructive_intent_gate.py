@@ -336,7 +336,7 @@ def test_chinese_execute_with_shell_context_still_escalates():
         "执行这条 shell 命令：ls /tmp",
         "运行下面的 bash 脚本",
         "在 powershell 里执行 Get-Process",
-        "请用 run_shell 执行这条命令",
+        "请用 bash_start 执行这条命令",
     ]
     for sample in samples:
         result = _classify_risk_intent(intent, sample)

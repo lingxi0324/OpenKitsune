@@ -253,13 +253,16 @@ def retry(fn, max_attempts=3, delay=2):
 
 '''
 
-_UDS_TRANSPORT_HEADER = '''\
+_UDS_TRANSPORT_HEADER = (
+    '''\
 """Auto-generated OpenKitsune kitsune_tools RPC stubs."""
 import json, os, socket, shlex, threading, time
 
 _sock = None
 _call_lock = threading.Lock()
-''' + _COMMON_HELPERS + '''\
+'''
+    + _COMMON_HELPERS
+    + '''\
 
 def _connect():
     """Connect to the parent's RPC server (tcp:// on Windows, unix socket otherwise)."""
@@ -319,6 +322,7 @@ def _call(tool_name, args):
     return result
 
 '''
+)
 
 
 def generate_kitsune_tools_module(enabled_tools: list[str]) -> str:
@@ -332,7 +336,7 @@ def generate_kitsune_tools_module(enabled_tools: list[str]) -> str:
     for name in sorted(enabled_tools):
         body.append(
             f"def {name}(**kwargs):\n"
-            f"    \"\"\"Call the host tool '{name}'.\"\"\"\n"
+            f'    """Call the host tool \'{name}\'."""\n'
             f"    return _call({name!r}, kwargs)\n"
         )
     return header + "\n".join(body)
@@ -341,6 +345,7 @@ def generate_kitsune_tools_module(enabled_tools: list[str]) -> str:
 # ---------------------------------------------------------------------------
 # RPC server (host side) — token check → allow-list → budget → dispatch
 # ---------------------------------------------------------------------------
+
 
 def tool_error(message: str) -> str:
     """A tool result string carrying an error, like Hermes ``tools.registry.tool_error``."""
@@ -371,12 +376,22 @@ def _result_error(result) -> str:
 
 def tool_errors_since(tool_call_log: list, start: int = 0) -> list:
     """Failed in-script tool calls since *start*, for the execute_code result."""
-    return [{"tool": e["tool"], "error": e["error"]} for e in tool_call_log[start:] if e.get("error")][:5]
+    return [
+        {"tool": e["tool"], "error": e["error"]} for e in tool_call_log[start:] if e.get("error")
+    ][:5]
 
 
-def _handle_rpc_request(request: dict, *, allowed_tools: frozenset, tool_call_counter: list,
-                        max_tool_calls: int, dispatch, tool_call_log: list,
-                        call_start: float, where: str) -> str:
+def _handle_rpc_request(
+    request: dict,
+    *,
+    allowed_tools: frozenset,
+    tool_call_counter: list,
+    max_tool_calls: int,
+    dispatch,
+    tool_call_log: list,
+    call_start: float,
+    where: str,
+) -> str:
     """Enforce allow-list + budget, then dispatch one authenticated request."""
     tool_name = request.get("tool", "")
     tool_args = request.get("args", {})
@@ -386,16 +401,21 @@ def _handle_rpc_request(request: dict, *, allowed_tools: frozenset, tool_call_co
             f"Available: {', '.join(sorted(allowed_tools)) or '(none)'}"
         )
     if tool_call_counter[0] >= max_tool_calls:
-        return tool_error(f"Tool call limit reached ({max_tool_calls}). "
-                          "No more tool calls allowed in this execution.")
+        return tool_error(
+            f"Tool call limit reached ({max_tool_calls}). "
+            "No more tool calls allowed in this execution."
+        )
     try:
         result = dispatch(tool_name, tool_args)
     except Exception as exc:
         logger.error("Tool call failed in %s: %s", where, exc, exc_info=True)
         result = tool_error(str(exc))
     tool_call_counter[0] += 1
-    entry = {"tool": tool_name, "args_preview": str(tool_args)[:80],
-             "duration": round(time.monotonic() - call_start, 2)}
+    entry = {
+        "tool": tool_name,
+        "args_preview": str(tool_args)[:80],
+        "duration": round(time.monotonic() - call_start, 2),
+    }
     error = _result_error(result)
     if error:
         entry["error"] = error
@@ -403,9 +423,16 @@ def _handle_rpc_request(request: dict, *, allowed_tools: frozenset, tool_call_co
     return result if isinstance(result, str) else str(result)
 
 
-def _rpc_server_loop(server_sock: socket.socket, tool_call_log: list,
-                     tool_call_counter: list, max_tool_calls: int, allowed_tools: frozenset,
-                     stop_event: threading.Event, rpc_token: str, dispatch=None):
+def _rpc_server_loop(
+    server_sock: socket.socket,
+    tool_call_log: list,
+    tool_call_counter: list,
+    max_tool_calls: int,
+    allowed_tools: frozenset,
+    stop_event: threading.Event,
+    rpc_token: str,
+    dispatch=None,
+):
     """Accept one client and serve newline-delimited JSON requests until it
     disconnects, idles 300s, or the call limit is reached."""
     conn = None
@@ -442,10 +469,14 @@ def _rpc_server_loop(server_sock: socket.socket, tool_call_log: list,
                 else:
                     resp = (
                         _handle_rpc_request(
-                            request, allowed_tools=allowed_tools,
-                            tool_call_counter=tool_call_counter, max_tool_calls=max_tool_calls,
-                            dispatch=dispatch, tool_call_log=tool_call_log,
-                            call_start=call_start, where="execute_code sandbox",
+                            request,
+                            allowed_tools=allowed_tools,
+                            tool_call_counter=tool_call_counter,
+                            max_tool_calls=max_tool_calls,
+                            dispatch=dispatch,
+                            tool_call_log=tool_call_log,
+                            call_start=call_start,
+                            where="execute_code sandbox",
                         )
                         if _rpc_token_ok(request, rpc_token)
                         else tool_error("Unauthorized RPC request")
@@ -469,6 +500,7 @@ def _rpc_server_loop(server_sock: socket.socket, tool_call_log: list,
 # ---------------------------------------------------------------------------
 # Cell authority: rebind RPC dispatches to the CURRENT cell's dispatch fn
 # ---------------------------------------------------------------------------
+
 
 class CellAuthority:
     """The tool-dispatch identity of exactly one execute_code cell.
@@ -526,6 +558,7 @@ class _BoundedBuffer:
 # Session kernel + registry
 # ---------------------------------------------------------------------------
 
+
 class SessionKernel:
     """One live kernel process plus its RPC server and reader threads."""
 
@@ -582,8 +615,9 @@ class KernelRegistry:
         self.kernels: dict = {}
         self._teardown = teardown
 
-    def shutdown(self, owner: str | None = None,
-                 *, owner_matches: Callable[[str], bool] | None = None) -> None:
+    def shutdown(
+        self, owner: str | None = None, *, owner_matches: Callable[[str], bool] | None = None
+    ) -> None:
         doomed = []
         with self.lock:
             for key, _kernel in list(self.kernels.items()):
@@ -628,6 +662,7 @@ atexit.register(shutdown_all_kernels)
 # Process group kill (no external dependency)
 # ---------------------------------------------------------------------------
 
+
 def _kill_process_group(proc: subprocess.Popen, escalate: bool = False) -> None:
     """Terminate *proc* and its process tree. On Windows, terminate the tree via
     ``taskkill /T`` (escalate) falling back to plain terminate."""
@@ -644,7 +679,8 @@ def _kill_process_group(proc: subprocess.Popen, escalate: bool = False) -> None:
             try:
                 subprocess.run(
                     ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                    capture_output=True, timeout=10,
+                    capture_output=True,
+                    timeout=10,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )
             except Exception:
@@ -666,8 +702,8 @@ def _kill_process_group(proc: subprocess.Popen, escalate: bool = False) -> None:
 # Child environment + spawn
 # ---------------------------------------------------------------------------
 
-def _build_child_env(rpc_endpoint: str, rpc_token: str, tmpdir: str,
-                     child_python: str) -> dict:
+
+def _build_child_env(rpc_endpoint: str, rpc_token: str, tmpdir: str, child_python: str) -> dict:
     env = dict(os.environ)
     # Strip anything that could leak or break the kernel.
     for key in list(env):
@@ -738,8 +774,14 @@ def _bind_rpc_socket(kernel: SessionKernel) -> str:
     return rpc_endpoint
 
 
-def _spawn(kernel: SessionKernel, *, child_python: str, child_cwd: str,
-           sandbox_tools: frozenset, max_tool_calls: int) -> None:
+def _spawn(
+    kernel: SessionKernel,
+    *,
+    child_python: str,
+    child_cwd: str,
+    sandbox_tools: frozenset,
+    max_tool_calls: int,
+) -> None:
     kernel.tmpdir = tempfile.mkdtemp(prefix=_STAGING_PREFIX)
     kernel.rpc_token = secrets.token_urlsafe(32)
     kernel.sentinel = "@@KITSUNE-KERNEL-" + secrets.token_urlsafe(16) + "@@"
@@ -750,8 +792,10 @@ def _spawn(kernel: SessionKernel, *, child_python: str, child_cwd: str,
     ):
         Path(kernel.tmpdir, name).write_text(src, encoding="utf-8")
     child_env = _build_child_env(
-        rpc_endpoint=rpc_endpoint, rpc_token=kernel.rpc_token,
-        tmpdir=kernel.tmpdir, child_python=child_python,
+        rpc_endpoint=rpc_endpoint,
+        rpc_token=kernel.rpc_token,
+        tmpdir=kernel.tmpdir,
+        child_python=child_python,
     )
     child_env["KITSUNE_KERNEL_SENTINEL"] = kernel.sentinel
     child_env["KITSUNE_KERNEL_SPILL_DIR"] = kernel.tmpdir
@@ -768,10 +812,16 @@ def _spawn(kernel: SessionKernel, *, child_python: str, child_cwd: str,
     try:
         kernel.proc = subprocess.Popen(
             [child_python, os.path.join(kernel.tmpdir, "kitsune_kernel_runner.py")],
-            cwd=child_cwd or kernel.tmpdir, env=child_env, start_new_session=True,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.PIPE,
+            cwd=child_cwd or kernel.tmpdir,
+            env=child_env,
+            start_new_session=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            stdin=subprocess.PIPE,
             creationflags=subprocess.CREATE_NO_WINDOW if _IS_WINDOWS else 0,
-            close_fds=True, pass_fds=pass_fds, startupinfo=startupinfo,
+            close_fds=True,
+            pass_fds=pass_fds,
+            startupinfo=startupinfo,
         )
     finally:
         if parent_handle and close_handle is not None:
@@ -787,9 +837,9 @@ def _spawn(kernel: SessionKernel, *, child_python: str, child_cwd: str,
     _ensure_background_reaper()
 
 
-def _rpc_forever(kernel: SessionKernel, max_tool_calls: int,
-                 sandbox_tools: frozenset) -> None:
+def _rpc_forever(kernel: SessionKernel, max_tool_calls: int, sandbox_tools: frozenset) -> None:
     """Serve tool RPC for the kernel's whole life; re-accept until teardown."""
+
     def _dispatch(tool_name: str, tool_args: dict) -> str:
         authority = kernel.cell_authority
         if authority is None:
@@ -797,14 +847,22 @@ def _rpc_forever(kernel: SessionKernel, max_tool_calls: int,
                 "No active execute_code cell: this kernel has no cell authority installed."
             )
         return authority.dispatch(tool_name, tool_args)
+
     while not kernel.stop_event.is_set():
-        _rpc_server_loop(kernel.server_sock, kernel.tool_call_log, kernel.tool_call_counter,
-                         max_tool_calls, sandbox_tools, kernel.stop_event, kernel.rpc_token,
-                         dispatch=_dispatch)
+        _rpc_server_loop(
+            kernel.server_sock,
+            kernel.tool_call_log,
+            kernel.tool_call_counter,
+            max_tool_calls,
+            sandbox_tools,
+            kernel.stop_event,
+            kernel.rpc_token,
+            dispatch=_dispatch,
+        )
 
 
-MAX_STDOUT_BYTES = 50_000    # 50 KB
-MAX_STDERR_BYTES = 10_000    # 10 KB
+MAX_STDOUT_BYTES = 50_000  # 50 KB
+MAX_STDERR_BYTES = 10_000  # 10 KB
 _MAX_SPILLED_STDOUT_BYTES = 5_000_000
 
 
@@ -832,11 +890,11 @@ def _stdout_reader(kernel: SessionKernel) -> None:
                 spill = buf[: -len(marker)] if len(buf) > len(marker) else b""
                 if spill:
                     raw(spill)
-                    buf = buf[len(spill):]
+                    buf = buf[len(spill) :]
                 break
             if index:
                 raw(buf[:index])
-            rest = buf[index + len(marker):]
+            rest = buf[index + len(marker) :]
             newline = rest.find(b"\n")
             if newline < 0:
                 buf = buf[index:]
@@ -847,7 +905,7 @@ def _stdout_reader(kernel: SessionKernel) -> None:
                 raw(marker)
                 buf = rest
                 continue
-            body = rest[newline + 1:]
+            body = rest[newline + 1 :]
             while len(body) < length:
                 more = stream.read1(length - len(body))
                 if not more:
@@ -871,9 +929,13 @@ def _stderr_reader(kernel: SessionKernel) -> None:
 # Lifecycle: idle sweep + process-wide cap + stale staging dir reaper
 # ---------------------------------------------------------------------------
 
+
 def _pop_idle_expired(now: float, idle_timeout: float) -> list[SessionKernel]:
-    return [_KERNELS.pop(k) for k in list(_KERNELS)
-            if _KERNELS[k].attached == 0 and now - _KERNELS[k].last_used > idle_timeout]
+    return [
+        _KERNELS.pop(k)
+        for k in list(_KERNELS)
+        if _KERNELS[k].attached == 0 and now - _KERNELS[k].last_used > idle_timeout
+    ]
 
 
 def _acquire_kernel(key: tuple, reset: bool) -> tuple[SessionKernel, bool]:
@@ -892,8 +954,10 @@ def _acquire_kernel(key: tuple, reset: bool) -> tuple[SessionKernel, bool]:
         kernel.last_used = time.monotonic()
         kernel.attached += 1
         unpinned = list(_KERNELS)
-        by_age = sorted((k for k in unpinned if k != key and _KERNELS[k].attached == 0),
-                        key=lambda k: _KERNELS[k].last_used)
+        by_age = sorted(
+            (k for k in unpinned if k != key and _KERNELS[k].attached == 0),
+            key=lambda k: _KERNELS[k].last_used,
+        )
         expired.extend(_KERNELS.pop(k) for k in by_age[: max(0, len(unpinned) - _KERNEL_CAP)])
     for doomed in expired:
         doomed.teardown()
@@ -927,14 +991,16 @@ def _ensure_background_reaper() -> None:
         if _REAPER_STARTED:
             return
         _REAPER_STARTED = True
-    threading.Thread(target=_background_reaper, daemon=True,
-                     name="kitsune-kernel-idle-reaper").start()
+    threading.Thread(
+        target=_background_reaper, daemon=True, name="kitsune-kernel-idle-reaper"
+    ).start()
 
 
 def _background_reaper() -> None:
     while True:
-        time.sleep(min(_REAPER_INTERVAL_CEIL,
-                       max(_REAPER_INTERVAL_FLOOR, _KERNEL_IDLE_TIMEOUT / 6.0)))
+        time.sleep(
+            min(_REAPER_INTERVAL_CEIL, max(_REAPER_INTERVAL_FLOOR, _KERNEL_IDLE_TIMEOUT / 6.0))
+        )
         try:
             _reap_once()
         except Exception:
@@ -968,17 +1034,21 @@ def _truncate_stdout_text(stdout_text: str) -> tuple[str, dict[str, Any]]:
     stdout_bytes = stdout_text.encode("utf-8", errors="replace")
     total = len(stdout_bytes)
     captured = min(total, MAX_STDOUT_BYTES)
-    metadata: dict[str, Any] = {"stdout_truncated": total > captured,
-                                "stdout_bytes_captured": captured,
-                                "stdout_bytes_total": total,
-                                "stdout_bytes_omitted": total - captured}
+    metadata: dict[str, Any] = {
+        "stdout_truncated": total > captured,
+        "stdout_bytes_captured": captured,
+        "stdout_bytes_total": total,
+        "stdout_bytes_omitted": total - captured,
+    }
     if total <= MAX_STDOUT_BYTES:
         return stdout_bytes.decode("utf-8", errors="replace"), metadata
     head_bytes, tail_bytes = _head_tail_split(MAX_STDOUT_BYTES)
     notice = f"\n\n[... stdout truncated: {total - captured} of {total} bytes omitted ...]\n\n"
-    text = (stdout_bytes[:head_bytes].decode("utf-8", errors="replace")
-            + notice
-            + stdout_bytes[-tail_bytes:].decode("utf-8", errors="replace"))
+    text = (
+        stdout_bytes[:head_bytes].decode("utf-8", errors="replace")
+        + notice
+        + stdout_bytes[-tail_bytes:].decode("utf-8", errors="replace")
+    )
     metadata["warning"] = (
         "execute_code stdout was truncated (head/tail shown); the script did run. "
         "Re-run only with narrower output if the omitted data is required."
@@ -999,11 +1069,14 @@ def _spill_full_stdout(stdout_text: str) -> str | None:
     its path (None on failure — the truncated inline output is still returned)."""
     try:
         import hashlib
+
         spill_root = Path(tempfile.gettempdir()) / "kitsune_exec_spill"
         spill_root.mkdir(parents=True, exist_ok=True)
         if len(stdout_text) > _MAX_SPILLED_STDOUT_BYTES:
-            stdout_text = (stdout_text[:_MAX_SPILLED_STDOUT_BYTES]
-                           + f"\n\n[... spill capped at {_MAX_SPILLED_STDOUT_BYTES:,} bytes ...]")
+            stdout_text = (
+                stdout_text[:_MAX_SPILLED_STDOUT_BYTES]
+                + f"\n\n[... spill capped at {_MAX_SPILLED_STDOUT_BYTES:,} bytes ...]"
+            )
         digest = hashlib.sha256(stdout_text.encode("utf-8", errors="replace")).hexdigest()[:12]
         path = spill_root / f"stdout-{digest}.txt"
         path.write_text(stdout_text, encoding="utf-8", errors="replace")
@@ -1035,13 +1108,19 @@ def _with_stderr(stdout_text: str, stderr_text: str) -> str:
 
 
 def _format_interrupted_output(stdout_text: str) -> str:
-    return stdout_text + "\n\n\u23f3 Interrupted; the session kernel was killed and its state was lost."
+    return (
+        stdout_text
+        + "\n\n\u23f3 Interrupted; the session kernel was killed and its state was lost."
+    )
 
 
 def _error_result(error: str, *, tool_calls_made: int = 0, duration: float = 0) -> str:
     body = {
-        "status": "error", "exit_code": -1, "error": str(error),
-        "output": str(error), "tool_calls_made": tool_calls_made,
+        "status": "error",
+        "exit_code": -1,
+        "error": str(error),
+        "output": str(error),
+        "tool_calls_made": tool_calls_made,
         "duration_seconds": round(duration, 2),
         "kernel": {"mode": "session"},
     }
@@ -1055,13 +1134,19 @@ def _sandbox_failure_hint(stderr_text: str, enabled_tools) -> str | None:
     window = stderr_text[:4000]
     rules = (
         (r"cannot import name '(\w+)' from 'kitsune_tools'", "import kitsune_tools"),
-        (r"NameError: name '(json_parse|shell_quote|retry)' is not defined",
-         "Import the helper first: from kitsune_tools import {1}"),
-        (r"ModuleNotFoundError: No module named '([\w.]+)'",
-         "'{1}' is not installed in the kernel interpreter. Use Python stdlib inside "
-         "execute_code, or run the code through run_powershell with the project venv."),
-        (r"TypeError: string indices must be integers|AttributeError: 'str' object has no attribute 'get'",
-         "Tool functions in the kernel return DICTS (already parsed) — do not json.loads() them."),
+        (
+            r"NameError: name '(json_parse|shell_quote|retry)' is not defined",
+            "Import the helper first: from kitsune_tools import {1}",
+        ),
+        (
+            r"ModuleNotFoundError: No module named '([\w.]+)'",
+            "'{1}' is not installed in the kernel interpreter. Use Python stdlib inside "
+            "execute_code, or run the code through run_powershell with the project venv.",
+        ),
+        (
+            r"TypeError: string indices must be integers|AttributeError: 'str' object has no attribute 'get'",
+            "Tool functions in the kernel return DICTS (already parsed) — do not json.loads() them.",
+        ),
     )
     try:
         for pattern, template in rules:
@@ -1075,9 +1160,18 @@ def _sandbox_failure_hint(stderr_text: str, enabled_tools) -> str | None:
     return None
 
 
-def _cell_result(kernel: SessionKernel, key: tuple, status: str, payload: dict[str, Any], *,
-                 timeout: int, sandbox_tools: frozenset, reused: bool,
-                 state_reset: bool, exec_start: float) -> dict[str, Any]:
+def _cell_result(
+    kernel: SessionKernel,
+    key: tuple,
+    status: str,
+    payload: dict[str, Any],
+    *,
+    timeout: int,
+    sandbox_tools: frozenset,
+    reused: bool,
+    state_reset: bool,
+    exec_start: float,
+) -> dict[str, Any]:
     """Assemble the tool result for one settled cell."""
     if status in ("timeout", "interrupted"):
         _REGISTRY.discard(key, kernel)
@@ -1091,10 +1185,17 @@ def _cell_result(kernel: SessionKernel, key: tuple, status: str, payload: dict[s
     cell_stderr = clean(str(payload.get("stderr", "")) + stderr_raw)
     cell_status = payload.get("status", "")
     result: dict[str, Any] = {
-        "status": status, "output": stdout_text, "exit_code": 0,
-        "tool_calls_made": kernel.tool_call_counter[0], "duration_seconds": duration,
-        "kernel": {"mode": "session", "reused": reused,
-                   "execution_count": kernel.execution_count, "state_reset": state_reset},
+        "status": status,
+        "output": stdout_text,
+        "exit_code": 0,
+        "tool_calls_made": kernel.tool_call_counter[0],
+        "duration_seconds": duration,
+        "kernel": {
+            "mode": "session",
+            "reused": reused,
+            "execution_count": kernel.execution_count,
+            "state_reset": state_reset,
+        },
     }
     result.update(stdout_metadata)
     tool_errors = tool_errors_since(kernel.tool_call_log, kernel.cell_log_start)
@@ -1109,17 +1210,33 @@ def _cell_result(kernel: SessionKernel, key: tuple, status: str, payload: dict[s
             "(Kernel state persists: printing a narrower slice next call is often cheaper.)"
         )
     if status == "timeout":
-        message = (f"Cell timed out after {timeout}s; the session kernel was killed and its "
-                   "state was lost. The next execute_code call starts a fresh kernel.")
-        result.update(exit_code=-1, error=message,
-                      output=(stdout_text + "\n\n\u23f0 " + message) if stdout_text else ("\u23f0 " + message))
+        message = (
+            f"Cell timed out after {timeout}s; the session kernel was killed and its "
+            "state was lost. The next execute_code call starts a fresh kernel."
+        )
+        result.update(
+            exit_code=-1,
+            error=message,
+            output=(stdout_text + "\n\n\u23f0 " + message)
+            if stdout_text
+            else ("\u23f0 " + message),
+        )
     elif status == "interrupted":
-        result.update(exit_code=-1, output=_format_interrupted_output(stdout_text),
-                      error="Interrupted; the session kernel was killed and its state was lost.")
+        result.update(
+            exit_code=-1,
+            output=_format_interrupted_output(stdout_text),
+            error="Interrupted; the session kernel was killed and its state was lost.",
+        )
     elif cell_status == "error":
         trace = clean(str(payload.get("traceback", "")))
-        result.update(status="error", exit_code=1, error=trace or "Cell raised an exception.",
-                      output=_with_stderr(stdout_text, cell_stderr + trace) if (cell_stderr or trace) else stdout_text)
+        result.update(
+            status="error",
+            exit_code=1,
+            error=trace or "Cell raised an exception.",
+            output=_with_stderr(stdout_text, cell_stderr + trace)
+            if (cell_stderr or trace)
+            else stdout_text,
+        )
         hint = _sandbox_failure_hint(trace, enabled_tools=sandbox_tools)
         if hint:
             result["hint"] = hint
@@ -1130,17 +1247,28 @@ def _cell_result(kernel: SessionKernel, key: tuple, status: str, payload: dict[s
             result["output"] = _with_stderr(stdout_text, cell_stderr)
     elif status == "error":
         _REGISTRY.discard(key, kernel)
-        result.update(exit_code=-1, error="The session kernel died while running the cell"
-                      + (": " + stderr_raw.strip() if stderr_raw.strip() else "."))
+        result.update(
+            exit_code=-1,
+            error="The session kernel died while running the cell"
+            + (": " + stderr_raw.strip() if stderr_raw.strip() else "."),
+        )
     elif cell_stderr:
         result["output"] = _with_stderr(stdout_text, cell_stderr)
     return result
 
 
 def execute_in_session_kernel(
-    code: str, *, owner: str, child_python: str, child_cwd: str,
-    sandbox_tools: frozenset, timeout: int, max_tool_calls: int, reset: bool,
-    is_interrupted, dispatch: Callable[[str, dict], str] | None = None,
+    code: str,
+    *,
+    owner: str,
+    child_python: str,
+    child_cwd: str,
+    sandbox_tools: frozenset,
+    timeout: int,
+    max_tool_calls: int,
+    reset: bool,
+    is_interrupted,
+    dispatch: Callable[[str, dict], str] | None = None,
 ) -> str:
     """Run one cell in the (owner, python, cwd, tools) session kernel.
 
@@ -1152,11 +1280,21 @@ def execute_in_session_kernel(
     exec_start = time.monotonic()
     kernel, state_reset = _acquire_kernel(key, reset)
     try:
-        return _run_cell(kernel, key, code, owner=owner, child_python=child_python,
-                         child_cwd=child_cwd, sandbox_tools=sandbox_tools,
-                         timeout=timeout, max_tool_calls=max_tool_calls,
-                         is_interrupted=is_interrupted, exec_start=exec_start,
-                         state_reset=state_reset, dispatch=dispatch)
+        return _run_cell(
+            kernel,
+            key,
+            code,
+            owner=owner,
+            child_python=child_python,
+            child_cwd=child_cwd,
+            sandbox_tools=sandbox_tools,
+            timeout=timeout,
+            max_tool_calls=max_tool_calls,
+            is_interrupted=is_interrupted,
+            exec_start=exec_start,
+            state_reset=state_reset,
+            dispatch=dispatch,
+        )
     finally:
         with _REGISTRY.lock:
             kernel.attached -= 1
@@ -1166,18 +1304,34 @@ def execute_in_session_kernel(
             kernel.teardown()
 
 
-def _run_cell(kernel: SessionKernel, key: tuple, code: str, *, owner: str,
-              child_python: str, child_cwd: str, sandbox_tools: frozenset,
-              timeout: int, max_tool_calls: int, is_interrupted,
-              exec_start: float, state_reset: bool,
-              dispatch: Callable[[str, dict], str] | None) -> str:
+def _run_cell(
+    kernel: SessionKernel,
+    key: tuple,
+    code: str,
+    *,
+    owner: str,
+    child_python: str,
+    child_cwd: str,
+    sandbox_tools: frozenset,
+    timeout: int,
+    max_tool_calls: int,
+    is_interrupted,
+    exec_start: float,
+    state_reset: bool,
+    dispatch: Callable[[str, dict], str] | None,
+) -> str:
     reused = kernel.proc is not None
     authority = CellAuthority(dispatch)
     with kernel.lock:
         try:
             if kernel.proc is None:
-                _spawn(kernel, child_python=child_python, child_cwd=child_cwd,
-                       sandbox_tools=sandbox_tools, max_tool_calls=max_tool_calls)
+                _spawn(
+                    kernel,
+                    child_python=child_python,
+                    child_cwd=child_cwd,
+                    sandbox_tools=sandbox_tools,
+                    max_tool_calls=max_tool_calls,
+                )
             assert kernel.proc is not None and kernel.proc.stdin is not None
             kernel.tool_call_counter[0] = 0
             kernel.cell_log_start = len(kernel.tool_call_log)
@@ -1189,15 +1343,24 @@ def _run_cell(kernel: SessionKernel, key: tuple, code: str, *, owner: str,
             kernel.proc.stdin.flush()
             status, payload = _await_cell(kernel, timeout, is_interrupted)
             result = _cell_result(
-                kernel, key, status, payload,
-                timeout=timeout, sandbox_tools=sandbox_tools, reused=reused,
-                state_reset=state_reset, exec_start=exec_start,
+                kernel,
+                key,
+                status,
+                payload,
+                timeout=timeout,
+                sandbox_tools=sandbox_tools,
+                reused=reused,
+                state_reset=state_reset,
+                exec_start=exec_start,
             )
             return json.dumps(result, ensure_ascii=False)
         except Exception as exc:  # pragma: no cover
             logger.error("session kernel failed: %s: %s", type(exc).__name__, exc, exc_info=True)
             _REGISTRY.discard(key, kernel)
-            return _error_result(str(exc), tool_calls_made=kernel.tool_call_counter[0],
-                                 duration=round(time.monotonic() - exec_start, 2))
+            return _error_result(
+                str(exc),
+                tool_calls_made=kernel.tool_call_counter[0],
+                duration=round(time.monotonic() - exec_start, 2),
+            )
         finally:
             authority.retire()

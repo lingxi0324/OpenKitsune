@@ -811,7 +811,7 @@ class PolicyEngineV2:
         """Step 4（C5）：tool 在 ``config.owner_only.tools`` 显式列表 OR
         启发式默认 CONTROL_PLANE 类。
 
-        显式列表给用户精细控制（"我要把 ``run_shell`` 也限制为 owner-only"），
+        显式列表给用户精细控制（"我要把 ``bash_start`` 也限制为 owner-only"），
         类启发式保证未在配置中显式列出的高危新工具默认安全。
         """
         if tool in self._owner_only_tools:

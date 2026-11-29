@@ -25,8 +25,7 @@ def _set_org_dir(app: FastAPI, org_dir: Path) -> None:
     app.state.org_manager.get_org_dir.return_value = str(org_dir)
 
 
-from tests.api.contracts.conftest import _async_return, _async_raise
-
+from tests.api.contracts.conftest import _async_raise, _async_return
 
 # ---------------------------------------------------------------------------
 # B54-B57: inbox

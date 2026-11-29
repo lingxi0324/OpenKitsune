@@ -334,11 +334,7 @@ def _extract_tool_definitions(plugin_dir: Path) -> dict[str, ToolEntry]:
         name = flat.get("name") or flat.get("function.name")
         if not isinstance(name, str) or not name:
             continue
-        description = (
-            flat.get("description")
-            or flat.get("function.description")
-            or ""
-        )
+        description = flat.get("description") or flat.get("function.description") or ""
         if not isinstance(description, str):
             description = ""
         properties = (
@@ -432,9 +428,7 @@ def _classify(tool: ToolEntry) -> Suggestion:
                 continue
             downgraded = "low" if confidence == "high" else confidence
             if klass == "mutating_scoped" and any(t in name for t in _MEDIA_TOKENS):
-                evidence.append(
-                    f"substring '{hit}' + media token → network_out (downgraded)"
-                )
+                evidence.append(f"substring '{hit}' + media token → network_out (downgraded)")
                 candidates.append(("network_out", "medium"))
                 break
             evidence.append(f"substring '{hit}' → {klass} ({downgraded}, downgraded)")
@@ -447,9 +441,7 @@ def _classify(tool: ToolEntry) -> Suggestion:
             hit = next((tok for tok in tokens if tok in schema_props), None)
             if hit is None:
                 continue
-            evidence.append(
-                f"schema property '{hit}' → reinforces {klass} ({confidence})"
-            )
+            evidence.append(f"schema property '{hit}' → reinforces {klass} ({confidence})")
             candidates.append((klass, confidence))
             break
 
@@ -459,9 +451,7 @@ def _classify(tool: ToolEntry) -> Suggestion:
             hit = next((tok for tok in tokens if tok in desc_lower), None)
             if hit is None:
                 continue
-            evidence.append(
-                f"description keyword '{hit.strip()}' → {klass} ({confidence})"
-            )
+            evidence.append(f"description keyword '{hit.strip()}' → {klass} ({confidence})")
             candidates.append((klass, confidence))
             break
 
@@ -537,9 +527,7 @@ def _find_plugin_dir(repo_root: Path, plugin_id: str) -> Path | None:
             if not manifest_path.is_file():
                 continue
             try:
-                data = json.loads(
-                    manifest_path.read_text(encoding="utf-8", errors="replace")
-                )
+                data = json.loads(manifest_path.read_text(encoding="utf-8", errors="replace"))
             except (OSError, json.JSONDecodeError):
                 continue
             if str(data.get("id")) == plugin_id or child.name == plugin_id:
@@ -554,9 +542,7 @@ def _find_plugin_dir(repo_root: Path, plugin_id: str) -> Path | None:
 
 def _render_table(reports: list[PluginReport]) -> str:
     lines: list[str] = []
-    lines.append(
-        f"{'plugin':<22}  {'tools':>5}  {'declared':>8}  {'missing':>7}  {'cov%':>5}"
-    )
+    lines.append(f"{'plugin':<22}  {'tools':>5}  {'declared':>8}  {'missing':>7}  {'cov%':>5}")
     lines.append("-" * 60)
     total_tools = 0
     total_declared = 0
@@ -569,9 +555,7 @@ def _render_table(reports: list[PluginReport]) -> str:
         )
         total_tools += len(r.tools_declared)
         total_declared += len(r.tool_classes)
-    overall_cov = (
-        int(round(total_declared / total_tools * 100)) if total_tools else 100
-    )
+    overall_cov = int(round(total_declared / total_tools * 100)) if total_tools else 100
     lines.append("-" * 60)
     lines.append(
         f"TOTAL plugins={len(reports)} tools={total_tools} "
@@ -581,9 +565,7 @@ def _render_table(reports: list[PluginReport]) -> str:
 
     lines.append("")
     lines.append("Per-tool suggestions (only missing or mismatching):")
-    lines.append(
-        f"{'plugin':<22}  {'tool':<32}  {'current':<18}  {'suggested':<18}  {'conf':<8}"
-    )
+    lines.append(f"{'plugin':<22}  {'tool':<32}  {'current':<18}  {'suggested':<18}  {'conf':<8}")
     lines.append("-" * 100)
     for r in reports:
         for s in r.suggestions:
@@ -743,10 +725,7 @@ def _build_argparser() -> argparse.ArgumentParser:
     p.add_argument(
         "--apply",
         action="store_true",
-        help=(
-            "write high-confidence suggestions back into the plugin manifest. "
-            "Never used by CI."
-        ),
+        help=("write high-confidence suggestions back into the plugin manifest. Never used by CI."),
     )
     p.add_argument(
         "--dry-run",
@@ -777,8 +756,7 @@ def main(argv: list[str] | None = None) -> int:
         targets = list(_iter_plugin_dirs(repo_root, _DEFAULT_PLUGIN_ROOTS))
         if not targets:
             print(
-                "[error] no plugin manifests found under "
-                f"{', '.join(_DEFAULT_PLUGIN_ROOTS)}",
+                f"[error] no plugin manifests found under {', '.join(_DEFAULT_PLUGIN_ROOTS)}",
                 file=sys.stderr,
             )
             return 2

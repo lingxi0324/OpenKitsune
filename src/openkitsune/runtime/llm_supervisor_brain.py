@@ -282,9 +282,7 @@ class CallableSupervisorLLMClient:
         user: str,
         cancel_event: asyncio.Event | None = None,
     ) -> str:
-        return await self.fn(
-            role=role, system=system, user=user, cancel_event=cancel_event
-        )
+        return await self.fn(role=role, system=system, user=user, cancel_event=cancel_event)
 
 
 # ---------------------------------------------------------------------------
@@ -402,9 +400,7 @@ class LLMSupervisorBrain(SupervisorBrain):
             )
         return "\n".join(lines)
 
-    def _render_outputs(
-        self, recent_outputs: Sequence[DelegationResult] | None
-    ) -> str:
+    def _render_outputs(self, recent_outputs: Sequence[DelegationResult] | None) -> str:
         """Render the REAL node deliverables for the convergence prompt.
 
         RC-5 S1 (gap⑤): the supervisor feeds the most-recent
@@ -421,8 +417,7 @@ class LLMSupervisorBrain(SupervisorBrain):
         for i, r in enumerate(recent, start=1):
             status = "成功" if r.success else "失败"
             lines.append(
-                f"[产出 {i}] 节点 {r.speaker!r}（{status}）产出：\n"
-                f"    {str(r.message).strip()}"
+                f"[产出 {i}] 节点 {r.speaker!r}（{status}）产出：\n    {str(r.message).strip()}"
             )
         return "\n".join(lines)
 
@@ -449,9 +444,7 @@ class LLMSupervisorBrain(SupervisorBrain):
         facts: str,
         cancel_event: asyncio.Event | None = None,
     ) -> str:
-        user = ORCHESTRATOR_TASK_LEDGER_PLAN_PROMPT.format(
-            team=self._team_block(), facts=facts
-        )
+        user = ORCHESTRATOR_TASK_LEDGER_PLAN_PROMPT.format(team=self._team_block(), facts=facts)
         return await self.client.complete(
             role="plan",
             system="You are the orchestrator of an AI agent organization.",
@@ -508,16 +501,12 @@ class LLMSupervisorBrain(SupervisorBrain):
         if not isinstance(entry, dict) or "answer" not in entry:
             return raw
         original = str(entry.get("answer", ""))
-        resolved = self.resolve_next_speaker(
-            original, self.node_directory, self.root_node_id
-        )
+        resolved = self.resolve_next_speaker(original, self.node_directory, self.root_node_id)
         if resolved == original:
             return raw
         entry["answer"] = resolved
         prior_reason = str(entry.get("reason", ""))
-        entry["reason"] = (
-            f"{prior_reason} [resolved {original!r} -> {resolved!r}]"
-        ).strip()
+        entry["reason"] = (f"{prior_reason} [resolved {original!r} -> {resolved!r}]").strip()
         return json.dumps(payload, ensure_ascii=False)
 
     @staticmethod

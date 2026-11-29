@@ -13,6 +13,7 @@
                        plan_ok=0.9, persona_ok=1.0, satisfaction=0.8,
                        improvement="...")
 """
+
 from __future__ import annotations
 
 import logging
@@ -43,7 +44,9 @@ def six_questions_prompt() -> str:
     ]
     for q in SIX_QUESTIONS:
         lines.append(f"- {q['ask']} (0-1)")
-    lines.append("输出格式：intent_ok=.. nine_tail_coverage=.. emotion_ok=.. plan_ok=.. persona_ok=.. satisfaction=.. improvement=..")
+    lines.append(
+        "输出格式：intent_ok=.. nine_tail_coverage=.. emotion_ok=.. plan_ok=.. persona_ok=.. satisfaction=.. improvement=.."
+    )
     return "\n".join(lines)
 
 

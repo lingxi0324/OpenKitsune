@@ -1058,6 +1058,7 @@ class MessageGateway:
         # 通过 IM 发送"中止/结束任务"等 fast-path 时（commit 5 接入），
         # 我们查表把它 cancel 掉，由 Supervisor 自动落最终 checkpoint。
         from openkitsune.runtime.cancel_token import CancellationToken as _CT
+
         self._v2_cancel_tokens: dict[str, _CT] = {}
 
         # 把 session->org_id 的查询能力注入到 runtime.session_bridge，让
@@ -1065,6 +1066,7 @@ class MessageGateway:
         # openkitsune.sessions（避免 fork-style 重写后的循环依赖，ADR-0001）。
         try:
             from openkitsune.runtime.session_bridge import register_session_org_lookup
+
             register_session_org_lookup(self._lookup_org_id_for_session)
         except Exception as _exc:
             logger.debug("[v2 dispatch] failed to register session lookup: %s", _exc)
@@ -1141,9 +1143,7 @@ class MessageGateway:
             normalized = "open"
 
         self._dm_policy = normalized
-        self._dm_allowlist = {
-            str(item).strip() for item in (allowlist or ()) if str(item).strip()
-        }
+        self._dm_allowlist = {str(item).strip() for item in (allowlist or ()) if str(item).strip()}
 
         if normalized == "pairing" and self._dm_pairing is None:
             from .dm_pairing import DMPairingManager
@@ -1239,9 +1239,7 @@ class MessageGateway:
         if ok:
             await self._send_feedback(message, f"✅ {hint}")
         elif self._should_notify_dm_rejection(message):
-            await self._send_feedback(
-                message, f"🔒 未授权。请输入配对码或联系管理员获取。({hint})"
-            )
+            await self._send_feedback(message, f"🔒 未授权。请输入配对码或联系管理员获取。({hint})")
         return False
 
     async def _handle_pair_command(self, cmd: str, message: "UnifiedMessage") -> str | None:
@@ -1827,9 +1825,7 @@ class MessageGateway:
                     output_dir = workspace_root / "data" / "output"
                     output_dir.mkdir(parents=True, exist_ok=True)
                     digest = str(raw.get("sha256") or "").strip()[:12]
-                    filename = (
-                        f"{source.stem}_{digest}{source.suffix}" if digest else source.name
-                    )
+                    filename = f"{source.stem}_{digest}{source.suffix}" if digest else source.name
                     projected = output_dir / filename
                     if projected.exists() and digest:
                         pass
@@ -3137,7 +3133,9 @@ class MessageGateway:
             logger.warning("[v2 dispatch] cancel token raise: %s", exc, exc_info=True)
             return False
         logger.info(
-            "[v2 dispatch] cancel fired session=%s text=%r", session_key, user_text,
+            "[v2 dispatch] cancel fired session=%s text=%r",
+            session_key,
+            user_text,
         )
         with contextlib.suppress(Exception):
             await self._send_feedback(message, "✅ 收到，正在停止当前 v2 任务…")
@@ -3470,14 +3468,18 @@ class MessageGateway:
 
             logger.info(
                 "[v2 dispatch] session=%s org=%s status=%s reason=%s",
-                session_key, org_id, plan.status, plan.reason,
+                session_key,
+                org_id,
+                plan.status,
+                plan.reason,
             )
             if plan.routed or plan.cancelled:
                 return True
             return False
         except Exception as exc:  # noqa: BLE001 -- never break the legacy path
             logger.warning(
-                "[v2 dispatch] _try_dispatch_v2 failed (non-fatal): %s", exc,
+                "[v2 dispatch] _try_dispatch_v2 failed (non-fatal): %s",
+                exc,
                 exc_info=True,
             )
             return False
@@ -4680,8 +4682,7 @@ class MessageGateway:
 
                         candidate_cwd = normalize_working_directory(raw_cwd, must_exist=True)
                         if not any(
-                            is_within(candidate_cwd, root)
-                            for root in configured_working_roots()
+                            is_within(candidate_cwd, root) for root in configured_working_roots()
                         ):
                             raise ValueError("目录不在管理员预配的路径范围内")
                         _new_working_directory = str(candidate_cwd)
@@ -4981,9 +4982,7 @@ class MessageGateway:
                         logger.debug(f"[Gateway] Tool trace summary ({len(_tool_summary)} chars)")
             except Exception:
                 pass
-            _desktop_artifacts = list(
-                session.get_metadata("_pending_desktop_artifacts") or []
-            )
+            _desktop_artifacts = list(session.get_metadata("_pending_desktop_artifacts") or [])
             _msg_meta: dict = {"bot_instance_id": bot_namespace}
             if _chain_summary:
                 _msg_meta["chain_summary"] = _chain_summary
@@ -6276,8 +6275,7 @@ class MessageGateway:
             except (TypeError, ValueError):
                 return {}
             if any(
-                parameter.name == "reply_to"
-                or parameter.kind is inspect.Parameter.VAR_KEYWORD
+                parameter.name == "reply_to" or parameter.kind is inspect.Parameter.VAR_KEYWORD
                 for parameter in parameters
             ):
                 return {"reply_to": reply_to}
@@ -7290,9 +7288,7 @@ class MessageGateway:
             "running": self._running,
             "adapters": {name: adapter.is_running for name, adapter in self._adapters.items()},
             "capabilities": capabilities,
-            "delivery": {
-                name: dict(bucket) for name, bucket in self._delivery_stats.items()
-            },
+            "delivery": {name: dict(bucket) for name, bucket in self._delivery_stats.items()},
             "queue_size": self._message_queue.qsize(),
             "sessions": self.session_manager.get_session_count(),
         }

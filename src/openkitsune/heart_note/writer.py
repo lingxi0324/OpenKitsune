@@ -22,6 +22,7 @@ def _resolve_data_dir() -> str:
     """优先 OpenKitsune settings.data_dir，回退环境变量 / 默认相对路径"""
     try:
         from openkitsune.config import settings
+
         return str(Path(settings.data_dir))
     except Exception:
         pass
@@ -36,9 +37,7 @@ _DATA_DIR = _resolve_data_dir()
 _HEART_NOTES_DIR = os.path.join(_DATA_DIR, "heart_notes")
 
 # Windows 文件名禁止字符（不含路径分隔符；\n、\t、\r 等控制字符也需屏蔽）
-_INVALID_FILENAME_CHARS = ':<>"|?*\\/\n\r\t\0' + "".join(
-    chr(i) for i in range(1, 32)
-)
+_INVALID_FILENAME_CHARS = ':<>"|?*\\/\n\r\t\0' + "".join(chr(i) for i in range(1, 32))
 
 
 def _safe_filename_component(text: str, default: str = "未分类", max_len: int = 120) -> str:

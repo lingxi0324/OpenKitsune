@@ -567,7 +567,6 @@ class TestToolDefinitions:
         from openkitsune.tools.definitions.filesystem import FILESYSTEM_TOOLS
 
         assert {tool["name"] for tool in FILESYSTEM_TOOLS} == {
-            "run_shell",
             "write_file",
             "read_file",
             "edit_file",
@@ -611,15 +610,6 @@ class TestToolDefinitions:
         def_names = [t["name"] for t in FILESYSTEM_TOOLS]
         assert def_names == FilesystemHandler.TOOLS
 
-    def test_run_shell_guides_local_web_server_verification(self):
-        from openkitsune.tools.definitions.filesystem import FILESYSTEM_TOOLS
-
-        run_shell = next(tool for tool in FILESYSTEM_TOOLS if tool["name"] == "run_shell")
-
-        assert "Flask/FastAPI/Vite" in run_shell["description"]
-        assert "HTTP health/API requests" in run_shell["description"]
-        assert "timeout as failure" in run_shell["description"]
-
     def test_all_definitions_valid_schema(self):
         from openkitsune.tools.definitions.filesystem import FILESYSTEM_TOOLS
 
@@ -659,9 +649,7 @@ class TestPathAliasAndNonDictDefense:
 
     async def test_write_file_accepts_file_path_alias(self, handler, tmp_path):
         target = str(tmp_path / "alias_a.txt")
-        result = await handler.handle(
-            "write_file", {"file_path": target, "content": "hello alias"}
-        )
+        result = await handler.handle("write_file", {"file_path": target, "content": "hello alias"})
         assert "已写入" in result
         assert (tmp_path / "alias_a.txt").read_text(encoding="utf-8") == "hello alias"
 
@@ -675,9 +663,7 @@ class TestPathAliasAndNonDictDefense:
 
     async def test_write_file_accepts_file_alias(self, handler, tmp_path):
         target = str(tmp_path / "alias_c.txt")
-        result = await handler.handle(
-            "write_file", {"file": target, "content": "hello file"}
-        )
+        result = await handler.handle("write_file", {"file": target, "content": "hello file"})
         assert "已写入" in result
         assert (tmp_path / "alias_c.txt").read_text(encoding="utf-8") == "hello file"
 
@@ -723,9 +709,6 @@ class TestPathAliasAndNonDictDefense:
     def test_normalize_raw_args_recovery(self):
         from openkitsune.tools.input_normalizer import normalize_tool_input
 
-        params = normalize_tool_input(
-            "write_file", {"raw_args": '"/tmp/x.py", "print(1)"'}
-        )
+        params = normalize_tool_input("write_file", {"raw_args": '"/tmp/x.py", "print(1)"'})
         assert params.get("path") == "/tmp/x.py"
         assert params.get("content") == "print(1)"
-

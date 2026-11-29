@@ -43,9 +43,7 @@ def _msg_text(msg: dict) -> str:
             elif item.get("type") == "tool_result":
                 raw = item.get("content", "")
                 if isinstance(raw, list):
-                    raw = " ".join(
-                        str(x.get("text", "")) for x in raw if isinstance(x, dict)
-                    )
+                    raw = " ".join(str(x.get("text", "")) for x in raw if isinstance(x, dict))
                 parts.append(str(raw)[:200])
             elif item.get("type") == "tool_use":
                 parts.append(
@@ -148,8 +146,10 @@ def prepare_task_context(
                 goal = text.replace("\n", " ").strip()[:max_goal_chars]
                 break
     start = _tail_start_index(
-        messages, estimate_tokens,
-        tail_protect_fraction=tail_protect_fraction, recent_protect=recent_protect,
+        messages,
+        estimate_tokens,
+        tail_protect_fraction=tail_protect_fraction,
+        recent_protect=recent_protect,
     )
     tail = messages[start:] if start < len(messages) else list(messages)
     summary_parts: list[str] = []

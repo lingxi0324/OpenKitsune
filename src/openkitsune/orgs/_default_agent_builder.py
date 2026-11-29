@@ -406,7 +406,7 @@ def _tool_use_encouragement() -> str:
     Audit ``_orgs_business_capability_audit_v7.md`` §1.1 + §5 finding 2:
     8 v18 R.D4 cases explicitly asked the dispatched node to call a
     specific tool (``write_file`` / ``read_file`` / ``web_search`` /
-    ``list_dir`` / ``run_shell`` / ``web_fetch``), but only 3/8 LLM
+    ``list_dir`` / ``bash_start`` / ``web_fetch``), but only 3/8 LLM
     turns actually emitted a ``tool_use`` block -- the other 5 replied
     with plain text refusing or describing what they would do. The
     Sprint-6 system prompt only said "Reply directly to the user
@@ -1317,9 +1317,7 @@ class _BrainBackedNodeAgent:
                                     "evidence": ledger_context or {},
                                 }
                             )
-                        upstream_context = UpstreamContext(
-                            dependencies=tuple(dependencies)
-                        )
+                        upstream_context = UpstreamContext(dependencies=tuple(dependencies))
                         await _emit_plan_event(
                             "delegation_dependency_ready",
                             {

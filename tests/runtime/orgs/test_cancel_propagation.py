@@ -112,13 +112,15 @@ class _CapturingBrain(SupervisorBrain):
         cancel_event: asyncio.Event | None = None,
     ) -> str:
         self.captured.append(("emit_progress_ledger", cancel_event))
-        return json.dumps({
-            "is_request_satisfied":    {"answer": True,  "reason": "done"},
-            "is_progress_being_made":  {"answer": True,  "reason": "-"},
-            "is_in_loop":              {"answer": False, "reason": "-"},
-            "instruction_or_question": {"answer": "ok",  "reason": "-"},
-            "next_speaker":            {"answer": "supervisor", "reason": "-"},
-        })
+        return json.dumps(
+            {
+                "is_request_satisfied": {"answer": True, "reason": "done"},
+                "is_progress_being_made": {"answer": True, "reason": "-"},
+                "is_in_loop": {"answer": False, "reason": "-"},
+                "instruction_or_question": {"answer": "ok", "reason": "-"},
+                "next_speaker": {"answer": "supervisor", "reason": "-"},
+            }
+        )
 
 
 class _SlowCancelAwareBrain(SupervisorBrain):
@@ -183,16 +185,20 @@ class _SlowCancelAwareBrain(SupervisorBrain):
                 for t in (slow, waiter):
                     if not t.done():
                         t.cancel()
-        return json.dumps({
-            "is_request_satisfied":    {"answer": True,  "reason": "done"},
-            "is_progress_being_made":  {"answer": True,  "reason": "-"},
-            "is_in_loop":              {"answer": False, "reason": "-"},
-            "instruction_or_question": {"answer": "ok",  "reason": "-"},
-            "next_speaker":            {"answer": "supervisor", "reason": "-"},
-        })
+        return json.dumps(
+            {
+                "is_request_satisfied": {"answer": True, "reason": "done"},
+                "is_progress_being_made": {"answer": True, "reason": "-"},
+                "is_in_loop": {"answer": False, "reason": "-"},
+                "instruction_or_question": {"answer": "ok", "reason": "-"},
+                "next_speaker": {"answer": "supervisor", "reason": "-"},
+            }
+        )
 
 
-async def _noop_deliver(speaker: str, instruction: str, progress: ProgressLedger) -> DelegationResult:
+async def _noop_deliver(
+    speaker: str, instruction: str, progress: ProgressLedger
+) -> DelegationResult:
     return DelegationResult(success=True, speaker=speaker, message="ok")
 
 
@@ -328,9 +334,18 @@ async def test_cancel_drain_no_longer_times_out(
 
     brain = _SlowCancelAwareBrain(slow_seconds=10.0)
 
-    def _factory(*, org_id: str, command_id: str, root_node_id: str, task: str,
-                 executor: Any = None, brain: Any = None, stream: Any = None,
-                 checkpointer: Any = None, cancel_token: Any = None) -> Any:
+    def _factory(
+        *,
+        org_id: str,
+        command_id: str,
+        root_node_id: str,
+        task: str,
+        executor: Any = None,
+        brain: Any = None,
+        stream: Any = None,
+        checkpointer: Any = None,
+        cancel_token: Any = None,
+    ) -> Any:
         token = cancel_token or CancellationToken()
         return Supervisor(
             command_id=command_id,
@@ -365,9 +380,9 @@ async def test_cancel_drain_no_longer_times_out(
     # in-flight brain call.
     assert elapsed < 2.0, f"cancel took {elapsed:.2f}s; expected fast cancel path"
     # And, critically, the warning must not appear.
-    assert not any(
-        "drain timed out" in record.getMessage() for record in caplog.records
-    ), "drain timed out warning logged despite cancel_event bridge"
+    assert not any("drain timed out" in record.getMessage() for record in caplog.records), (
+        "drain timed out warning logged despite cancel_event bridge"
+    )
     # Slot must be released (verifies _schedule_run finally ran).
     task = svc._inflight_tasks.get(cid)
     if task is not None:
@@ -414,7 +429,9 @@ class _SlowDeliverIgnoringCancelEvent:
         self.entered = asyncio.Event()
         self.exited_via_cancel = False
 
-    async def __call__(self, speaker: str, instruction: str, progress: ProgressLedger) -> DelegationResult:
+    async def __call__(
+        self, speaker: str, instruction: str, progress: ProgressLedger
+    ) -> DelegationResult:
         self.entered.set()
         try:
             await asyncio.sleep(self.slow_seconds)
@@ -449,9 +466,18 @@ async def test_cancel_aborts_long_deliver_under_production_brain(
 
     deliver = _SlowDeliverIgnoringCancelEvent(slow_seconds=30.0)
 
-    def _factory(*, org_id: str, command_id: str, root_node_id: str, task: str,
-                 executor: Any = None, brain: Any = None, stream: Any = None,
-                 checkpointer: Any = None, cancel_token: Any = None) -> Any:
+    def _factory(
+        *,
+        org_id: str,
+        command_id: str,
+        root_node_id: str,
+        task: str,
+        executor: Any = None,
+        brain: Any = None,
+        stream: Any = None,
+        checkpointer: Any = None,
+        cancel_token: Any = None,
+    ) -> Any:
         token = cancel_token or CancellationToken()
         return Supervisor(
             command_id=command_id,
@@ -490,11 +516,7 @@ async def test_cancel_aborts_long_deliver_under_production_brain(
     assert elapsed < 1.5, f"cancel took {elapsed:.2f}s; expected <1.5s via task.cancel bridge"
     # v23 fix #3: drain budget did NOT trip (the new task.cancel bridge
     # aborts the deliver via CancelledError, not via the drain timeout).
-    drain_warnings = [
-        r.getMessage()
-        for r in caplog.records
-        if "drain timed out" in r.getMessage()
-    ]
+    drain_warnings = [r.getMessage() for r in caplog.records if "drain timed out" in r.getMessage()]
     assert not drain_warnings, f"drain timed out warning logged: {drain_warnings}"
     # The slow deliver should have observed the cancellation directly
     # (proves task.cancel() actually propagated through deliver).
@@ -543,14 +565,25 @@ async def test_cancel_response_includes_supervisor_root_when_no_runtime_tracker(
 
     sleep_started = asyncio.Event()
 
-    async def _slow_deliver(speaker: str, instruction: str, progress: ProgressLedger) -> DelegationResult:
+    async def _slow_deliver(
+        speaker: str, instruction: str, progress: ProgressLedger
+    ) -> DelegationResult:
         sleep_started.set()
         await asyncio.sleep(30.0)
         return DelegationResult(success=True, speaker=speaker, message="ok")
 
-    def _factory(*, org_id: str, command_id: str, root_node_id: str, task: str,
-                 executor: Any = None, brain: Any = None, stream: Any = None,
-                 checkpointer: Any = None, cancel_token: Any = None) -> Any:
+    def _factory(
+        *,
+        org_id: str,
+        command_id: str,
+        root_node_id: str,
+        task: str,
+        executor: Any = None,
+        brain: Any = None,
+        stream: Any = None,
+        checkpointer: Any = None,
+        cancel_token: Any = None,
+    ) -> Any:
         token = cancel_token or CancellationToken()
         return Supervisor(
             command_id=command_id,
@@ -572,8 +605,7 @@ async def test_cancel_response_includes_supervisor_root_when_no_runtime_tracker(
     cancel_res = await svc.cancel(org_id="o1", command_id=cid, reason="user_cancel")
     assert cancel_res is not None
     assert cancel_res["cancelled_roots"] == ["root1"], (
-        f"expected ['root1'] (supervisor root fallback), got "
-        f"{cancel_res['cancelled_roots']!r}"
+        f"expected ['root1'] (supervisor root fallback), got {cancel_res['cancelled_roots']!r}"
     )
 
     # Drain so pytest doesn't see an orphan task warning.
@@ -605,9 +637,18 @@ async def test_cancel_emits_terminal_command_done_event() -> None:
 
     deliver = _SlowDeliverIgnoringCancelEvent(slow_seconds=30.0)
 
-    def _factory(*, org_id: str, command_id: str, root_node_id: str, task: str,
-                 executor: Any = None, brain: Any = None, stream: Any = None,
-                 checkpointer: Any = None, cancel_token: Any = None) -> Any:
+    def _factory(
+        *,
+        org_id: str,
+        command_id: str,
+        root_node_id: str,
+        task: str,
+        executor: Any = None,
+        brain: Any = None,
+        stream: Any = None,
+        checkpointer: Any = None,
+        cancel_token: Any = None,
+    ) -> Any:
         token = cancel_token or CancellationToken()
         return Supervisor(
             command_id=command_id,
@@ -624,9 +665,7 @@ async def test_cancel_emits_terminal_command_done_event() -> None:
     svc = OrgCommandService(rt, supervisor_factory=_factory)
     res = await svc.submit(OrgCommandRequest(org_id="o1", content="cancel done"))
     cid = res["command_id"]
-    summary_queue = svc.subscribe_summary(
-        cid, surface="desktop_chat", target="conversation-1"
-    )
+    summary_queue = svc.subscribe_summary(cid, surface="desktop_chat", target="conversation-1")
     await asyncio.wait_for(deliver.entered.wait(), timeout=2.0)
 
     cancel_res = await svc.cancel(org_id="o1", command_id=cid, reason="user_cancel")
@@ -664,7 +703,9 @@ async def test_cancel_event_set_when_cancel_token_fired() -> None:
     entered = asyncio.Event()
     finished = asyncio.Event()
 
-    async def _slow_deliver(speaker: str, instruction: str, progress: ProgressLedger) -> DelegationResult:
+    async def _slow_deliver(
+        speaker: str, instruction: str, progress: ProgressLedger
+    ) -> DelegationResult:
         entered.set()
         try:
             await asyncio.sleep(10.0)
@@ -675,9 +716,18 @@ async def test_cancel_event_set_when_cancel_token_fired() -> None:
 
     captured: dict[str, Any] = {}
 
-    def _factory(*, org_id: str, command_id: str, root_node_id: str, task: str,
-                 executor: Any = None, brain: Any = None, stream: Any = None,
-                 checkpointer: Any = None, cancel_token: Any = None) -> Any:
+    def _factory(
+        *,
+        org_id: str,
+        command_id: str,
+        root_node_id: str,
+        task: str,
+        executor: Any = None,
+        brain: Any = None,
+        stream: Any = None,
+        checkpointer: Any = None,
+        cancel_token: Any = None,
+    ) -> Any:
         token = cancel_token or CancellationToken()
         sup = Supervisor(
             command_id=command_id,

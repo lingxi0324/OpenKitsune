@@ -49,6 +49,7 @@ def _import_audio():
     """惰性导入 sounddevice + numpy；缺失时抛 ImportError。"""
     import numpy  # noqa: F401
     import sounddevice as sd
+
     return sd, numpy
 
 
@@ -89,6 +90,7 @@ def _unlink_quietly(path: str | None) -> None:
 def _new_recording_path(ext: str) -> str:
     """时间戳录音路径 ``recording_*.<ext>``（输出目录按需创建）。"""
     from .config import ensure_output_dir
+
     return str(ensure_output_dir() / f"recording_{time.strftime('%Y%m%d_%H%M%S')}.{ext}")
 
 
@@ -130,7 +132,9 @@ class AudioRecorder(_RecorderBase):
         self._sample_rate: int = int(vad_cfg.get("sample_rate", SAMPLE_RATE))
         self._on_silence_stop = None
         self._silence_threshold: int = int(vad_cfg.get("silence_threshold", SILENCE_RMS_THRESHOLD))
-        self._silence_duration: float = float(vad_cfg.get("silence_duration", SILENCE_DURATION_SECONDS))
+        self._silence_duration: float = float(
+            vad_cfg.get("silence_duration", SILENCE_DURATION_SECONDS)
+        )
         self._min_speech_duration: float = float(vad_cfg.get("min_speech_duration", 0.3))
         self._max_dip_tolerance: float = float(vad_cfg.get("max_dip_tolerance", 0.3))
         self._max_wait: float = float(vad_cfg.get("max_wait", 15.0))
@@ -194,7 +198,9 @@ class AudioRecorder(_RecorderBase):
             logger.info("No speech within %.0fs, auto-stopping", self._max_wait)
             return True
         if self._max_duration_reached(elapsed):
-            logger.info("Max recording length reached (%.0fs), auto-stopping", self._max_recording_seconds)
+            logger.info(
+                "Max recording length reached (%.0fs), auto-stopping", self._max_recording_seconds
+            )
             return True
         return False
 
@@ -240,8 +246,9 @@ class AudioRecorder(_RecorderBase):
         stream = None
         for attempt in range(2):
             try:
-                stream = sd.InputStream(samplerate=self._sample_rate, channels=CHANNELS, dtype=DTYPE,
-                                        callback=_callback)
+                stream = sd.InputStream(
+                    samplerate=self._sample_rate, channels=CHANNELS, dtype=DTYPE, callback=_callback
+                )
                 stream.start()
                 break
             except Exception as e:
@@ -252,7 +259,8 @@ class AudioRecorder(_RecorderBase):
                 if attempt or "timed out" not in str(e).lower():
                     raise RuntimeError(
                         f"Failed to open audio input stream: {e}. "
-                        "Check that a microphone is connected and accessible.") from e
+                        "Check that a microphone is connected and accessible."
+                    ) from e
                 logger.info("Audio input stream start timed out; retrying once")
         self._stream = stream
 
@@ -263,7 +271,8 @@ class AudioRecorder(_RecorderBase):
         except ImportError as e:
             raise RuntimeError(
                 "Voice mode requires sounddevice and numpy.\n"
-                f"Install with: {sys.executable} -m pip install sounddevice numpy") from e
+                f"Install with: {sys.executable} -m pip install sounddevice numpy"
+            ) from e
         with self._lock:
             if self._recording:
                 return
@@ -309,20 +318,31 @@ class AudioRecorder(_RecorderBase):
             _, np = _import_audio()
             audio_data = np.concatenate(self._frames, axis=0)
             self._frames = []
-            logger.info("Voice recording stopped (%.1fs, %d samples)",
-                        time.monotonic() - self._start_time, len(audio_data))
+            logger.info(
+                "Voice recording stopped (%.1fs, %d samples)",
+                time.monotonic() - self._start_time,
+                len(audio_data),
+            )
             if len(audio_data) < int(self._sample_rate * 0.3):
                 logger.debug("Recording too short (%d samples), discarding", len(audio_data))
                 return None
             if self._peak_rms < SILENCE_RMS_THRESHOLD:
-                logger.info("Recording too quiet (peak RMS=%d < %d), discarding",
-                            self._peak_rms, SILENCE_RMS_THRESHOLD)
+                logger.info(
+                    "Recording too quiet (peak RMS=%d < %d), discarding",
+                    self._peak_rms,
+                    SILENCE_RMS_THRESHOLD,
+                )
                 return None
             return self._write_wav(audio_data, sample_rate=self._sample_rate)
 
     def _discard(self) -> None:
         with self._lock:
-            self._recording, self._frames, self._on_silence_stop, self._current_rms = False, [], None, 0
+            self._recording, self._frames, self._on_silence_stop, self._current_rms = (
+                False,
+                [],
+                None,
+                0,
+            )
 
     def cancel(self) -> None:
         """停止并丢弃全部录音（流保持存活）。"""
@@ -434,11 +454,21 @@ def _play_int16_via_sounddevice(data, sample_rate: int) -> bool:
 def _system_player_candidates(file_path: str) -> list[list[str]]:
     """平台系统播放器候选命令。"""
     if sys.platform == "win32":
-        return [["powershell", "-NoProfile", "-Command",
-                 f"Start-Process -FilePath '{file_path}' -WindowStyle Hidden"]]
+        return [
+            [
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                f"Start-Process -FilePath '{file_path}' -WindowStyle Hidden",
+            ]
+        ]
     if sys.platform == "darwin":
         return [["afplay", file_path]]
-    return [["aplay", "-q", file_path], ["paplay", file_path], ["ffplay", "-nodisp", "-autoexit", file_path]]
+    return [
+        ["aplay", "-q", file_path],
+        ["paplay", file_path],
+        ["ffplay", "-nodisp", "-autoexit", file_path],
+    ]
 
 
 def _play_via_system_player(file_path: str) -> bool:
@@ -448,7 +478,9 @@ def _play_via_system_player(file_path: str) -> bool:
             extra: dict = {}
             if os.name == "nt":
                 extra["creationflags"] = subprocess.CREATE_NO_WINDOW
-            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **extra)
+            proc = subprocess.Popen(
+                cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **extra
+            )
             _set_active_playback(proc)
             return True
         except Exception as e:
@@ -498,7 +530,9 @@ def listen_for_speech(
     block_idx = 0
 
     try:
-        with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=block) as stream:
+        with sd.InputStream(
+            samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=block
+        ) as stream:
             while not should_stop():
                 data, _ = stream.read(block)
                 rms = float(np.sqrt(np.mean(data.astype(np.float64) ** 2)))
@@ -528,8 +562,14 @@ def listen_for_speech(
                     logger.debug(
                         "VAD above-trigger: block=%d rms=%.0f floor=%.0f trigger=%.0f "
                         "consec=%d/%d min_floor=%.0f window_len=%d",
-                        block_idx, rms, _floor, trigger, consecutive,
-                        trip_blocks, min_floor, len(floor_window),
+                        block_idx,
+                        rms,
+                        _floor,
+                        trigger,
+                        consecutive,
+                        trip_blocks,
+                        min_floor,
+                        len(floor_window),
                     )
                 if consecutive < trip_blocks:
                     continue
@@ -537,7 +577,12 @@ def listen_for_speech(
                 logger.info(
                     "VAD TRIPPED: block=%d rms=%.0f floor=%.0f trigger=%.0f "
                     "consec=%d min_floor=%.0f — cutting TTS playback",
-                    block_idx, rms, _floor, trigger, consecutive, min_floor,
+                    block_idx,
+                    rms,
+                    _floor,
+                    trigger,
+                    consecutive,
+                    min_floor,
                 )
                 if on_trigger:
                     try:
@@ -565,8 +610,8 @@ def listen_for_speech(
 
 # ── 全双工监听（整轮 agent turn）──
 PLAYBACK_MIN_TRIGGER = 1500.0  # TTS 播放期间最小触发线：漏音本身绝不触发
-TRIGGER_CEILING = 4000.0       # 吵闹房间绝不把触发线推过正常语音
-DEFAULT_BARGE_MULTIPLIER = 3.0 # 静音底噪倍数：300*3=900 vs 3000+ 语音
+TRIGGER_CEILING = 4000.0  # 吵闹房间绝不把触发线推过正常语音
+DEFAULT_BARGE_MULTIPLIER = 3.0  # 静音底噪倍数：300*3=900 vs 3000+ 语音
 
 
 def _vad_log(msg: str) -> None:
@@ -577,7 +622,9 @@ def _vad_log(msg: str) -> None:
             print(f"[voice-vad] {msg}", file=sys.stderr, flush=True)
 
 
-def _capture_until_quiet(stream, np, block: int, pre_roll, *, endpoint_blocks: int, max_blocks: int) -> str:
+def _capture_until_quiet(
+    stream, np, block: int, pre_roll, *, endpoint_blocks: int, max_blocks: int
+) -> str:
     """触发后读取至 *endpoint_blocks* 静音（或 *max_blocks*），写预卷+录音为 WAV。"""
     frames: list[Any] = list(pre_roll)
     quiet = 0
@@ -593,8 +640,15 @@ def _capture_until_quiet(stream, np, block: int, pre_roll, *, endpoint_blocks: i
 class _BargeDetector:
     """``full_duplex_listen`` 背后的逐块抢话状态机。"""
 
-    def __init__(self, np, *, mult: float, calib_blocks: int, trip_blocks: int, grace_blocks: int) -> None:
-        self._np, self.mult, self.calib_blocks, self.grace_blocks = np, mult, calib_blocks, grace_blocks
+    def __init__(
+        self, np, *, mult: float, calib_blocks: int, trip_blocks: int, grace_blocks: int
+    ) -> None:
+        self._np, self.mult, self.calib_blocks, self.grace_blocks = (
+            np,
+            mult,
+            calib_blocks,
+            grace_blocks,
+        )
         self.trip_needed = max(1, int(round(trip_blocks * 0.8)))
         self.ambient: deque = deque(maxlen=100)  # ~3s 静音阶段 RMS
         self.recent_above: deque = deque(maxlen=trip_blocks)
@@ -605,7 +659,11 @@ class _BargeDetector:
 
     def _floor(self) -> tuple:
         """(pct90, floor)：静音窗口 90 分位；floor 不低于静音阈值。"""
-        pct90 = float(self._np.percentile(list(self.ambient), 90)) if self.ambient else float(SILENCE_RMS_THRESHOLD)
+        pct90 = (
+            float(self._np.percentile(list(self.ambient), 90))
+            if self.ambient
+            else float(SILENCE_RMS_THRESHOLD)
+        )
         return pct90, max(pct90, float(SILENCE_RMS_THRESHOLD))
 
     def _calibrate(self, rms: float, playing: bool) -> bool:
@@ -616,8 +674,10 @@ class _BargeDetector:
         if len(self.ambient) >= self.calib_blocks or playing:
             pct90, self.quiet_floor = self._floor()
             self.floor_locked = True
-            _vad_log(f"calibrated quiet floor={self.quiet_floor:.0f} "
-                     f"(pct90={pct90:.0f}, {len(self.ambient)} blocks, mult={self.mult:g})")
+            _vad_log(
+                f"calibrated quiet floor={self.quiet_floor:.0f} "
+                f"(pct90={pct90:.0f}, {len(self.ambient)} blocks, mult={self.mult:g})"
+            )
         return self.floor_locked
 
     def _track_playback(self, playing: bool) -> None:
@@ -625,7 +685,9 @@ class _BargeDetector:
         if playing and not self.playing_prev:
             if not self.playback_seen or self.blocks_since_playback > 33:
                 self.grace_remaining = self.grace_blocks
-                _vad_log(f"playback started (block={self.block_idx}) — grace {self.grace_blocks * 30}ms")
+                _vad_log(
+                    f"playback started (block={self.block_idx}) — grace {self.grace_blocks * 30}ms"
+                )
             self.playback_seen = True
         self.playing_prev = playing
         self.blocks_since_playback = 0 if playing else self.blocks_since_playback + 1
@@ -636,8 +698,10 @@ class _BargeDetector:
         if not self.floor_locked and not self._calibrate(rms, playing):
             return None
         self._track_playback(playing)
-        trigger = max(self.quiet_floor * self.mult,
-                      PLAYBACK_MIN_TRIGGER if playing else float(SILENCE_RMS_THRESHOLD) * 2)
+        trigger = max(
+            self.quiet_floor * self.mult,
+            PLAYBACK_MIN_TRIGGER if playing else float(SILENCE_RMS_THRESHOLD) * 2,
+        )
         trigger = min(trigger, TRIGGER_CEILING)
         # 仅在无播放且非语音时跟踪环境漂移（绝不吸收漏音）。
         if not playing and rms < trigger:
@@ -645,29 +709,41 @@ class _BargeDetector:
             _, self.quiet_floor = self._floor()
         above = rms >= trigger
         if above and self.grace_remaining > 0:
-            _vad_log(f"grace suppression: block={self.block_idx} rms={rms:.0f} "
-                     f"trigger={trigger:.0f} ({self.grace_remaining} blocks left)")
+            _vad_log(
+                f"grace suppression: block={self.block_idx} rms={rms:.0f} "
+                f"trigger={trigger:.0f} ({self.grace_remaining} blocks left)"
+            )
             above = False
         if self.grace_remaining > 0:
             self.grace_remaining -= 1
         self.recent_above.append(above)
         phase = "playback" if playing else "generation"
         if rms >= trigger * 0.5:
-            _vad_log(f"block={self.block_idx} rms={rms:.0f} floor={self.quiet_floor:.0f} "
-                     f"trigger={trigger:.0f} above={above} "
-                     f"window={sum(self.recent_above)}/{self.trip_needed} phase={phase}")
+            _vad_log(
+                f"block={self.block_idx} rms={rms:.0f} floor={self.quiet_floor:.0f} "
+                f"trigger={trigger:.0f} above={above} "
+                f"window={sum(self.recent_above)}/{self.trip_needed} phase={phase}"
+            )
         if not (above and sum(self.recent_above) >= self.trip_needed):
             return None
-        _vad_log(f"TRIPPED ({phase}): block={self.block_idx} rms={rms:.0f} floor={self.quiet_floor:.0f} "
-                 f"trigger={trigger:.0f} window={sum(self.recent_above)}/{len(self.recent_above)}")
+        _vad_log(
+            f"TRIPPED ({phase}): block={self.block_idx} rms={rms:.0f} floor={self.quiet_floor:.0f} "
+            f"trigger={trigger:.0f} window={sum(self.recent_above)}/{len(self.recent_above)}"
+        )
         return phase
 
 
 def full_duplex_listen(
-    should_stop: Callable[[], bool], is_playing: Callable[[], bool] | None = None,
-    on_trigger: Callable[[str], None] | None = None, multiplier: float | None = None,
-    sustained_ms: int = 300, calibration_ms: int = 450, grace_ms: int = 500, pre_roll_ms: int = 1200,
-    endpoint_silence_ms: int = 1250, max_utterance_ms: int = 30_000,
+    should_stop: Callable[[], bool],
+    is_playing: Callable[[], bool] | None = None,
+    on_trigger: Callable[[str], None] | None = None,
+    multiplier: float | None = None,
+    sustained_ms: int = 300,
+    calibration_ms: int = 450,
+    grace_ms: int = 500,
+    pre_roll_ms: int = 1200,
+    endpoint_silence_ms: int = 1250,
+    max_utterance_ms: int = 30_000,
 ) -> str | None:
     """跨整轮 agent turn 监听；返回捕获的打断 WAV 路径。
 
@@ -688,14 +764,21 @@ def full_duplex_listen(
     grace_blocks = max(1, grace_ms // 30)
     endpoint_blocks = max(1, endpoint_silence_ms // 30)
     max_blocks = max(1, max_utterance_ms // 30)
-    mult = multiplier if isinstance(multiplier, (int, float)) and multiplier > 0 else DEFAULT_BARGE_MULTIPLIER
+    mult = (
+        multiplier
+        if isinstance(multiplier, (int, float)) and multiplier > 0
+        else DEFAULT_BARGE_MULTIPLIER
+    )
 
     is_playing = is_playing or (lambda: False)
-    detector = _BargeDetector(np, mult=mult, calib_blocks=calib_blocks, trip_blocks=trip_blocks,
-                              grace_blocks=grace_blocks)
+    detector = _BargeDetector(
+        np, mult=mult, calib_blocks=calib_blocks, trip_blocks=trip_blocks, grace_blocks=grace_blocks
+    )
     pre_roll: deque = deque(maxlen=max(1, pre_roll_ms // 30))
     try:
-        with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=block) as stream:
+        with sd.InputStream(
+            samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=block
+        ) as stream:
             while not should_stop():
                 data, _ = stream.read(block)
                 pre_roll.append(data.copy())
@@ -709,7 +792,13 @@ def full_duplex_listen(
                     except Exception as e:
                         logger.debug("Full-duplex trigger callback failed: %s", e)
                 return _capture_until_quiet(
-                    stream, np, block, pre_roll, endpoint_blocks=endpoint_blocks, max_blocks=max_blocks)
+                    stream,
+                    np,
+                    block,
+                    pre_roll,
+                    endpoint_blocks=endpoint_blocks,
+                    max_blocks=max_blocks,
+                )
     except Exception as e:
         logger.debug("Full-duplex listener failed: %s", e)
     return None
@@ -718,6 +807,7 @@ def full_duplex_listen(
 def cleanup_temp_recordings(max_age_seconds: int = 3600) -> int:
     """清理超过 *max_age_seconds* 的旧录音（输出目录内 recording_*）。返回删除数。"""
     from .config import get_output_dir
+
     removed = 0
     root = get_output_dir()
     try:

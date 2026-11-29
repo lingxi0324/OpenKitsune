@@ -116,8 +116,18 @@ def test_runtime_targets_do_not_require_link_diagnostics(monkeypatch):
     response = TestClient(app).get("/api/diagnostics/cache-targets")
     assert response.json() == {
         "targets": [
-            {"conversation_id": "a", "profile_id": "writer", "conversation_title": "", "profile_name": ""},
-            {"conversation_id": "a", "profile_id": "reader", "conversation_title": "", "profile_name": ""},
+            {
+                "conversation_id": "a",
+                "profile_id": "writer",
+                "conversation_title": "",
+                "profile_name": "",
+            },
+            {
+                "conversation_id": "a",
+                "profile_id": "reader",
+                "conversation_title": "",
+                "profile_name": "",
+            },
         ]
     }
 

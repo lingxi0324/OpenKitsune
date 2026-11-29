@@ -100,7 +100,7 @@ def should_block_tool(
             f"\u9519\u8bef\uff1a{tool_name} \u5728\u5f53\u524d {mode} \u6a21\u5f0f\u4e0b\u4e0d\u53ef\u7528\u3002"
             "\u8bf7\u4f7f\u7528\u5df2\u63d0\u4f9b\u7684\u5de5\u5177\u5217\u8868\u4e2d\u7684\u5de5\u5177\uff0c\u6216\u5efa\u8bae\u7528\u6237\u5207\u6362\u5230 agent \u6a21\u5f0f\u3002"
         )
-    if tool_name in ("run_shell", "run_powershell"):
+    if tool_name in ("bash_start", "bash_stdin", "run_powershell"):
         cmd = ""
         if isinstance(tool_input, dict):
             cmd = tool_input.get("command", "")

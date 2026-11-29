@@ -192,9 +192,7 @@ def validate_plan_structure(
         problems: list[str] = []
 
         if len(steps) > cfg.todo_max_steps:
-            problems.append(
-                f"步骤数 {len(steps)} 超过上限 {cfg.todo_max_steps}，请合并/分层。"
-            )
+            problems.append(f"步骤数 {len(steps)} 超过上限 {cfg.todo_max_steps}，请合并/分层。")
 
         seen: set[str] = set()
         for idx, step in enumerate(steps, start=1):
@@ -222,8 +220,10 @@ def validate_plan_structure(
                 + "\n- ".join(problems[:8])
                 + "\n请为每一步补齐 id / description / expected / done_when 后重试。"
             )
-            decision = _block("plan_format_invalid", message) if hard else _warn(
-                "plan_format_invalid", message
+            decision = (
+                _block("plan_format_invalid", message)
+                if hard
+                else _warn("plan_format_invalid", message)
             )
             _audit("validate_plan", decision)
             return decision
@@ -273,10 +273,7 @@ def _is_plan_file_target(plan: dict, tool_name: str, tool_input: dict) -> bool:
     if tool_name not in ("read_file", "write_file", "edit_file"):
         return False
     target = str(
-        tool_input.get("path")
-        or tool_input.get("file_path")
-        or tool_input.get("filename")
-        or ""
+        tool_input.get("path") or tool_input.get("file_path") or tool_input.get("filename") or ""
     ).replace("\\", "/")
     if not target:
         return False
@@ -346,8 +343,10 @@ def gate_tool_call(
                 "请先 update_todo_step 将下一步置为 in_progress，并在该步写明预期结果，"
                 "然后再执行工具。"
             )
-            decision = _block("step_not_active", message) if active_mode == "enforce" else _warn(
-                "step_not_active", message
+            decision = (
+                _block("step_not_active", message)
+                if active_mode == "enforce"
+                else _warn("step_not_active", message)
             )
             _audit("gate_tool", decision, tool_name=tool_name)
             return decision
@@ -369,8 +368,8 @@ def gate_tool_call(
             )
             # 只读工具视为探查，不阻断；有副作用工具在 enforce 下阻断
             hard = active_mode == "enforce" and tool_name not in _READONLY_TOOL_NAMES
-            decision = _block("tool_out_of_plan", message) if hard else _warn(
-                "tool_out_of_plan", message
+            decision = (
+                _block("tool_out_of_plan", message) if hard else _warn("tool_out_of_plan", message)
             )
             _audit("gate_tool", decision, tool_name=tool_name)
             return decision
@@ -439,8 +438,8 @@ def validate_step_update(
                 f"⛔ 步骤 {step_id} 不能在没有证据时标记为 {status}。\n"
                 "请在 result 中写明：actual=<结果/命令输出摘要> | verdict=PASS|FAIL|DEVIATE"
             )
-            decision = _block("evidence_missing", message) if hard else _warn(
-                "evidence_missing", message
+            decision = (
+                _block("evidence_missing", message) if hard else _warn("evidence_missing", message)
             )
             _audit("step_update", decision, tool_name="update_todo_step")
             return decision
@@ -450,7 +449,7 @@ def validate_step_update(
                 message = (
                     f"⛔ 步骤 {step_id} 缺少结构化自检证据，已拒绝标记完成。\n"
                     "result 必须形如：\n"
-                    f'actual=<证据摘要≤120字> | verdict=PASS|FAIL|DEVIATE\n'
+                    f"actual=<证据摘要≤120字> | verdict=PASS|FAIL|DEVIATE\n"
                     '示例：update_todo_step(step_id="'
                     + step_id
                     + '", status="completed", result="actual=nginx -t 返回 syntax is ok | verdict=PASS")'
@@ -521,10 +520,10 @@ def build_selfcheck_prompt(
             f"预期：{expected}\n完成标准：{done_when}\n"
             f"证据摘录：{excerpt or '(空)'}\n"
             "推进状态前必须在回复或 update_todo_step 的 result 中写出：\n"
-            f'STEP-CHECK {step.get("id")}: actual=<证据摘要≤120字> | '
+            f"STEP-CHECK {step.get('id')}: actual=<证据摘要≤120字> | "
             "verdict=PASS|FAIL|DEVIATE\n"
-            "然后执行 update_todo_step(step_id=\""
-            f"{step.get('id')}\", status=\"completed|failed\", result=\"<同上一行>\")\n"
+            '然后执行 update_todo_step(step_id="'
+            f'{step.get("id")}", status="completed|failed", result="<同上一行>")\n'
             "禁止在没有 verdict 的情况下宣称该步骤完成。"
         )
     except Exception as exc:  # noqa: BLE001

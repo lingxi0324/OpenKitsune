@@ -22,7 +22,9 @@ def configured_working_roots() -> tuple[Path, ...]:
     try:
         from ..core.policy_v2 import get_config_v2
 
-        roots.extend(Path(p).expanduser().resolve(strict=False) for p in get_config_v2().workspace.paths)
+        roots.extend(
+            Path(p).expanduser().resolve(strict=False) for p in get_config_v2().workspace.paths
+        )
     except Exception:
         pass
     deduped: list[Path] = []
@@ -70,7 +72,9 @@ def resolve_session_file(session: Any, relative_path: str, *, must_exist: bool =
     try:
         resolved = (root / raw).resolve(strict=must_exist)
     except (OSError, RuntimeError, ValueError) as exc:
-        raise HTTPException(status_code=422, detail=f"invalid working-directory file: {exc}") from exc
+        raise HTTPException(
+            status_code=422, detail=f"invalid working-directory file: {exc}"
+        ) from exc
     if not is_within(resolved, root):
         raise HTTPException(status_code=403, detail="file escapes the conversation directory")
     if must_exist and not resolved.is_file():
@@ -104,10 +108,14 @@ def resolve_chat_attachments(attachments: list[Any] | None, session: Any) -> lis
             if resolved_upload is None:
                 raise HTTPException(status_code=403, detail="unverified attachment local_path")
             try:
-                if Path(supplied_local).resolve(strict=True) != resolved_upload.resolve(strict=True):
+                if Path(supplied_local).resolve(strict=True) != resolved_upload.resolve(
+                    strict=True
+                ):
                     raise HTTPException(status_code=403, detail="attachment local_path mismatch")
             except OSError as exc:
-                raise HTTPException(status_code=422, detail="attachment local_path is invalid") from exc
+                raise HTTPException(
+                    status_code=422, detail="attachment local_path is invalid"
+                ) from exc
         if resolved_upload is not None:
             attachment.local_path = str(resolved_upload)
     return attachments

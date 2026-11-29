@@ -1,5 +1,5 @@
-from openkitsune.config import settings
 from openkitsune.agent.tools import ToolExecutor
+from openkitsune.config import settings
 from openkitsune.tools.handlers import SystemHandlerRegistry
 
 
@@ -9,7 +9,7 @@ def test_tool_executor_hard_timeout_is_disabled_by_default(monkeypatch):
     executor = ToolExecutor(SystemHandlerRegistry())
 
     assert executor._hard_timeout_for_tool("read_file") == 0
-    assert executor._hard_timeout_for_tool("run_shell") == 0
+    assert executor._hard_timeout_for_tool("run_powershell") == 0
 
 
 def test_tool_executor_hard_timeout_uses_user_configuration(monkeypatch):
@@ -18,4 +18,4 @@ def test_tool_executor_hard_timeout_uses_user_configuration(monkeypatch):
     executor = ToolExecutor(SystemHandlerRegistry())
 
     assert executor._hard_timeout_for_tool("read_file") == 120
-    assert executor._hard_timeout_for_tool("run_shell") == 1800
+    assert executor._hard_timeout_for_tool("run_powershell") == 1800

@@ -72,9 +72,7 @@ def test_b37_resume_org_happy(mint_app: FastAPI, mint_client: TestClient) -> Non
 # ---------------------------------------------------------------------------
 
 
-def test_b35_stop_org_400_on_illegal_transition(
-    mint_app: FastAPI, mint_client: TestClient
-) -> None:
+def test_b35_stop_org_400_on_illegal_transition(mint_app: FastAPI, mint_client: TestClient) -> None:
     mint_app.state.org_runtime.stop_org = _async_raise(ValueError("Cannot stop dormant org"))
     resp = mint_client.post("/api/v2/orgs/o1/stop")
     assert resp.status_code == 400
@@ -93,9 +91,7 @@ def test_b36_pause_org_400_on_illegal_transition(
 def test_b37_resume_org_400_on_illegal_transition(
     mint_app: FastAPI, mint_client: TestClient
 ) -> None:
-    mint_app.state.org_runtime.resume_org = _async_raise(
-        ValueError("Org not in paused state")
-    )
+    mint_app.state.org_runtime.resume_org = _async_raise(ValueError("Org not in paused state"))
     resp = mint_client.post("/api/v2/orgs/o1/resume")
     assert resp.status_code == 400
     assert "paused state" in resp.json()["detail"]
@@ -295,9 +291,7 @@ def test_b40_cancel_500_on_unhandled(mint_app: FastAPI, mint_client: TestClient)
 # ---------------------------------------------------------------------------
 
 
-def test_b40_cancel_with_reason_body_accepted(
-    mint_app: FastAPI, mint_client: TestClient
-) -> None:
+def test_b40_cancel_with_reason_body_accepted(mint_app: FastAPI, mint_client: TestClient) -> None:
     mint_app.state.org_command_service.cancel = _async_return(
         {"command_id": "cmd_1", "status": "cancelled", "reason": "timeout"}
     )

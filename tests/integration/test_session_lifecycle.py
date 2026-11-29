@@ -1,7 +1,6 @@
 """L3 Integration Tests: SessionManager lifecycle."""
 
 import pytest
-from pathlib import Path
 
 from openkitsune.sessions.manager import SessionManager
 from openkitsune.sessions.session import SessionState

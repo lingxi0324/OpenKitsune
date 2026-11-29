@@ -204,8 +204,6 @@ def reseed(
         f"errors={len(result.errors)}"
     )
     for entry, err in result.errors:
-        console.print(
-            f"  [red]X[/red] {entry.plugin_id}/{entry.rel_path}: {err}"
-        )
+        console.print(f"  [red]X[/red] {entry.plugin_id}/{entry.rel_path}: {err}")
     if result.errors:
         raise typer.Exit(1)

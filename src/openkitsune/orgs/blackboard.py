@@ -199,9 +199,7 @@ class JsonFileBlackboardBackend:
                         continue
                     kept.append(json.dumps(record, ensure_ascii=False))
                 if found:
-                    path.write_text(
-                        ("\n".join(kept) + "\n") if kept else "", encoding="utf-8"
-                    )
+                    path.write_text(("\n".join(kept) + "\n") if kept else "", encoding="utf-8")
                     return True
         return False
 
@@ -231,9 +229,7 @@ class JsonFileBlackboardBackend:
         if not path.is_file():
             return
         with self._lock:
-            records = [
-                r for r in read_jsonl_objects(path, log=logger) if isinstance(r, dict)
-            ]
+            records = [r for r in read_jsonl_objects(path, log=logger) if isinstance(r, dict)]
             live: list[tuple[float, str]] = []
             for record in records:
                 try:
@@ -262,9 +258,7 @@ class JsonFileBlackboardBackend:
         with self._lock:
             if not path.is_file():
                 return []
-            records = read_jsonl_objects(
-                path, log=logger, decoder=OrgMemoryEntry.from_dict
-            )
+            records = read_jsonl_objects(path, log=logger, decoder=OrgMemoryEntry.from_dict)
         entries: list[OrgMemoryEntry] = []
         for entry in records:
             if self._is_expired(entry):
@@ -316,9 +310,7 @@ class OrgBlackboard:
     def read_department(
         self, dept_name: str, limit: int = 20, tag: str | None = None
     ) -> list[OrgMemoryEntry]:
-        return self._backend.read(
-            MemoryScope.DEPARTMENT, dept_name, limit=limit, tag=tag
-        )
+        return self._backend.read(MemoryScope.DEPARTMENT, dept_name, limit=limit, tag=tag)
 
     def read_node(
         self, node_id: str, limit: int = 20, tag: str | None = None
@@ -352,9 +344,7 @@ class OrgBlackboard:
         if self._backend.is_duplicate(MemoryScope.ORG, self._org_id, content):
             logger.debug("[Blackboard] skip duplicate org entry: %r", content[:50])
             return None
-        self._backend.append(
-            MemoryScope.ORG, self._org_id, entry, max_entries=MAX_ORG_MEMORIES
-        )
+        self._backend.append(MemoryScope.ORG, self._org_id, entry, max_entries=MAX_ORG_MEMORIES)
         return entry
 
     def write_department(
@@ -406,11 +396,8 @@ class OrgBlackboard:
             importance=importance,
             attachments=attachments or [],
         )
-        self._backend.append(
-            MemoryScope.NODE, node_id, entry, max_entries=MAX_NODE_MEMORIES
-        )
+        self._backend.append(MemoryScope.NODE, node_id, entry, max_entries=MAX_NODE_MEMORIES)
         return entry
-
 
     # ---- query / delete / summaries -----------------------------------
 
@@ -429,14 +416,10 @@ class OrgBlackboard:
             all_entries.extend(self._backend.all_for_scope(MemoryScope.ORG))
         if scope is None or scope == MemoryScope.DEPARTMENT:
             all_entries.extend(
-                self._backend.all_for_scope(
-                    MemoryScope.DEPARTMENT, owner=scope_owner
-                )
+                self._backend.all_for_scope(MemoryScope.DEPARTMENT, owner=scope_owner)
             )
         if scope is None or scope == MemoryScope.NODE:
-            all_entries.extend(
-                self._backend.all_for_scope(MemoryScope.NODE, owner=scope_owner)
-            )
+            all_entries.extend(self._backend.all_for_scope(MemoryScope.NODE, owner=scope_owner))
         if memory_type:
             all_entries = [e for e in all_entries if e.memory_type == memory_type]
         if tag:
@@ -453,8 +436,7 @@ class OrgBlackboard:
         if not entries:
             return "(???????)"
         return "\n".join(
-            f"- [{e.memory_type.value}] {e.content}"
-            + (f" [{', '.join(e.tags)}]" if e.tags else "")
+            f"- [{e.memory_type.value}] {e.content}" + (f" [{', '.join(e.tags)}]" if e.tags else "")
             for e in entries
         )
 
@@ -462,9 +444,7 @@ class OrgBlackboard:
         entries = self.read_department(dept_name, limit=max_entries)
         if not entries:
             return f"({dept_name} ???????)"
-        return "\n".join(
-            f"- [{e.memory_type.value}] {e.content}" for e in entries
-        )
+        return "\n".join(f"- [{e.memory_type.value}] {e.content}" for e in entries)
 
     def get_node_summary(self, node_id: str, max_entries: int = 5) -> str:
         entries = self.read_node(node_id, limit=max_entries)
@@ -501,9 +481,7 @@ class SqliteBlackboardBackend:
         self._db_path = Path(db_path)
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
-        self._conn = sqlite3.connect(
-            self._db_path, check_same_thread=False, isolation_level=None
-        )
+        self._conn = sqlite3.connect(self._db_path, check_same_thread=False, isolation_level=None)
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA synchronous=NORMAL")
         self._conn.execute("PRAGMA busy_timeout=5000")
@@ -557,8 +535,7 @@ class SqliteBlackboardBackend:
             ).fetchall()
             kept_ids = {row[0] for row in kept}
             cur = conn.execute(
-                "SELECT id FROM memory_entries"
-                " WHERE org_id=? AND scope=? AND scope_owner=?",
+                "SELECT id FROM memory_entries WHERE org_id=? AND scope=? AND scope_owner=?",
                 (self._org_id, scope.value, owner),
             ).fetchall()
             for (mid,) in cur:
@@ -635,8 +612,7 @@ class SqliteBlackboardBackend:
             return False
         with self._lock:
             rows = self._conn.execute(
-                "SELECT payload FROM memory_entries"
-                " WHERE org_id=? AND scope=? AND scope_owner=?",
+                "SELECT payload FROM memory_entries WHERE org_id=? AND scope=? AND scope_owner=?",
                 (self._org_id, scope.value, owner),
             ).fetchall()
         for (payload,) in rows:

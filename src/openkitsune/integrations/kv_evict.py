@@ -44,7 +44,9 @@ def attach_kv_evict_callback(
 
         evictor = LlamaCppKvEvictor(
             base_url=str(getattr(settings, "kv_evict_llamacpp_base_url", "http://127.0.0.1:8220")),
-            manager_url=str(getattr(settings, "kv_evict_llamacpp_manager_url", "http://127.0.0.1:8240")),
+            manager_url=str(
+                getattr(settings, "kv_evict_llamacpp_manager_url", "http://127.0.0.1:8240")
+            ),
             model_id=str(getattr(settings, "kv_evict_llamacpp_model_id", "")),
             restart_threshold=float(getattr(settings, "kv_evict_llamacpp_restart_threshold", 0.50)),
             restart_cooldown_seconds=float(

@@ -290,7 +290,9 @@ async def test_mcp_cancelled_transport_cleans_up_and_propagates(
         monkeypatch.delattr(mcp, "StdioServerParameters", raising=False)
     monkeypatch.setattr(mcp, "StdioServerParameters", SimpleNamespace, raising=False)
     monkeypatch.setattr(client, "_resolve_command", lambda _: "unused")
-    monkeypatch.setattr("openkitsune.runtime_manager.build_user_subprocess_environment", lambda _: {})
+    monkeypatch.setattr(
+        "openkitsune.runtime_manager.build_user_subprocess_environment", lambda _: {}
+    )
     monkeypatch.setattr("openkitsune.utils.path_helper.get_macos_enriched_env", lambda env: env)
     config = mcp.MCPServerConfig(
         name="demo", command="unused", url="http://unused", transport=transport

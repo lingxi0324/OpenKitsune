@@ -14,11 +14,12 @@ Validates all paths identified in the plan:
 
 import json
 import time
+from unittest.mock import AsyncMock, MagicMock
+
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
 
 from openkitsune.channels.adapters.dingtalk import DingTalkAdapter, _CardState
-from openkitsune.channels.types import MessageContent, OutgoingMessage, MediaFile
+from openkitsune.channels.types import MediaFile, MessageContent, OutgoingMessage
 
 
 def _sk(chat_id: str, thread_id: str | None = None) -> str:
@@ -100,7 +101,7 @@ class TestSendTyping:
         assert adapter._http_client.post.call_count == 1
 
     @pytest.mark.asyncio
-    async def test_single_chat_uses_singleChatReceiver(self, adapter):
+    async def test_single_chat_uses_single_chat_receiver(self, adapter):
         adapter._http_client.post = AsyncMock(return_value=_mock_card_response())
         await adapter.send_typing("conv_private")
 

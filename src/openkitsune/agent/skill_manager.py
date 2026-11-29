@@ -16,7 +16,6 @@ import asyncio
 import contextlib
 import json
 import logging
-import os
 import re
 import time
 from pathlib import Path
@@ -286,29 +285,6 @@ class SkillManager:
                     "Check access to api.skillhub.cn and retry later." if network_failure else None
                 ),
             )
-
-    def update_shell_tool_description(self, tools: list[dict]) -> None:
-        """动态更新 shell 工具描述，包含当前操作系统信息"""
-        import platform
-
-        if os.name == "nt":
-            os_info = (
-                f"Windows {platform.release()} "
-                "(使用 PowerShell/cmd 命令，如: dir, type, tasklist, Get-Process, findstr)"
-            )
-        else:
-            os_info = f"{platform.system()} (使用 bash 命令，如: ls, cat, ps aux, grep)"
-
-        for tool in tools:
-            if tool.get("name") == "run_shell":
-                tool["description"] = (
-                    f"执行Shell命令。当前操作系统: {os_info}。"
-                    "注意：请使用当前操作系统支持的命令；如果命令连续失败，请尝试不同的命令或放弃该方法。"
-                )
-                tool["input_schema"]["properties"]["command"]["description"] = (
-                    f"要执行的Shell命令（当前系统: {os.name}）"
-                )
-                break
 
     @staticmethod
     def _is_git_platform_url(url: str) -> bool:

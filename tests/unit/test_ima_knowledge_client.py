@@ -100,9 +100,7 @@ async def test_search_knowledge_marks_title_only_results_for_followup_read():
 @pytest.mark.asyncio
 async def test_get_knowledge_list_browses_folder_and_normalizes_files_and_folders():
     async def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url == httpx.URL(
-            "https://ima.qq.com/openapi/wiki/v1/get_knowledge_list"
-        )
+        assert request.url == httpx.URL("https://ima.qq.com/openapi/wiki/v1/get_knowledge_list")
         assert json.loads(request.content) == {
             "cursor": "page-1",
             "limit": 20,
@@ -131,9 +129,7 @@ async def test_get_knowledge_list_browses_folder_and_normalizes_files_and_folder
                     ],
                     "is_end": False,
                     "next_cursor": "page-2",
-                    "current_path": [
-                        {"folder_id": "folder-parent", "name": "产品资料"}
-                    ],
+                    "current_path": [{"folder_id": "folder-parent", "name": "产品资料"}],
                 },
             },
         )

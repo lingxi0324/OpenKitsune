@@ -261,7 +261,7 @@ class TaskState:
     # v1.28 S4: in-flight tool tracking for INTERRUPT-policy downgrade.
     # ``_preempt_or_queue_prev_task`` reads ``get_in_flight_tools()`` snapshot
     # when an INTERRUPT request arrives.  If any in-flight tool has
-    # ``interrupt_behavior == "block"`` (write_file, run_shell, browser_click,
+    # ``interrupt_behavior == "block"`` (write_file, bash_start, browser_click,
     # …) the policy is auto-downgraded to QUEUE — we wait for the unsafe
     # tools to finish instead of yanking the rug out from under them.
     # See ``core/tool_interrupt_behavior.py`` for the classification table.

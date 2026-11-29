@@ -259,8 +259,7 @@ def test_cli_force_overrides_runtime_newer(drift_tree, cli_runner):
 def test_cli_missing_source_dir_exits_with_2(tmp_path, cli_runner):
     res = cli_runner.invoke(
         plugins_app,
-        ["--source", str(tmp_path / "does-not-exist"),
-         "--runtime", str(tmp_path / "rt")],
+        ["--source", str(tmp_path / "does-not-exist"), "--runtime", str(tmp_path / "rt")],
     )
     assert res.exit_code == 2
     assert "source dir not found" in res.output

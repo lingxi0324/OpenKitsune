@@ -104,12 +104,8 @@ def test_count_total_and_per_command() -> None:
 def test_iter_command_returns_only_matching_in_order() -> None:
     store = EventStore(":memory:")
     for i in range(3):
-        store.append(
-            command_id="cmd_a", org_id="o", channel="u", type=f"t{i}", payload={}
-        )
-        store.append(
-            command_id="cmd_b", org_id="o", channel="u", type=f"x{i}", payload={}
-        )
+        store.append(command_id="cmd_a", org_id="o", channel="u", type=f"t{i}", payload={})
+        store.append(command_id="cmd_b", org_id="o", channel="u", type=f"x{i}", payload={})
     seen = [e.type for e in store.iter_command("cmd_a")]
     assert seen == ["t0", "t1", "t2"]
 
@@ -122,9 +118,7 @@ def test_iter_command_returns_only_matching_in_order() -> None:
 def test_verify_passes_on_clean_chain() -> None:
     store = EventStore(":memory:")
     for i in range(5):
-        store.append(
-            command_id="cmd_a", org_id="o", channel="u", type=f"t{i}", payload={"i": i}
-        )
+        store.append(command_id="cmd_a", org_id="o", channel="u", type=f"t{i}", payload={"i": i})
     store.verify()
 
 
@@ -132,9 +126,7 @@ def test_verify_detects_retroactive_payload_edit(tmp_path) -> None:
     db = tmp_path / "events.db"
     store = EventStore(db)
     for i in range(3):
-        store.append(
-            command_id="cmd_a", org_id="o", channel="u", type=f"t{i}", payload={"i": i}
-        )
+        store.append(command_id="cmd_a", org_id="o", channel="u", type=f"t{i}", payload={"i": i})
     store.close()
 
     # Tamper with a row directly through sqlite3.

@@ -175,7 +175,7 @@ def test_exclusive_unregisters_blacklisted_skills():
 def test_tool_inclusive_empty_keeps_only_independent_basics_when_extensions_empty():
     agent = SimpleNamespace(
         _tools=[
-            _tool("run_shell"),
+            _tool("bash_start"),
             _tool("web_search"),
             _tool("call_mcp_tool"),
             _tool("list_skills"),
@@ -201,7 +201,7 @@ def test_tool_inclusive_empty_keeps_only_independent_basics_when_extensions_empt
 def test_tool_inclusive_preserves_mcp_gateway_when_mcp_servers_are_selected():
     agent = SimpleNamespace(
         _tools=[
-            _tool("run_shell"),
+            _tool("bash_start"),
             _tool("call_mcp_tool"),
             _tool("list_mcp_servers"),
             _tool("get_mcp_instructions"),
@@ -223,11 +223,11 @@ def test_tool_inclusive_preserves_mcp_gateway_when_mcp_servers_are_selected():
     AgentFactory._apply_tool_filter(agent, profile)
 
     assert [tool["name"] for tool in agent._tools] == [
+        "bash_start",
         "call_mcp_tool",
         "get_mcp_instructions",
         "get_tool_info",
         "list_mcp_servers",
-        "run_shell",
     ]
 
 

@@ -79,6 +79,7 @@ from .response_handler import (
 )
 from .risk_gate_tools import execute_after_riskgate_tool_prompt, prepare_riskgate_tool_prompt
 from .security_confirm_channel import ALLOW_SECURITY_CONFIRM_DECISIONS, register_policy_confirm
+from .tool_signatures import canonical_tool_args
 
 # 不产出"最终交付物"的管理类工具集合 —— 用于：
 #   1) ``tools_executed_in_task`` 标记（仅这些工具被调用 → 视为本轮无实质执行）
@@ -682,8 +683,7 @@ def _feedforward_complete(tool_results: list[dict] | None) -> bool:
     incomplete = [
         r
         for r in results
-        if not r.get("is_error")
-        and not (r.get("output") or r.get("content") or r.get("result"))
+        if not r.get("is_error") and not (r.get("output") or r.get("content") or r.get("result"))
     ]
     return not incomplete
 
@@ -696,9 +696,7 @@ def _apply_feedforward_guard(tool_results: list[dict]) -> int:
     """
     n = 0
     for r in tool_results:
-        if not r.get("is_error") and not (
-            r.get("output") or r.get("content") or r.get("result")
-        ):
+        if not r.get("is_error") and not (r.get("output") or r.get("content") or r.get("result")):
             r["is_error"] = True
             r["content"] = (
                 "[系统] 工具执行未产生任何输出（空产物），产物不可消费。"
@@ -1927,9 +1925,7 @@ class ReasoningEngine:
             from ..tools.handlers.todo_state import hydrate_todo_from_messages
 
             _agent_ref = getattr(getattr(self, "_tool_executor", None), "_agent_ref", None)
-            _factory = (
-                (lambda: create_todo_handler(_agent_ref)) if _agent_ref is not None else None
-            )
+            _factory = (lambda: create_todo_handler(_agent_ref)) if _agent_ref is not None else None
             hydrate_todo_from_messages(conversation_id, messages, handler_factory=_factory)
         except Exception:
             pass
@@ -2243,7 +2239,11 @@ class ReasoningEngine:
                 if name == "browser_navigate":
                     _last_browser_url = inp.get("url", "")
                 try:
-                    param_str = json.dumps(inp, sort_keys=True, ensure_ascii=False)
+                    # 指纹前先归一化：shell 命令里重复追加的参数（模型常见的
+                    # "换汤不换药"重试）不应让同一意图算出不同签名。
+                    param_str = json.dumps(
+                        canonical_tool_args(name, inp), sort_keys=True, ensure_ascii=False
+                    )
                 except Exception:
                     param_str = str(inp)
                 if name == "read_file":
@@ -2421,9 +2421,7 @@ class ReasoningEngine:
                         state.ensure_ready_for_reasoning(
                             _gate_context(
                                 goal_defined=bool(
-                                    task_description
-                                    or state.task_definition
-                                    or state.task_query
+                                    task_description or state.task_definition or state.task_query
                                 )
                             )
                         )
@@ -2472,8 +2470,7 @@ class ReasoningEngine:
                     if _restore_block is not None:
                         _insert_at = (
                             1
-                            if working_messages
-                            and working_messages[0].get("role") == "system"
+                            if working_messages and working_messages[0].get("role") == "system"
                             else 0
                         )
                         working_messages.insert(_insert_at, _restore_block)
@@ -2509,9 +2506,7 @@ class ReasoningEngine:
                                 "(todo_required, no active todo)"
                             )
                     except Exception as _plan_hint_err:
-                        logger.debug(
-                            "[ReAct-Stream] plan hint skipped: %s", _plan_hint_err
-                        )
+                        logger.debug("[ReAct-Stream] plan hint skipped: %s", _plan_hint_err)
                 await self._sync_plan_context(working_messages, conversation_id)
                 if len(working_messages) > 2:
                     if active_transcript.get() is None:
@@ -3341,9 +3336,7 @@ class ReasoningEngine:
                         try:
                             state.transition(
                                 TaskStatus.FAILED if is_verify_incomplete else TaskStatus.COMPLETED,
-                                gate_ctx=_gate_context(
-                                    conforms_spec=not is_verify_incomplete
-                                ),
+                                gate_ctx=_gate_context(conforms_spec=not is_verify_incomplete),
                             )
                         except ValueError:  # s5b-allow-force-write
                             state.status = (
@@ -3392,8 +3385,7 @@ class ReasoningEngine:
                                 if _vs_repaired and _vs_repaired != result:
                                     result = _vs_repaired
                                     logger.info(
-                                        "[view_switch][stream] 终审替换最终文本 "
-                                        "(text_replace 生效)"
+                                        "[view_switch][stream] 终审替换最终文本 (text_replace 生效)"
                                     )
                             except Exception as _vs_exc:  # 兜底：任何异常不阻断原流程
                                 logger.warning(
@@ -3438,9 +3430,7 @@ class ReasoningEngine:
                         try:
                             state.transition(
                                 TaskStatus.VERIFYING,
-                                gate_ctx=_gate_context(
-                                    audit_record_complete=bool(react_trace)
-                                ),
+                                gate_ctx=_gate_context(audit_record_complete=bool(react_trace)),
                             )
                         except ValueError:  # s5b-allow-force-write
                             state.status = TaskStatus.VERIFYING
@@ -3462,9 +3452,7 @@ class ReasoningEngine:
                     try:
                         state.transition(
                             TaskStatus.ACTING,
-                            gate_ctx=_gate_context(
-                                data_consolidated=bool(decision.tool_calls)
-                            ),
+                            gate_ctx=_gate_context(data_consolidated=bool(decision.tool_calls)),
                         )
                     except ValueError:  # s5b-allow-force-write
                         state.status = TaskStatus.ACTING
@@ -3893,9 +3881,7 @@ class ReasoningEngine:
                             state.transition(
                                 TaskStatus.WAITING_USER,
                                 gate_ctx=_gate_context(
-                                    plan_executable=bool(
-                                        parsed_questions or decision.tool_calls
-                                    )
+                                    plan_executable=bool(parsed_questions or decision.tool_calls)
                                 ),
                             )
                         except ValueError:  # s5b-allow-force-write
@@ -4012,7 +3998,10 @@ class ReasoningEngine:
                             _cached_text = str(_cached_result.get("content", ""))
                             yield {"type": "chain_text", "content": f"{tool_name} 使用缓存结果"}
                             # [Hermes 对标 2026-10-16] 同步到正文流。
-                            yield {"type": "text_delta", "content": f"\n> {tool_name} 使用缓存结果\n"}
+                            yield {
+                                "type": "text_delta",
+                                "content": f"\n> {tool_name} 使用缓存结果\n",
+                            }
                             yield {
                                 "type": "tool_call_start",
                                 "tool": tool_name,
@@ -4795,9 +4784,7 @@ class ReasoningEngine:
                             TaskStatus.OBSERVING,
                             gate_ctx=_gate_context(
                                 spec_complete=bool(
-                                    task_description
-                                    or state.task_definition
-                                    or state.task_query
+                                    task_description or state.task_definition or state.task_query
                                 )
                             ),
                         )
@@ -4865,7 +4852,7 @@ class ReasoningEngine:
 
                     # === 工具结果校验：空结果 / 无信息 / DEFERRED 占位检测 ===
                     # 模型在"结果看似成功实则无数据"时会反复重试同一调用
-                    # （如 run_shell 探针静默失败、get_tool_info 返回 DEFERRED），
+                    # （如 bash_start 探针静默失败、get_tool_info 返回 DEFERRED），
                     # 现有失败统计只认显式错误，抓不住这类结果——这里对每轮
                     # 结果做规则校验，发现问题即注入"原因 + 建议"反馈（去重）。
                     try:
@@ -4884,7 +4871,7 @@ class ReasoningEngine:
                             )
 
                             for _tc_, _tr_ in zip(
-                                list(decision.tool_calls or []), tool_results_for_msg
+                                list(decision.tool_calls or []), tool_results_for_msg, strict=False
                             ):
                                 _nm_ = str(_tc_.get("name", ""))
                                 if not _nm_:
@@ -4941,9 +4928,7 @@ class ReasoningEngine:
                                     _vmsg[:120],
                                 )
                     except Exception as _val_err:
-                        logger.debug(
-                            "[ReAct-Stream] tool-result validation skipped: %s", _val_err
-                        )
+                        logger.debug("[ReAct-Stream] tool-result validation skipped: %s", _val_err)
 
                     # === 迭代结论锚点：本轮工作结果提炼一行中文结论，累积为结论链 ===
                     # 工具调用的原始细节可被压缩/驱逐，结论链始终保留在上下文中，
@@ -4983,13 +4968,9 @@ class ReasoningEngine:
                                         break
                                 if not _concl_replaced:
                                     working_messages.append(_concl_msg)
-                                logger.debug(
-                                    "[ReAct-Stream] iteration conclusion: %s", _concl_line
-                                )
+                                logger.debug("[ReAct-Stream] iteration conclusion: %s", _concl_line)
                     except Exception as _concl_err:
-                        logger.debug(
-                            "[ReAct-Stream] iteration conclusion skipped: %s", _concl_err
-                        )
+                        logger.debug("[ReAct-Stream] iteration conclusion skipped: %s", _concl_err)
 
                     # === 探索停滞检测：连续纯只读探索轮数过多时提醒收敛 ===
                     # 指纹机制按"轮结果集合"判停滞，模型换着查不同只读工具时
@@ -5008,10 +4989,7 @@ class ReasoningEngine:
                             _consecutive_explore_rounds += 1
                         else:
                             _consecutive_explore_rounds = 0
-                        if (
-                            _consecutive_explore_rounds >= 3
-                            and not _explore_stall_hinted
-                        ):
+                        if _consecutive_explore_rounds >= 3 and not _explore_stall_hinted:
                             working_messages.append(
                                 {
                                     "role": "user",
@@ -5047,9 +5025,7 @@ class ReasoningEngine:
                                 _consecutive_explore_rounds,
                             )
                     except Exception as _stall_err:
-                        logger.debug(
-                            "[ReAct-Stream] explore-stall check skipped: %s", _stall_err
-                        )
+                        logger.debug("[ReAct-Stream] explore-stall check skipped: %s", _stall_err)
 
                     # === 上一轮审视（模拟用户反馈）：已完成 + 自我审视 → 下一轮锚点 ===
                     # 把本轮（模型眼中"上一轮"）的工具结论与问题，以 role="user"
@@ -5079,10 +5055,7 @@ class ReasoningEngine:
                         }
                         _review_replaced = False
                         for _ri in range(len(working_messages) - 1, -1, -1):
-                            if (
-                                working_messages[_ri].get("_model_source")
-                                == "iteration_review"
-                            ):
+                            if working_messages[_ri].get("_model_source") == "iteration_review":
                                 working_messages[_ri] = _review_msg
                                 _review_replaced = True
                                 break
@@ -5093,9 +5066,7 @@ class ReasoningEngine:
                             _review_text[:160].replace("\n", " "),
                         )
                     except Exception as _review_err:
-                        logger.debug(
-                            "[ReAct-Stream] iteration review skipped: %s", _review_err
-                        )
+                        logger.debug("[ReAct-Stream] iteration review skipped: %s", _review_err)
 
                     # 连续截断 >= 2 次：注入强制分拆指导（与 run() 一致）
                     if _has_truncation and self._consecutive_truncation_count >= 2:
@@ -5192,9 +5163,7 @@ class ReasoningEngine:
                         # 当 trigger_tokens/hard_limit >= context_handoff_ratio 时，
                         # 不再走 LLM 摘要压缩续命（避免 85%~98% 区间反复糊化），
                         # 而是写结构化交接快照并结束本轮；新会话启动时自动加载即删。
-                        _handoff_enabled = bool(
-                            getattr(settings, "context_handoff_enabled", True)
-                        )
+                        _handoff_enabled = bool(getattr(settings, "context_handoff_enabled", True))
                         if (
                             _handoff_enabled
                             and _pressure.hard_limit > 0
@@ -5205,6 +5174,7 @@ class ReasoningEngine:
                             _handoff = None
                             try:
                                 from ._handoff_snapshot import emit_handoff
+
                                 _handoff = emit_handoff(
                                     working_messages,
                                     data_dir=str(getattr(settings, "data_dir", "data") or "data"),
@@ -5219,8 +5189,7 @@ class ReasoningEngine:
                                     session_id=str(conversation_id or ""),
                                     task_goal=str(task_description or ""),
                                     trigger_ratio=float(
-                                        _pressure.trigger_tokens
-                                        / max(1, _pressure.hard_limit)
+                                        _pressure.trigger_tokens / max(1, _pressure.hard_limit)
                                     ),
                                     tokens_at_handoff=int(_pressure.trigger_tokens),
                                     estimate_tokens=self._context_manager.estimate_messages_tokens,
@@ -6963,11 +6932,14 @@ class ReasoningEngine:
                                 "role": "user",
                                 "content": (
                                     "[系统] ⚠️ 严重警告：你已经连续多轮只是在描述将要做什么，"
-                                    "但从未实际调用工具执行。系统日志确认你没有生成任何文件。"
-                                    "文字描述≠实际执行。"
-                                    "请立即调用 write_file、平台命令工具"
-                                    "（Windows 用 run_powershell，其他环境用 run_shell）等工具来完成实际操作，"
-                                    "不要再输出任何描述性文字。"
+                                    "但从未实际完成任务。文字描述≠实际执行。\n"
+                                    "请立即调用工具继续执行，不要再输出描述性文字：\n"
+                                    "1) 若文件路径不存在，先用 glob/grep 定位实际路径；"
+                                    "不要重复读取同一路径。\n"
+                                    "2) 用 read_file 读取目标文件。\n"
+                                    "3) 用 edit_file/write_file 完成修改；"
+                                    "Windows 命令用 run_powershell，后台进程用 bash_start + bash_status。\n"
+                                    "完成后简要报告实际改动。"
                                 ),
                             }
                         )
@@ -7189,9 +7161,7 @@ class ReasoningEngine:
         # [整改 2026-10-10 对标 OpenAkita legacy] 伪工具调用围栏检测：
         # LLM 把工具调用写成 ```tool_call ... ``` 文本块而未真正发起调用时，
         # 补救式重试（本轮预算 1 次），把文本块转换为真实 tool_calls 的指令。
-        _pseudo_toolcall_names = _guard_text_toolcall_block(
-            _txt, executed_tool_names, intent
-        )
+        _pseudo_toolcall_names = _guard_text_toolcall_block(_txt, executed_tool_names, intent)
         _pseudo_toolcall_retry_attr = "_pseudo_toolcall_retries"
         _pseudo_retries = getattr(self, _pseudo_toolcall_retry_attr, 0)
 
@@ -7216,11 +7186,55 @@ class ReasoningEngine:
                         f"追加重试（{_stall_retries + 1}/2）"
                     )
 
+        # 进行中承诺兜底：即使没有 TODO / evidence 约束，只要回复结尾明确
+        # 停在"先读取…""现在修改…""接下来执行…"这类动作预告上，就必须给
+        # 模型一次真实的工具调用机会。旧逻辑对 intent=None 的文本直接按
+        # implicit REPLY 收尾，导致"好的，我先…"之后任务直接结束。
+        if _txt and not _has_no_tool_completion_claim and self._is_in_progress_promise(_txt):
+            effective_retries = max(1, max_no_tool_retries or 0)
+            if no_tool_call_count < effective_retries:
+                no_tool_call_count += 1
+                logger.warning(
+                    "[StallGuard] 文本以进行中动作结尾但未调用工具，强制继续执行（%s/%s）",
+                    no_tool_call_count,
+                    effective_retries,
+                )
+                if stripped_text:
+                    working_messages.append(
+                        {
+                            "role": "assistant",
+                            "content": [{"type": "text", "text": stripped_text}],
+                            "reasoning_content": decision.thinking_content or None,
+                        }
+                    )
+                working_messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            "[系统] 你刚才只是预告了后续动作（如“先读取…”“现在修改…”"
+                            "“接下来执行…”），但没有调用任何工具。\n"
+                            "请立即调用工具执行；如果文件路径不存在，先用 glob/grep "
+                            "定位实际路径，不要只描述下一步。"
+                        ),
+                    }
+                )
+                return (
+                    working_messages,
+                    no_tool_call_count,
+                    verify_incomplete_count,
+                    no_confirmation_text_count,
+                    effective_retries,
+                )
+            logger.warning("[StallGuard] 进行中承诺重试预算耗尽，返回明确的未执行提示")
+            return (
+                "⚠️ 我还没有真正执行这项任务：上一轮只描述了下一步动作，"
+                "没有发起工具调用。请重新发送指令，或允许我继续调用工具后再完成。"
+            )
+
         if _pseudo_toolcall_names and _pseudo_retries < 1:
             setattr(self, _pseudo_toolcall_retry_attr, _pseudo_retries + 1)
             logger.warning(
-                "[PseudoToolCall] LLM 把工具调用写成了文本（%s），"
-                "未真正发起调用——补救式重试",
+                "[PseudoToolCall] LLM 把工具调用写成了文本（%s），未真正发起调用——补救式重试",
                 ", ".join(_pseudo_toolcall_names[:5]),
             )
             if stripped_text:
@@ -7271,7 +7285,7 @@ class ReasoningEngine:
                     }
                 )
             retry_msg = (
-                "[系统] 你刚才以文本预告了后续动作（如\"继续/接下来/下一步\"），"
+                '[系统] 你刚才以文本预告了后续动作（如"继续/接下来/下一步"），'
                 "但没有调用任何工具。如果任务需要工具执行，请直接调用工具；"
                 "如果确实只需文本回复，请直接给出最终结论，不要预告未执行的动作。"
             )
@@ -7330,7 +7344,7 @@ class ReasoningEngine:
                     retry_msg = (
                         "[系统] ⚠️ 你刚才声称已经执行/完成了外部操作，"
                         "但本轮没有真正发起任何工具调用（tool_calls=0）。"
-                        "文字里的“调用 run_shell(... )...完成”或“已删除/已验证”"
+                        "文字里的“调用 bash_start(... )...完成”或“已删除/已验证”"
                         "不会被执行。\n"
                         "请立即发起真实 tool_calls 完成用户请求；如果不需要执行"
                         "工具，请明确说明这是历史回顾或建议，不要使用完成态措辞。"
@@ -7399,9 +7413,7 @@ class ReasoningEngine:
                         no_confirmation_text_count,
                         max_no_tool_retries,
                     )
-                logger.error(
-                    "[SystemEcho] 复读防护重试预算耗尽，返回明确错误而非泄露内容"
-                )
+                logger.error("[SystemEcho] 复读防护重试预算耗尽，返回明确错误而非泄露内容")
                 return (
                     "模型输出异常（复读了系统提示词且重试后仍未恢复）。"
                     "请稍后重试，或检查本地推理服务（llama.cpp 8220）的 KV 缓存状态。"
@@ -7454,8 +7466,7 @@ class ReasoningEngine:
             if echo_retries < 2:
                 setattr(self, _echo_retry_attr, echo_retries + 1)
                 logger.warning(
-                    f"[SystemEcho] 兜底拦截复读输出（attempt {echo_retries + 1}/2），"
-                    f"强制重试"
+                    f"[SystemEcho] 兜底拦截复读输出（attempt {echo_retries + 1}/2），强制重试"
                 )
                 working_messages.append(
                     {
@@ -8489,23 +8500,36 @@ class ReasoningEngine:
     def _is_in_progress_promise(text: str) -> bool:
         """检测响应是否为'进行中承诺'——模型声称正在执行但实际未调用工具。
 
-        典型特征：响应很短，包含"正在生成"、"稍等"等进度描述，
-        但没有任何实际的执行结果或完整内容。
+        典型特征：响应结尾（而不是开头）仍停在"正在/现在/接下来要…"的
+        进度描述上，但没有任何实际的执行结果或完整内容。
+
+        注意：不能因为整段回复较长就直接判 False。多步任务里模型常常先
+        汇报已完成的若干步，最后一句才是"现在读取…""接下来修改…"；旧实现
+        的 ``len(text) > 500`` 早退会把这类中途汇报误判为已完成，导致
+        VERIFY_INCOMPLETE 直接结束任务（用户表现为"说着说着就断开了"）。
+        因此这里只看结尾窗口，并覆盖中文常见的进度承接词。
         """
 
         _text = (text or "").strip()
-        if len(_text) > 500:
+        if not _text:
             return False
+        tail = _text[-400:]
         promise_patterns = [
-            r"正在.*(?:生成|创建|制作|处理|执行|准备)",
-            r"(?:生成|创建|制作|处理).*中",
+            r"正在.{0,12}(?:生成|创建|制作|处理|执行|准备|读取|搜索|检查|修改|写入)",
+            r"(?:生成|创建|制作|处理|读取|搜索|检查|修改|写入).{0,6}中",
             r"稍等",
-            r"马上.*(?:生成|创建|完成)",
-            r"请.*(?:稍候|等待|等一下)",
-            r"立即.*(?:开始|为你|帮你)",
-            r"文[件档].*(?:生成|创建)中",
+            r"马上.{0,12}(?:生成|创建|完成|执行|读取|搜索|修改)",
+            r"请.{0,6}(?:稍候|等待|等一下)",
+            r"立即.{0,12}(?:开始|为你|帮你|执行|读取|搜索|修改)",
+            r"文[件档].{0,8}(?:生成|创建)中",
+            r"(?:现在|接下来|下一步|随后|然后|接着|先).{0,12}"
+            r"(?:读取|查看|搜索|检查|执行|处理|修改|写入|生成|创建|继续|开始|定位|找到|确认)",
+            r"(?:让我|我来|我先|我将|我会).{0,12}"
+            r"(?:读取|查看|搜索|检查|执行|处理|修改|写入|定位|找到|确认)",
+            r"(?:立即|马上).{0,12}(?:接续|继续|开始|读取|查看|搜索|执行|处理|修改)",
+            r"找到了.{0,24}(?:路径|文件).{0,20}(?:现在|接下来|读取|查看|确认)",
         ]
-        return any(re.search(pat, _text) for pat in promise_patterns)
+        return any(re.search(pat, tail) for pat in promise_patterns)
 
     @staticmethod
     def _is_confirmation_response(text: str) -> bool:

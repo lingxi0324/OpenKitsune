@@ -26,9 +26,9 @@ from openkitsune.agent.lifecycle_constraints import (
     Gate,
     GuardViolation,
     StateConstraintError,
+    apply_rollback_to,
     assert_gate,
     assert_valid,
-    apply_rollback_to,
     derive_lifecycle_for,
     is_valid,
     semantic_consistent,
@@ -36,7 +36,6 @@ from openkitsune.agent.lifecycle_constraints import (
 from openkitsune.agent.reasoning import build_reasoning_graph
 from openkitsune.agent.state import ReasoningPhase, TaskState
 from openkitsune.runtime.models import TaskLifecycleState
-
 
 # ═══════════════════════════════════════════════════════════════
 # 1. 图构建流：双图闭环
@@ -71,20 +70,20 @@ class TestFullTurnFlow:
     def test_complete_task_turn(self) -> None:
         """从汇编到复盘：推理 6 段 × 生命周期门序同步，全程语义一致。"""
         st = TaskState(task_id="e2e-1")
-        self._advance(st, ReasoningPhase.COMPILING)   # → PLANNING
+        self._advance(st, ReasoningPhase.COMPILING)  # → PLANNING
         assert st.lifecycle is TaskLifecycleState.PLANNING
-        self._advance(st, ReasoningPhase.THINK)       # → WAITING_DEPS
+        self._advance(st, ReasoningPhase.THINK)  # → WAITING_DEPS
         assert st.lifecycle is TaskLifecycleState.WAITING_DEPS
-        self._advance(st, ReasoningPhase.ACT)         # → EXECUTING
+        self._advance(st, ReasoningPhase.ACT)  # → EXECUTING
         assert st.lifecycle is TaskLifecycleState.EXECUTING
-        self._advance(st, ReasoningPhase.OBSERVE)     # → STALLED
+        self._advance(st, ReasoningPhase.OBSERVE)  # → STALLED
         assert st.lifecycle is TaskLifecycleState.STALLED
-        self._advance(st, ReasoningPhase.VERIFY)      # → VERIFYING
+        self._advance(st, ReasoningPhase.VERIFY)  # → VERIFYING
         assert st.lifecycle is TaskLifecycleState.VERIFYING
 
         # 门守卫：复盘前审计完整（CLOSE 门放行）
         assert_gate(Gate.CLOSE, {"audit_log_complete": True})
-        self._advance(st, ReasoningPhase.DONE)        # → DONE
+        self._advance(st, ReasoningPhase.DONE)  # → DONE
         st.mark_done(success=True)
         assert st.lifecycle is TaskLifecycleState.DONE
         assert st.phase is ReasoningPhase.DONE
@@ -105,8 +104,12 @@ class TestFullTurnFlow:
 
     def test_semantic_window_rule(self) -> None:
         """门距窗口：同门或相邻推进门一致，脱节即不一致。"""
-        assert semantic_consistent(TaskLifecycleState.RECEIVED, ReasoningPhase.COMPILING)  # WHY↔READY 相邻
-        assert semantic_consistent(TaskLifecycleState.VERIFYING, ReasoningPhase.VERIFY)  # 同门 EVIDENCE
+        assert semantic_consistent(
+            TaskLifecycleState.RECEIVED, ReasoningPhase.COMPILING
+        )  # WHY↔READY 相邻
+        assert semantic_consistent(
+            TaskLifecycleState.VERIFYING, ReasoningPhase.VERIFY
+        )  # 同门 EVIDENCE
         assert not semantic_consistent(
             TaskLifecycleState.EXECUTING, ReasoningPhase.COMPILING, window=1
         )  # FLOW↔READY 距 2
@@ -121,11 +124,11 @@ class TestBalanceRecoveryFlow:
     def test_generation_verification_rollback_then_recover(self) -> None:
         """验证发现草稿缺陷 → 强制回退 THINK 重推 → 重推后正常收束。"""
         st = TaskState(task_id="e2e-2")
-        st.transition(ReasoningPhase.COMPILING)   # → PLANNING
-        st.transition(ReasoningPhase.THINK)       # → WAITING_DEPS
-        st.transition(ReasoningPhase.ACT)         # → EXECUTING
-        st.transition(ReasoningPhase.OBSERVE)     # → STALLED
-        st.transition(ReasoningPhase.VERIFY)      # → VERIFYING
+        st.transition(ReasoningPhase.COMPILING)  # → PLANNING
+        st.transition(ReasoningPhase.THINK)  # → WAITING_DEPS
+        st.transition(ReasoningPhase.ACT)  # → EXECUTING
+        st.transition(ReasoningPhase.OBSERVE)  # → STALLED
+        st.transition(ReasoningPhase.VERIFY)  # → VERIFYING
 
         # 验证未过：apply_rollback_to 一体化回退（阶段+生命周期同步）
         target = apply_rollback_to(st, "generation_verification")
@@ -135,9 +138,9 @@ class TestBalanceRecoveryFlow:
         assert semantic_consistent(st.lifecycle, st.phase)
 
         # 重推后再次执行 → 观察 → 验证通过 → 收束（transition 自动同步）
-        st.transition(ReasoningPhase.ACT)         # → EXECUTING
-        st.transition(ReasoningPhase.OBSERVE)     # → STALLED
-        st.transition(ReasoningPhase.VERIFY)      # → VERIFYING
+        st.transition(ReasoningPhase.ACT)  # → EXECUTING
+        st.transition(ReasoningPhase.OBSERVE)  # → STALLED
+        st.transition(ReasoningPhase.VERIFY)  # → VERIFYING
         st.transition(ReasoningPhase.DONE)
         st.mark_done(success=True)
         assert st.lifecycle is TaskLifecycleState.DONE
@@ -164,10 +167,7 @@ class TestIllegalRejectionFlow:
         """非法状态组合（奇偶不一致）即拒绝。"""
         # 找到一对非法组合
         pair = next(
-            (lc, ph)
-            for lc in TaskLifecycleState
-            for ph in ReasoningPhase
-            if not is_valid(lc, ph)
+            (lc, ph) for lc in TaskLifecycleState for ph in ReasoningPhase if not is_valid(lc, ph)
         )
         with pytest.raises(StateConstraintError):
             assert_valid(*pair)

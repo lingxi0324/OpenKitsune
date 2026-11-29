@@ -54,13 +54,9 @@ async def test_retrieval_source_maps_records() -> None:
 def test_normalize_windows_path_for_wsl(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(os, "name", "posix")
     assert (
-        _normalize_okmem_home(r"E:\agents\openkitsune-brain")
-        == "/mnt/e/agents/openkitsune-brain"
+        _normalize_okmem_home(r"E:\agents\openkitsune-brain") == "/mnt/e/agents/openkitsune-brain"
     )
-    assert (
-        _normalize_okmem_home("E:/agents/openkitsune-brain")
-        == "/mnt/e/agents/openkitsune-brain"
-    )
+    assert _normalize_okmem_home("E:/agents/openkitsune-brain") == "/mnt/e/agents/openkitsune-brain"
     assert _normalize_okmem_home("/mnt/e/agents/openkitsune-brain") == (
         "/mnt/e/agents/openkitsune-brain"
     )

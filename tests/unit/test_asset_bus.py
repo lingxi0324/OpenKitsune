@@ -23,7 +23,6 @@ import pytest
 from openkitsune.plugins.asset_bus import AssetBus
 from openkitsune.plugins.manifest import PluginManifest
 
-
 # ---------- fixtures ----------
 
 

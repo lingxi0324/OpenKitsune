@@ -348,10 +348,9 @@ async def test_write_env_applies_explicit_supervisor_endpoint_to_next_command(
         "ORGS_SUPERVISOR_LLM_ENDPOINT": "next_task",
     }
     assert pool.reasons == ["runtime_config:ORGS_SUPERVISOR_LLM_ENDPOINT"]
-    assert (
-        "ORGS_SUPERVISOR_LLM_ENDPOINT=workspace-supervisor"
-        in (isolated_runtime_state / ".env").read_text(encoding="utf-8")
-    )
+    assert "ORGS_SUPERVISOR_LLM_ENDPOINT=workspace-supervisor" in (
+        isolated_runtime_state / ".env"
+    ).read_text(encoding="utf-8")
 
 
 @pytest.mark.asyncio

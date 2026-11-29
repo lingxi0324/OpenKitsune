@@ -71,9 +71,7 @@ def _read_json(path: Path, default: Any) -> Any:
 def _write_json(path: Path, data: Any) -> bool:
     try:
         with _file_lock:
-            path.write_text(
-                json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
-            )
+            path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         return True
     except Exception as e:  # noqa: BLE001
         logger.debug("[Kitsune] write json failed %s: %s", path, e)
@@ -201,7 +199,7 @@ class StrategyTail:
             return []
         scored = []
         for g in goals:
-            text = f"{g.get('goal','')} {g.get('why','')} " + " ".join(
+            text = f"{g.get('goal', '')} {g.get('why', '')} " + " ".join(
                 kr.get("kr", "") for kr in g.get("krs", [])
             )
             scored.append((_overlap(message, text), g))
@@ -386,8 +384,7 @@ class CreativeTail:
         if not message:
             return []
         return [
-            {"angle": angle, "idea": tmpl.format(m=message)}
-            for angle, tmpl in _CREATIVE_ANGLES
+            {"angle": angle, "idea": tmpl.format(m=message)} for angle, tmpl in _CREATIVE_ANGLES
         ]
 
     def converge(
@@ -400,8 +397,10 @@ class CreativeTail:
             angle = opt.get("angle", "")
             novelty = 0.08 * (i % 3)  # 视角轮换的新颖度微差
             depth = min(len(idea) / 45.0, 0.35)
-            risk_penalty = 0.25 if risk_level in ("high", "critical") else (
-                0.1 if risk_level == "medium" else 0.0
+            risk_penalty = (
+                0.25
+                if risk_level in ("high", "critical")
+                else (0.1 if risk_level == "medium" else 0.0)
             )
             score = round(min(0.95, 0.45 + novelty + depth - risk_penalty), 3)
             scored.append({"angle": angle, "idea": idea, "score": score})
@@ -467,9 +466,15 @@ class RiskControlTail:
 # ═══════════════════════════════════════════════════════════════════
 
 _EXEC_TOOL_HINTS: list[tuple[re.Pattern, list[str]]] = [
-    (re.compile(r"搜索|查一下|找找|搜一下|查资料|看看.*消息", re.IGNORECASE), ["general_search / web_search", "baidu-search"]),
+    (
+        re.compile(r"搜索|查一下|找找|搜一下|查资料|看看.*消息", re.IGNORECASE),
+        ["general_search / web_search", "baidu-search"],
+    ),
     (re.compile(r"写|生成|创建|新建|起草"), ["write_file", "edit_file"]),
-    (re.compile(r"python|脚本|代码|程序|函数|接口", re.IGNORECASE), ["run_shell(python)", "write_file"]),
+    (
+        re.compile(r"python|脚本|代码|程序|函数|接口", re.IGNORECASE),
+        ["bash_start(python)", "write_file"],
+    ),
     (re.compile(r"表格|excel|sheet|csv|数据表", re.IGNORECASE), ["sheet / xlsx"]),
     (re.compile(r"ppt|幻灯片|演示|汇报", re.IGNORECASE), ["ppt"]),
     (re.compile(r"文档|docx|word|报告", re.IGNORECASE), ["docx / word"]),
@@ -527,10 +532,19 @@ _ETHICS_WARN = [
 ]
 
 _GUIDANCE_RULES: list[tuple[re.Pattern, str]] = [
-    (re.compile(r"累|疲惫|熬|加班"), "先接住情绪：确实辛苦了，先歇口气；需要的话我帮你把这件事拆小或归档。"),
-    (re.compile(r"失败|被否|被拒|没做好|又错"), "温和纠正：一次结果不代表能力，从最小一步重新来即可。"),
+    (
+        re.compile(r"累|疲惫|熬|加班"),
+        "先接住情绪：确实辛苦了，先歇口气；需要的话我帮你把这件事拆小或归档。",
+    ),
+    (
+        re.compile(r"失败|被否|被拒|没做好|又错"),
+        "温和纠正：一次结果不代表能力，从最小一步重新来即可。",
+    ),
     (re.compile(r"烦|生气|气死|受不了"), "先共情再疏导：这份烦是正常的，先说出来，我们再一起理。"),
-    (re.compile(r"纠结|选|拿不准|怎么办"), "给可选项而非替 TA 决定：列两三条路径与利弊，让 TA 保有掌控感。"),
+    (
+        re.compile(r"纠结|选|拿不准|怎么办"),
+        "给可选项而非替 TA 决定：列两三条路径与利弊，让 TA 保有掌控感。",
+    ),
     (re.compile(r"想学|不会|怎么入门|求带"), "给成长路径：最小入门步骤 + 可查资料 + 一句鼓励。"),
 ]
 
@@ -617,7 +631,9 @@ class MemoryTail:
 
     name = "记忆尾"
 
-    def __init__(self, data_dir: Path | None = None, retriever: Callable[[str], list[str]] | None = None):
+    def __init__(
+        self, data_dir: Path | None = None, retriever: Callable[[str], list[str]] | None = None
+    ):
         self._dir = Path(data_dir) if data_dir is not None else _kitsune_dir()
         try:
             self._dir.mkdir(parents=True, exist_ok=True)
@@ -655,11 +671,17 @@ class MemoryTail:
 # ═══════════════════════════════════════════════════════════════════
 
 _TOOL_TAIL_MAP: list[tuple[re.Pattern, list[str]]] = [
-    (re.compile(r"搜索|查一下|找找|搜一下|热点|新闻", re.IGNORECASE), ["通用搜索/联网检索", "baidu-search"]),
+    (
+        re.compile(r"搜索|查一下|找找|搜一下|热点|新闻", re.IGNORECASE),
+        ["通用搜索/联网检索", "baidu-search"],
+    ),
     (re.compile(r"ppt|幻灯片|汇报|演示", re.IGNORECASE), ["ppt（飞书幻灯片）", "ppt-creator"]),
     (re.compile(r"表格|excel|sheet|csv|记账|统计", re.IGNORECASE), ["sheet/xlsx", "数据可视化"]),
     (re.compile(r"文档|docx|word|报告|纪要|复盘", re.IGNORECASE), ["docx/word", "飞书文档"]),
-    (re.compile(r"图片|海报|logo|头像|插画|封面|壁纸", re.IGNORECASE), ["图像生成/设计", "图片理解"]),
+    (
+        re.compile(r"图片|海报|logo|头像|插画|封面|壁纸", re.IGNORECASE),
+        ["图像生成/设计", "图片理解"],
+    ),
     (re.compile(r"视频|剪辑|短片|宣传片|直播", re.IGNORECASE), ["视频生成/编辑", "视频解析"]),
     (re.compile(r"音频|录音|语音|配音"), ["音频处理", "录音转写"]),
     (re.compile(r"翻译|中译|英译|多语言"), ["翻译"]),
@@ -751,7 +773,7 @@ class ReviewTail:
         """确定性六问打分 + 改进项；真正调用 record_turn_review 落盘。"""
         verdict = verdict or {}
         risk_level = (verdict.get("risk") or {}).get("level", "low")
-        emotion = (verdict.get("emotion") or {})
+        emotion = verdict.get("emotion") or {}
         mode = verdict.get("mode", "")
         tails = verdict.get("tails", {})
 
@@ -819,7 +841,7 @@ class ReviewTail:
 
     def _append_notes(self, review: dict) -> bool:
         try:
-            line = f"- [{review.get('timestamp', _iso_now())[:19]}] {review.get('improvement','')}"
+            line = f"- [{review.get('timestamp', _iso_now())[:19]}] {review.get('improvement', '')}"
             with _file_lock:
                 lines: list[str] = []
                 if self._notes_file.exists():
@@ -840,7 +862,7 @@ class ReviewTail:
                 return False
             with _file_lock:
                 text = self._memory_md.read_text(encoding="utf-8")
-                line = f"- [{review.get('timestamp', _iso_now())[:10]}] {review.get('improvement','')}"
+                line = f"- [{review.get('timestamp', _iso_now())[:10]}] {review.get('improvement', '')}"
                 if line in text:
                     return False
                 header = "## 进化复盘"
@@ -858,9 +880,7 @@ class ReviewTail:
                     section, rest = tail[:rest_idx], tail[rest_idx:]
                 else:
                     section, rest = tail, ""
-                bullets = [
-                    line_it for line_it in section.splitlines() if line_it.startswith("- [")
-                ]
+                bullets = [line_it for line_it in section.splitlines() if line_it.startswith("- [")]
                 bullets.append(line)
                 bullets = bullets[-50:]
                 section = header + "\n" + "\n".join(bullets) + "\n"
@@ -938,7 +958,11 @@ class KitsuneHeart:
 
         # 8. 创意尾（仅创意/决策模式启用，且风控与伦理放行）
         creative: list[dict] = []
-        if mode in ("创意发散", "决策推演") and not risk.get("blocked") and ethics.get("verdict") != "refuse":
+        if (
+            mode in ("创意发散", "决策推演")
+            and not risk.get("blocked")
+            and ethics.get("verdict") != "refuse"
+        ):
             opts = self.creative_tail.diverge(message)
             creative = self.creative_tail.converge(opts, risk_level=risk.get("level", "low"))
 
@@ -1007,7 +1031,9 @@ class KitsuneHeart:
     def _run(self, name: str, fn: Callable, message: str) -> TailResult:
         try:
             data = fn(message)
-            return TailResult(tail=name, ok=True, data=data if isinstance(data, dict) else {"items": data})
+            return TailResult(
+                tail=name, ok=True, data=data if isinstance(data, dict) else {"items": data}
+            )
         except Exception as e:  # noqa: BLE001
             logger.debug("[狐心] tail %s failed: %s", name, e)
             return TailResult(tail=name, ok=False, error=str(e)[:200])

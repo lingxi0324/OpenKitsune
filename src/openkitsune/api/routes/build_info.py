@@ -1,4 +1,4 @@
-﻿"""Build-info endpoint backing the frontend stale-bundle banner.
+"""Build-info endpoint backing the frontend stale-bundle banner.
 
 P-RC-2 commit P2.8 mitigation for Phase 7 in the original revamp
 plan (red-prompt cache issues): the frontend embeds ``VITE_BUILD_ID``

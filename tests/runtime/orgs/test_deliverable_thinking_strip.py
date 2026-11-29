@@ -46,10 +46,7 @@ def test_strips_closed_thinking_block_keeps_document() -> None:
 def test_strips_multiple_blocks_and_think_variant() -> None:
     """case id: deliverable.thinking.multiple_and_think_variant"""
 
-    raw = (
-        "<think>先想想</think>正文一\n"
-        "<thinking>再想想</thinking>正文二\n# 标题\n内容"
-    )
+    raw = "<think>先想想</think>正文一\n<thinking>再想想</thinking>正文二\n# 标题\n内容"
     cleaned = strip_deliverable_thinking(raw)
     assert "先想想" not in cleaned and "再想想" not in cleaned
     assert "正文一" in cleaned and "正文二" in cleaned

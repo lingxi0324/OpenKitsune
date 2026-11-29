@@ -108,7 +108,4 @@ def all_paths_inside_workspace(
     candidates = candidate_path_fields(params)
     if not candidates:
         return True
-    return all(
-        is_inside_workspace(p, workspace_roots, base_dir=base_dir)
-        for p in candidates
-    )
+    return all(is_inside_workspace(p, workspace_roots, base_dir=base_dir) for p in candidates)

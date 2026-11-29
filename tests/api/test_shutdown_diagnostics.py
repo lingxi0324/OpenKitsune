@@ -105,8 +105,7 @@ def test_d_periodic_dump_fires(tmp_path: Path) -> None:
     time.sleep(0.7)
     contents = path.read_text(encoding="utf-8")
     assert "label=periodic" in contents, (
-        "diagnostics daemon should have emitted at least one periodic "
-        "snapshot within ~700ms"
+        "diagnostics daemon should have emitted at least one periodic snapshot within ~700ms"
     )
 
 
@@ -145,8 +144,7 @@ def test_f_stop_cleanly_joins_daemon(tmp_path: Path) -> None:
     # The named daemon must have exited (or at least be no longer
     # findable under its specific name).
     assert not any(
-        t.name == "openkitsune-shutdown-diagnostics" and t.is_alive()
-        for t in threading.enumerate()
+        t.name == "openkitsune-shutdown-diagnostics" and t.is_alive() for t in threading.enumerate()
     )
 
 

@@ -373,9 +373,7 @@ class DesktopController:
 
             # 执行点击
             clicks = 2 if double else 1
-            result = self.mouse.click(
-                x, y, button=button, clicks=clicks, modifiers=modifiers
-            )
+            result = self.mouse.click(x, y, button=button, clicks=clicks, modifiers=modifiers)
             result.target = str(target)
 
             return result
@@ -533,9 +531,7 @@ class DesktopController:
         modifiers: list[str] | tuple[str, ...] | None = None,
     ) -> ActionResult:
         """从当前鼠标位置拖拽到目标位置"""
-        return self.mouse.drag_to(
-            to_x, to_y, duration=duration, button=button, modifiers=modifiers
-        )
+        return self.mouse.drag_to(to_x, to_y, duration=duration, button=button, modifiers=modifiers)
 
     def mouse_position(self) -> tuple[int, int]:
         """当前鼠标屏幕坐标"""
@@ -723,7 +719,11 @@ class DesktopController:
                 for step_index, step in enumerate(steps):
                     if not isinstance(step, dict):
                         results.append(
-                            {"round": round_index, "step": step_index, "error": "step must be an object"}
+                            {
+                                "round": round_index,
+                                "step": step_index,
+                                "error": "step must be an object",
+                            }
                         )
                         success = False
                         if stop_on_error:
@@ -761,7 +761,11 @@ class DesktopController:
                                 "message": (
                                     outcome.get("error")
                                     if isinstance(outcome, dict) and outcome.get("error")
-                                    else (outcome.get("message") if isinstance(outcome, dict) else str(outcome))
+                                    else (
+                                        outcome.get("message")
+                                        if isinstance(outcome, dict)
+                                        else str(outcome)
+                                    )
                                 ),
                             }
                         )
@@ -1246,7 +1250,6 @@ class DesktopController:
 
         # Try to serve via the local API server
         try:
-
             # Resolve absolute path
             from pathlib import Path as _Path
 

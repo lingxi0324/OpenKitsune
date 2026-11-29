@@ -16,6 +16,7 @@ from openkitsune.runtime.context import (
 
 # ---- group_messages ----
 
+
 def test_group_messages_empty() -> None:
     assert group_messages([]) == []
 
@@ -55,6 +56,7 @@ def test_group_messages_assistant_text_only_does_not_group() -> None:
 
 # ---- calc_context_budget ----
 
+
 def test_calc_context_budget_small_window_falls_back() -> None:
     ep = SimpleNamespace(context_window=4096, max_tokens=2048)
     out = calc_context_budget(ep, fallback_window=32000)
@@ -76,6 +78,7 @@ def test_calc_context_budget_reserves_output_tokens() -> None:
 
 # ---- estimate_tokens ----
 
+
 def test_estimate_tokens_zero_for_empty() -> None:
     assert estimate_tokens("") >= 0
 
@@ -88,6 +91,7 @@ def test_estimate_tokens_grows_with_length() -> None:
 
 # ---- payload_size_bytes ----
 
+
 def test_payload_size_bytes_empty() -> None:
     assert payload_size_bytes([]) == 0
 
@@ -99,6 +103,7 @@ def test_payload_size_bytes_unicode_aware() -> None:
 
 
 # ---- sanitize_tool_pairs ----
+
 
 def test_sanitize_tool_pairs_drops_orphan_tool_use() -> None:
     msgs = [
@@ -151,6 +156,7 @@ def test_sanitize_tool_pairs_preserves_plain_text_messages() -> None:
 
 
 # ---- pre_request_cleanup ----
+
 
 def test_pre_request_cleanup_returns_list_for_empty_input() -> None:
     # ``microcompact`` is well-tested by its own suite; we just assert

@@ -33,7 +33,6 @@ from openkitsune.agent.reasoning import (
 from openkitsune.agent.state import ReasoningPhase, TaskState
 from openkitsune.runtime.models import TaskLifecycleState
 
-
 # ═══════════════════════════════════════════════════════════════
 # 1. 唯一：双维度奇偶一致性
 # ═══════════════════════════════════════════════════════════════
@@ -123,20 +122,19 @@ class TestRoutingCompleteness:
 
 class TestFeedforward:
     def test_guard_passes_complete_product(self) -> None:
-        assert _feedforward_complete(
-            [{"tool_name": "read", "output": "data"}]
-        ) is True
+        assert _feedforward_complete([{"tool_name": "read", "output": "data"}]) is True
 
     def test_guard_rejects_empty_product(self) -> None:
-        assert _feedforward_complete(
-            [{"tool_name": "read", "output": None, "content": None, "result": None}]
-        ) is False
+        assert (
+            _feedforward_complete(
+                [{"tool_name": "read", "output": None, "content": None, "result": None}]
+            )
+            is False
+        )
 
     def test_guard_allows_failed_tool(self) -> None:
         """失败结果不算递生断裂（由故障守卫另行处理）。"""
-        assert _feedforward_complete(
-            [{"tool_name": "bash", "is_error": True}]
-        ) is True
+        assert _feedforward_complete([{"tool_name": "bash", "is_error": True}]) is True
 
     def test_guard_allows_no_tools(self) -> None:
         assert _feedforward_complete([]) is True
@@ -206,9 +204,7 @@ class TestRegression:
             ReasoningPhase.IDLE: frozenset(
                 {ReasoningPhase.COMPILING, ReasoningPhase.THINK, ReasoningPhase.DONE}
             ),
-            ReasoningPhase.COMPILING: frozenset(
-                {ReasoningPhase.THINK, ReasoningPhase.DONE}
-            ),
+            ReasoningPhase.COMPILING: frozenset({ReasoningPhase.THINK, ReasoningPhase.DONE}),
             ReasoningPhase.THINK: frozenset(
                 {
                     ReasoningPhase.ACT,
@@ -223,16 +219,12 @@ class TestRegression:
             ReasoningPhase.OBSERVE: frozenset(
                 {ReasoningPhase.THINK, ReasoningPhase.VERIFY, ReasoningPhase.DONE}
             ),
-            ReasoningPhase.VERIFY: frozenset(
-                {ReasoningPhase.DONE, ReasoningPhase.THINK}
-            ),
-            ReasoningPhase.AWAITING_USER: frozenset(
-                {ReasoningPhase.THINK, ReasoningPhase.DONE}
-            ),
+            ReasoningPhase.VERIFY: frozenset({ReasoningPhase.DONE, ReasoningPhase.THINK}),
+            ReasoningPhase.AWAITING_USER: frozenset({ReasoningPhase.THINK, ReasoningPhase.DONE}),
             ReasoningPhase.DONE: frozenset({ReasoningPhase.IDLE}),
         }
         assert _derive_phase_transitions() == expected
-        assert _VALID_PHASE_TRANSITIONS == expected
+        assert expected == _VALID_PHASE_TRANSITIONS
 
     def test_derived_transition_table_closed(self) -> None:
         """推导表闭环：全部 8 态均有出边（无断头），DONE 唯一回 IDLE。"""
@@ -240,9 +232,7 @@ class TestRegression:
 
         for phase in ReasoningPhase:
             assert _VALID_PHASE_TRANSITIONS[phase], f"{phase} 无出边（断头）"
-        assert _VALID_PHASE_TRANSITIONS[ReasoningPhase.DONE] == frozenset(
-            {ReasoningPhase.IDLE}
-        )
+        assert _VALID_PHASE_TRANSITIONS[ReasoningPhase.DONE] == frozenset({ReasoningPhase.IDLE})
 
     def test_evaluate_decision_contract_unchanged(self) -> None:
         """evaluate_decision 守卫契约不变：正常上下文仍恰为 3 条既有守卫。"""

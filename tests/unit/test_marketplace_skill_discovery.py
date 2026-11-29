@@ -73,7 +73,9 @@ async def test_ambiguous_tool_calls_return_candidate_ids_without_mutation(tool):
 
 
 def test_catalogs_listing_and_recommendations_expose_official_name_and_id(tmp_path, monkeypatch):
-    monkeypatch.setattr(SkillCatalog, "_snapshot_path", staticmethod(lambda: tmp_path / "snapshot.json"))
+    monkeypatch.setattr(
+        SkillCatalog, "_snapshot_path", staticmethod(lambda: tmp_path / "snapshot.json")
+    )
     registry = SkillRegistry()
     registry._skills = {"tailored-resume-generator": entry("tailored-resume-generator")}
     catalog = SkillCatalog(registry)
@@ -98,7 +100,9 @@ def test_catalogs_listing_and_recommendations_expose_official_name_and_id(tmp_pa
 
 
 def test_disk_catalog_snapshot_tracks_official_name_changes(tmp_path, monkeypatch):
-    monkeypatch.setattr(SkillCatalog, "_snapshot_path", staticmethod(lambda: tmp_path / "snapshot.json"))
+    monkeypatch.setattr(
+        SkillCatalog, "_snapshot_path", staticmethod(lambda: tmp_path / "snapshot.json")
+    )
     registry = SkillRegistry()
     registry._skills = {"resume": entry("resume")}
     assert "岗位定制简历" in SkillCatalog(registry).get_grouped_compact_catalog()

@@ -104,10 +104,18 @@ def safe_install_error(value: object) -> str:
 
 
 def _pip_network_failure(output: str) -> bool:
-    return any(marker in output.lower() for marker in (
-        "incompleteread", "connection broken", "connection reset", "read timed out",
-        "readtimeout", "connection aborted", "temporary failure in name resolution",
-    ))
+    return any(
+        marker in output.lower()
+        for marker in (
+            "incompleteread",
+            "connection broken",
+            "connection reset",
+            "read timed out",
+            "readtimeout",
+            "connection aborted",
+            "temporary failure in name resolution",
+        )
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -607,7 +615,10 @@ def _run_pip_with_progress(
 
 
 def install_pip_deps(
-    plugin_dir: Path, manifest_requires: dict, *, progress: InstallProgress | None = None,
+    plugin_dir: Path,
+    manifest_requires: dict,
+    *,
+    progress: InstallProgress | None = None,
     raise_on_error: bool = False,
 ) -> bool:
     """Install the plugin's ``requires.pip`` packages into ``<plugin_dir>/deps``.
@@ -646,6 +657,7 @@ def install_pip_deps(
         *extra_args,
         *specs,
     ]
+
     def failed(message: str, reason: str) -> bool:
         if raise_on_error:
             raise PluginInstallError(message, reason=reason)
@@ -662,12 +674,18 @@ def install_pip_deps(
                 proc = _run_pip_with_progress(
                     [*attempt_cmd, "--progress-bar", "off"],
                     {**_pip_subprocess_env(py), "PYTHONUNBUFFERED": "1"},
-                    progress, timeout=remaining,
+                    progress,
+                    timeout=remaining,
                 )
             else:
                 proc = subprocess.run(
-                    attempt_cmd, check=False, capture_output=True, text=True,
-                    encoding="utf-8", errors="replace", env=_pip_subprocess_env(py),
+                    attempt_cmd,
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    env=_pip_subprocess_env(py),
                     timeout=remaining,
                 )
             if proc.returncode == 0:
@@ -693,8 +711,9 @@ def install_pip_deps(
     if proc.returncode != 0:
         excerpt = _pip_output_excerpt(proc)
         logger.error("pip install failed for %s (%s): %s", plugin_dir, context, excerpt)
-        return failed(excerpt, "dependency_network" if _pip_network_failure(excerpt)
-                      else "dependency_install")
+        return failed(
+            excerpt, "dependency_network" if _pip_network_failure(excerpt) else "dependency_install"
+        )
     return True
 
 
@@ -747,7 +766,10 @@ def _finalize_install(
         raise PluginInstallError(str(e)) from e
     try:
         installed = install_pip_deps(
-            plugin_dir, manifest.requires, progress=progress, raise_on_error=True,
+            plugin_dir,
+            manifest.requires,
+            progress=progress,
+            raise_on_error=True,
         )
     except PluginInstallError:
         if remove_on_failure:

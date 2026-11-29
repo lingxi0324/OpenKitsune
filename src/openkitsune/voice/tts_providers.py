@@ -112,7 +112,9 @@ def _parse_json_body(response: Any, raw: bytes) -> dict[str, Any]:
     return {}
 
 
-def _read_tts_response_json(response: Any, *, label: str, limit: int | None = None) -> dict[str, Any]:
+def _read_tts_response_json(
+    response: Any, *, label: str, limit: int | None = None
+) -> dict[str, Any]:
     return _parse_json_body(response, _read_tts_response_bytes(response, label=label, limit=limit))
 
 
@@ -124,12 +126,14 @@ def _write_bytes(output_path: str, audio_bytes: bytes) -> str:
 
 def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str], **extra: Any):
     import requests
+
     return requests.post(url, headers=headers, json=payload, timeout=60, stream=True, **extra)
 
 
 # ---- Edge TTS（免费默认）----
 def _import_edge_tts():
     import edge_tts
+
     return edge_tts
 
 
@@ -145,9 +149,13 @@ async def generate_edge_tts(text: str, output_path: str, tts_config: dict[str, A
     """
     edge_tts = _import_edge_tts()
     from .edge_tts_compat import patch_edge_tts
+
     patch_edge_tts(edge_tts)
-    edge_config = tts_config.get("edge") if isinstance(tts_config, dict) and isinstance(
-        tts_config.get("edge"), dict) else {}
+    edge_config = (
+        tts_config.get("edge")
+        if isinstance(tts_config, dict) and isinstance(tts_config.get("edge"), dict)
+        else {}
+    )
     voice = edge_config.get("voice") or DEFAULT_EDGE_VOICE
     if not edge_config.get("voice"):
         voice = _auto_edge_voice(text, voice)
@@ -197,12 +205,14 @@ def _elevenlabs_environment_kwargs(el_config: dict[str, Any]) -> dict[str, Any]:
     if not base_url:
         return {}
     from elevenlabs.environment import ElevenLabsEnvironment
+
     wss_url = (el_config.get("wss_url") or "").rstrip("/") or re.sub(r"^http", "ws", base_url)
     return {"environment": ElevenLabsEnvironment(base=base_url, wss=wss_url)}
 
 
 def _import_elevenlabs():
     from elevenlabs import ElevenLabs
+
     return ElevenLabs
 
 
@@ -215,7 +225,8 @@ def generate_elevenlabs(text: str, output_path: str, tts_config: dict[str, Any])
         text=text,
         voice_id=el_config.get("voice_id", DEFAULT_ELEVENLABS_VOICE_ID),
         model_id=el_config.get("model_id", DEFAULT_ELEVENLABS_MODEL_ID),
-        output_format="opus_48000_64" if output_path.endswith(".ogg") else "mp3_44100_128")
+        output_format="opus_48000_64" if output_path.endswith(".ogg") else "mp3_44100_128",
+    )
     with open(output_path, "wb") as f:
         f.writelines(audio_generator)
     return output_path
@@ -232,14 +243,40 @@ DEFAULT_XAI_OPTIMIZE_STREAMING_LATENCY_DEFAULT = 0
 DEFAULT_XAI_TEXT_NORMALIZATION_DEFAULT = False
 
 _XAI_INLINE_SPEECH_TAGS = (
-    "pause", "long-pause", "hum-tune", "laugh", "chuckle", "giggle", "cry", "tsk",
-    "tongue-click", "lip-smack", "breath", "inhale", "exhale", "sigh")
+    "pause",
+    "long-pause",
+    "hum-tune",
+    "laugh",
+    "chuckle",
+    "giggle",
+    "cry",
+    "tsk",
+    "tongue-click",
+    "lip-smack",
+    "breath",
+    "inhale",
+    "exhale",
+    "sigh",
+)
 _XAI_WRAPPING_SPEECH_TAGS = (
-    "soft", "whisper", "loud", "build-intensity", "decrease-intensity", "higher-pitch",
-    "lower-pitch", "slow", "fast", "sing-song", "singing", "laugh-speak", "emphasis")
+    "soft",
+    "whisper",
+    "loud",
+    "build-intensity",
+    "decrease-intensity",
+    "higher-pitch",
+    "lower-pitch",
+    "slow",
+    "fast",
+    "sing-song",
+    "singing",
+    "laugh-speak",
+    "emphasis",
+)
 _XAI_SPEECH_TAG_RE = re.compile(
     rf"(\[(?:{'|'.join(_XAI_INLINE_SPEECH_TAGS)})\]|</?(?:{'|'.join(_XAI_WRAPPING_SPEECH_TAGS)})>)",
-    flags=re.IGNORECASE)
+    flags=re.IGNORECASE,
+)
 _XAI_FIRST_SENTENCE_RE = re.compile(r"^(.{12,120}?[.!?…])\s+(?=\S)", flags=re.DOTALL)
 
 
@@ -268,15 +305,26 @@ def generate_xai_tts(text: str, output_path: str, tts_config: dict[str, Any]) ->
     auto_speech_tags = xai_config.get("auto_speech_tags", xai_config.get("speech_tags"))
     if config_bool(auto_speech_tags, DEFAULT_XAI_AUTO_SPEECH_TAGS):
         text = _apply_xai_auto_speech_tags(text)
-    speed = _clamped_number(xai_config.get("speed", tts_config.get("speed")), float,
-                            DEFAULT_XAI_SPEED_MIN, DEFAULT_XAI_SPEED_MAX)
+    speed = _clamped_number(
+        xai_config.get("speed", tts_config.get("speed")),
+        float,
+        DEFAULT_XAI_SPEED_MIN,
+        DEFAULT_XAI_SPEED_MAX,
+    )
     optimize_streaming_latency = _clamped_number(
         xai_config.get("optimize_streaming_latency", tts_config.get("optimize_streaming_latency")),
-        int, 0, 2)
-    text_normalization = config_bool(xai_config.get("text_normalization"),
-                                     DEFAULT_XAI_TEXT_NORMALIZATION_DEFAULT)
-    base_url = str(xai_config.get("base_url") or get_env_value("XAI_BASE_URL")
-                   or DEFAULT_XAI_BASE_URL).strip().rstrip("/")
+        int,
+        0,
+        2,
+    )
+    text_normalization = config_bool(
+        xai_config.get("text_normalization"), DEFAULT_XAI_TEXT_NORMALIZATION_DEFAULT
+    )
+    base_url = (
+        str(xai_config.get("base_url") or get_env_value("XAI_BASE_URL") or DEFAULT_XAI_BASE_URL)
+        .strip()
+        .rstrip("/")
+    )
     codec = "wav" if output_path.endswith(".wav") else "mp3"
     payload: dict[str, Any] = {"text": text, "voice_id": voice_id, "language": language}
     if codec != "mp3" or sample_rate != DEFAULT_XAI_SAMPLE_RATE or bit_rate != DEFAULT_XAI_BIT_RATE:
@@ -292,8 +340,11 @@ def generate_xai_tts(text: str, output_path: str, tts_config: dict[str, Any]) ->
         payload["optimize_streaming_latency"] = optimize_streaming_latency
     if text_normalization:
         payload["text_normalization"] = True
-    response = _post_json(f"{base_url}/tts", payload, {
-        "Authorization": f"Bearer {api_key}", "Content-Type": "application/json"})
+    response = _post_json(
+        f"{base_url}/tts",
+        payload,
+        {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+    )
     response.raise_for_status()
     return _write_bytes(output_path, _read_tts_response_bytes(response, label="xAI TTS"))
 
@@ -317,7 +368,8 @@ def _resolve_minimax_tts_runtime(tts_config: dict[str, Any]) -> tuple[str, str, 
     mm_config = tts_config.get("minimax") if isinstance(tts_config, dict) else {}
     credentials = {
         "global": ("MINIMAX_API_KEY", resolve_provider_key("MINIMAX_API_KEY", "minimax")),
-        "cn": ("MINIMAX_CN_API_KEY", resolve_provider_key("MINIMAX_CN_API_KEY", "minimax"))}
+        "cn": ("MINIMAX_CN_API_KEY", resolve_provider_key("MINIMAX_CN_API_KEY", "minimax")),
+    }
     region = str(mm_config.get("region") or "").strip().lower()
     if region and region not in ("global", "cn"):
         raise ValueError("tts.minimax.region must be 'global' or 'cn'")
@@ -326,8 +378,10 @@ def _resolve_minimax_tts_runtime(tts_config: dict[str, Any]) -> tuple[str, str, 
     credential_source, api_key = credentials[region]
     if not api_key:
         raise ValueError(f"{credential_source} not set for MiniMax TTS region {region!r}")
-    endpoint = str(mm_config.get("base_url") or
-                   (DEFAULT_MINIMAX_CN_BASE_URL if region == "cn" else DEFAULT_MINIMAX_BASE_URL)).strip()
+    endpoint = str(
+        mm_config.get("base_url")
+        or (DEFAULT_MINIMAX_CN_BASE_URL if region == "cn" else DEFAULT_MINIMAX_BASE_URL)
+    ).strip()
     return region, endpoint, api_key
 
 
@@ -336,7 +390,8 @@ def _raise_minimax_api_error(result: dict[str, Any]) -> None:
     status_code = base_resp.get("status_code", -1)
     if status_code != 0:
         raise RuntimeError(
-            f"MiniMax TTS API error (code {status_code}): {base_resp.get('status_msg', 'unknown error')}")
+            f"MiniMax TTS API error (code {status_code}): {base_resp.get('status_msg', 'unknown error')}"
+        )
 
 
 def generate_minimax_tts(text: str, output_path: str, tts_config: dict[str, Any]) -> str:
@@ -345,27 +400,38 @@ def generate_minimax_tts(text: str, output_path: str, tts_config: dict[str, Any]
     mm_config = tts_config.get("minimax") if isinstance(tts_config, dict) else {}
     model = mm_config.get("model", DEFAULT_MINIMAX_MODEL)
     voice_id = mm_config.get("voice_id", DEFAULT_MINIMAX_VOICE_ID)
-    group_id = (str(mm_config.get("group_id") or "").strip()
-                or (get_env_value("MINIMAX_GROUP_ID") or "").strip())
+    group_id = (
+        str(mm_config.get("group_id") or "").strip()
+        or (get_env_value("MINIMAX_GROUP_ID") or "").strip()
+    )
     if group_id and "GroupId=" not in base_url:
         base_url = f"{base_url}{'&' if '?' in base_url else '?'}GroupId={group_id}"
     is_t2a_v2 = "t2a_v2" in base_url
     if is_t2a_v2:
         payload = {
-            "model": model, "text": text,
+            "model": model,
+            "text": text,
             "voice_setting": {
-                "voice_id": voice_id, "speed": mm_config.get("speed", 1.0),
-                "vol": mm_config.get("vol", 1.0), "pitch": mm_config.get("pitch", 0),
-                "emotion": mm_config.get("emotion", "neutral")},
+                "voice_id": voice_id,
+                "speed": mm_config.get("speed", 1.0),
+                "vol": mm_config.get("vol", 1.0),
+                "pitch": mm_config.get("pitch", 0),
+                "emotion": mm_config.get("emotion", "neutral"),
+            },
             "audio_setting": {
                 "sample_rate": mm_config.get("sample_rate", 32000),
                 "bitrate": mm_config.get("bitrate", 128000),
-                "format": "mp3", "channel": 1},
+                "format": "mp3",
+                "channel": 1,
+            },
         }
     else:
         payload = {"model": model, "text": text, "voice_id": voice_id}
-    response = _post_json(base_url, payload, {
-        "Content-Type": "application/json", "Authorization": f"Bearer {api_key}"})
+    response = _post_json(
+        base_url,
+        payload,
+        {"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+    )
     if is_t2a_v2:
         response.raise_for_status()
         result = _read_tts_response_json(response, label="MiniMax TTS")
@@ -384,13 +450,15 @@ def generate_minimax_tts(text: str, output_path: str, tts_config: dict[str, Any]
     except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
         response.raise_for_status()
         raise RuntimeError(
-            f"MiniMax TTS returned unexpected Content-Type '{content_type}' ({len(raw_body)} bytes)")
+            f"MiniMax TTS returned unexpected Content-Type '{content_type}' ({len(raw_body)} bytes)"
+        )
     raise RuntimeError("MiniMax TTS returned no audio data")
 
 
 # ---- Mistral (Voxtral TTS，base64 音频，原生 Opus) ----
 def _import_mistral_client():
     from mistralai import Mistral
+
     return Mistral
 
 
@@ -404,9 +472,11 @@ def generate_mistral_tts(text: str, output_path: str, tts_config: dict[str, Any]
     try:
         with Mistral(**client_kwargs) as client:
             response = client.audio.speech.complete(
-                model=mi_config.get("model", DEFAULT_MISTRAL_TTS_MODEL), input=text,
+                model=mi_config.get("model", DEFAULT_MISTRAL_TTS_MODEL),
+                input=text,
                 voice_id=mi_config.get("voice_id") or DEFAULT_MISTRAL_TTS_VOICE_ID,
-                response_format=_tts_response_format_from_path(output_path))
+                response_format=_tts_response_format_from_path(output_path),
+            )
             audio_bytes = base64.b64decode(response.audio_data)
     except ValueError:
         raise
@@ -420,23 +490,42 @@ def generate_mistral_tts(text: str, output_path: str, tts_config: dict[str, Any]
 def generate_gemini_tts(text: str, output_path: str, tts_config: dict[str, Any]) -> str:
     """Gemini ``generateContent`` + ``responseModalities=["AUDIO"]``。回复为 base64 24kHz
     mono 16-bit PCM，包装为 WAV 后 ffmpeg 转目标容器。"""
-    api_key = resolve_provider_key("GEMINI_API_KEY", "gemini") or resolve_provider_key("GOOGLE_API_KEY", "gemini")
+    api_key = resolve_provider_key("GEMINI_API_KEY", "gemini") or resolve_provider_key(
+        "GOOGLE_API_KEY", "gemini"
+    )
     if not api_key:
-        raise ValueError("GEMINI_API_KEY not set. Get one at https://aistudio.google.com/app/apikey")
+        raise ValueError(
+            "GEMINI_API_KEY not set. Get one at https://aistudio.google.com/app/apikey"
+        )
     gemini_config = tts_config.get("gemini") if isinstance(tts_config, dict) else {}
-    model = str(gemini_config.get("model", DEFAULT_GEMINI_TTS_MODEL)).strip() or DEFAULT_GEMINI_TTS_MODEL
-    voice = str(gemini_config.get("voice", DEFAULT_GEMINI_TTS_VOICE)).strip() or DEFAULT_GEMINI_TTS_VOICE
-    base_url = str(gemini_config.get("base_url") or get_env_value("GEMINI_BASE_URL")
-                   or DEFAULT_GEMINI_TTS_BASE_URL).strip().rstrip("/")
+    model = (
+        str(gemini_config.get("model", DEFAULT_GEMINI_TTS_MODEL)).strip()
+        or DEFAULT_GEMINI_TTS_MODEL
+    )
+    voice = (
+        str(gemini_config.get("voice", DEFAULT_GEMINI_TTS_VOICE)).strip()
+        or DEFAULT_GEMINI_TTS_VOICE
+    )
+    base_url = (
+        str(
+            gemini_config.get("base_url")
+            or get_env_value("GEMINI_BASE_URL")
+            or DEFAULT_GEMINI_TTS_BASE_URL
+        )
+        .strip()
+        .rstrip("/")
+    )
     payload: dict[str, Any] = {
         "contents": [{"parts": [{"text": text}]}],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
-            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}},
+            "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
+        },
     }
     headers = {"Content-Type": "application/json"}
-    response = _post_json(f"{base_url}/models/{model}:generateContent", payload, headers,
-                          params={"key": api_key})
+    response = _post_json(
+        f"{base_url}/models/{model}:generateContent", payload, headers, params={"key": api_key}
+    )
     if response.status_code != 200:
         detail = _gemini_error_detail(response)
         raise RuntimeError(f"Gemini TTS API error (HTTP {response.status_code}): {detail}")
@@ -446,7 +535,9 @@ def generate_gemini_tts(text: str, output_path: str, tts_config: dict[str, Any])
         audio_part = next((p for p in parts if "inlineData" in p or "inline_data" in p), None)
         if audio_part is None:
             raise RuntimeError("Gemini TTS response contained no audio data")
-        audio_b64 = (audio_part.get("inlineData") or audio_part.get("inline_data") or {}).get("data", "")
+        audio_b64 = (audio_part.get("inlineData") or audio_part.get("inline_data") or {}).get(
+            "data", ""
+        )
     except (KeyError, IndexError, TypeError) as e:
         raise RuntimeError(f"Gemini TTS response was malformed: {e}") from e
     if not audio_b64:
@@ -467,22 +558,35 @@ def _gemini_error_detail(response: Any) -> str:
 # ---- OpenAI / DeepInfra（OpenAI-compatible）----
 def _import_openai_client():
     from openai import OpenAI
+
     return OpenAI
 
 
 def generate_openai_tts(
-    text: str, output_path: str, tts_config: dict[str, Any], *, api_key: str | None = None,
-    base_url: str | None = None, model: str | None = None, voice: str | None = None,
-    speed: float | None = None, instructions: str | None = None,
+    text: str,
+    output_path: str,
+    tts_config: dict[str, Any],
+    *,
+    api_key: str | None = None,
+    base_url: str | None = None,
+    model: str | None = None,
+    voice: str | None = None,
+    speed: float | None = None,
+    instructions: str | None = None,
 ) -> str:
     """OpenAI ``audio.speech.create`` 形状。显式 kwargs 供 DeepInfra 等 OpenAI 兼容后端
     注入凭证/模型/音色；否则走 ``tts.openai`` 配置 + 环境密钥链。"""
     oai_config = tts_config.get("openai") if isinstance(tts_config, dict) else {}
     if api_key is None:
-        api_key = (oai_config.get("api_key") or resolve_provider_key("OPENAI_API_KEY", "openai")
-                   or resolve_provider_key("VOICE_TOOLS_OPENAI_KEY", "openai"))
+        api_key = (
+            oai_config.get("api_key")
+            or resolve_provider_key("OPENAI_API_KEY", "openai")
+            or resolve_provider_key("VOICE_TOOLS_OPENAI_KEY", "openai")
+        )
         if not api_key:
-            raise ValueError("No OpenAI audio credentials. Set OPENAI_API_KEY or tts.openai.api_key.")
+            raise ValueError(
+                "No OpenAI audio credentials. Set OPENAI_API_KEY or tts.openai.api_key."
+            )
     if model is None:
         model = oai_config.get("model", DEFAULT_OPENAI_MODEL)
     if voice is None:
@@ -493,9 +597,12 @@ def generate_openai_tts(
         speed_default = tts_config.get("speed", 1.0) if isinstance(tts_config, dict) else 1.0
         speed = float(oai_config.get("speed", speed_default))
     create_kwargs: dict[str, Any] = {
-        "model": model, "voice": voice, "input": text,
+        "model": model,
+        "voice": voice,
+        "input": text,
         "response_format": _tts_response_format_from_path(output_path),
-        "extra_headers": {"x-idempotency-key": str(uuid.uuid4())}}
+        "extra_headers": {"x-idempotency-key": str(uuid.uuid4())},
+    }
     if speed != 1.0:
         create_kwargs["speed"] = max(0.25, min(4.0, speed))
     if instructions:
@@ -520,7 +627,12 @@ def generate_deepinfra_tts(text: str, output_path: str, tts_config: dict[str, An
     di_config = tts_config.get("deepinfra") if isinstance(tts_config, dict) else {}
     model = di_config.get("model") or "deepinfra-tts"
     return generate_openai_tts(
-        text, output_path, tts_config, api_key=api_key,
+        text,
+        output_path,
+        tts_config,
+        api_key=api_key,
         base_url=di_config.get("base_url") or "https://api.deepinfra.com/v1/openai",
-        model=model, voice=di_config.get("voice", DEFAULT_DEEPINFRA_TTS_VOICE),
-        speed=float(di_config.get("speed", tts_config.get("speed", 1.0))))
+        model=model,
+        voice=di_config.get("voice", DEFAULT_DEEPINFRA_TTS_VOICE),
+        speed=float(di_config.get("speed", tts_config.get("speed", 1.0))),
+    )

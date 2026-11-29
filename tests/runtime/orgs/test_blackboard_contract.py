@@ -163,7 +163,9 @@ def test_node_and_dept_carry_attachments(backend_spec, tmp_path: Path) -> None:
     att = [{"filename": "report.md", "path": "/x/report.md", "size_bytes": 1234}]
     try:
         bb = _bb(backend, tmp_path, "org_contract")
-        bb.write_node("node_c", "节点 node_c 完成交付（500 字）", tags=["deliverable"], attachments=att)
+        bb.write_node(
+            "node_c", "节点 node_c 完成交付（500 字）", tags=["deliverable"], attachments=att
+        )
         bb.write_department(
             "eng", "节点 node_c 完成交付（500 字）", "node_c", tags=["deliverable"], attachments=att
         )
@@ -265,13 +267,9 @@ def test_ttl_expired_skipped_on_read(backend_spec, tmp_path: Path) -> None:
         expired = _make_entry(content="stale row", importance=0.99)
         expired.ttl_hours = 1
         expired.created_at = past
-        backend.append(
-            MemoryScope.ORG, "org_contract", expired, max_entries=MAX_ORG_MEMORIES
-        )
+        backend.append(MemoryScope.ORG, "org_contract", expired, max_entries=MAX_ORG_MEMORIES)
         fresh = _make_entry(content="fresh row", importance=0.5)
-        backend.append(
-            MemoryScope.ORG, "org_contract", fresh, max_entries=MAX_ORG_MEMORIES
-        )
+        backend.append(MemoryScope.ORG, "org_contract", fresh, max_entries=MAX_ORG_MEMORIES)
         bb = _bb(backend, tmp_path, "org_contract")
         rows = bb.read_org(limit=999)
         contents = [r.content for r in rows]
@@ -369,9 +367,7 @@ def test_all_for_scope_and_concurrent_writes(backend_spec, tmp_path: Path) -> No
             except BaseException as exc:  # noqa: BLE001
                 errors.append(exc)
 
-        threads = [
-            threading.Thread(target=worker, args=(c,)) for c in ("a", "b")
-        ]
+        threads = [threading.Thread(target=worker, args=(c,)) for c in ("a", "b")]
         for t in threads:
             t.start()
         for t in threads:

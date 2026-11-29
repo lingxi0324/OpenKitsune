@@ -158,11 +158,11 @@ def test_transition_keeps_lifecycle_on_interrupt() -> None:
     state = TaskState(task_id="t")
     state.transition(ReasoningPhase.COMPILING)  # → PLANNING
     state.transition(ReasoningPhase.THINK)
-    state.transition(ReasoningPhase.ACT)        # → EXECUTING
+    state.transition(ReasoningPhase.ACT)  # → EXECUTING
     assert state.lifecycle == TaskLifecycleState.EXECUTING
     state.transition(ReasoningPhase.AWAITING_USER)  # 中断：保持 EXECUTING
     assert state.lifecycle == TaskLifecycleState.EXECUTING
-    state.transition(ReasoningPhase.THINK)      # 恢复推进：门序同步回 WAITING_DEPS
+    state.transition(ReasoningPhase.THINK)  # 恢复推进：门序同步回 WAITING_DEPS
     assert state.lifecycle == TaskLifecycleState.WAITING_DEPS
 
 
@@ -172,9 +172,7 @@ def test_derive_lifecycle_for_phase_none_for_non_progressing() -> None:
 
     assert derive_lifecycle_for_phase(ReasoningPhase.IDLE) is None
     assert derive_lifecycle_for_phase(ReasoningPhase.AWAITING_USER) is None
-    assert derive_lifecycle_for_phase(ReasoningPhase.COMPILING) is (
-        TaskLifecycleState.PLANNING
-    )
+    assert derive_lifecycle_for_phase(ReasoningPhase.COMPILING) is (TaskLifecycleState.PLANNING)
 
 
 # ---------------------------------------------------------------------------

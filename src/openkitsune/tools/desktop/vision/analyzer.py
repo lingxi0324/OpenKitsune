@@ -31,13 +31,44 @@ logger = logging.getLogger(__name__)
 
 # JSON 骨架词：宽松文本提取时用于过滤掉模型输出的键名/结构词
 _JSON_SKELETON_KEYS = {
-    "texts", "main_text", "content", "bbox", "bbox_2d", "type", "title",
-    "label", "button", "input", "application", "window_title", "page_type",
-    "main_content", "regions", "key_actions", "alerts", "summary",
-    "elements", "total_count", "found", "element", "reasoning",
-    "confidence", "description", "center", "answer", "relevant_elements",
-    "success", "changes", "matches_expectation", "current_state",
-    "added", "removed", "changed", "layout_changes", "name", "text",
+    "texts",
+    "main_text",
+    "content",
+    "bbox",
+    "bbox_2d",
+    "type",
+    "title",
+    "label",
+    "button",
+    "input",
+    "application",
+    "window_title",
+    "page_type",
+    "main_content",
+    "regions",
+    "key_actions",
+    "alerts",
+    "summary",
+    "elements",
+    "total_count",
+    "found",
+    "element",
+    "reasoning",
+    "confidence",
+    "description",
+    "center",
+    "answer",
+    "relevant_elements",
+    "success",
+    "changes",
+    "matches_expectation",
+    "current_state",
+    "added",
+    "removed",
+    "changed",
+    "layout_changes",
+    "name",
+    "text",
 }
 
 
@@ -230,7 +261,7 @@ class VisionAnalyzer:
                 elif cur in "}]":
                     depth -= 1
                     if depth == 0:
-                        spans.append(text[start:idx + 1])
+                        spans.append(text[start : idx + 1])
                         break
             if len(spans) >= limit:
                 break
@@ -282,21 +313,21 @@ class VisionAnalyzer:
                     elif ch in "}]":
                         depth -= 1
                         if depth == 0:
-                            return json.loads(json_str[:i + 1])
+                            return json.loads(json_str[: i + 1])
         except json.JSONDecodeError:
             pass
         # 4. Strip non-JSON trailing content after last }
         try:
             idx = json_str.rfind("}")
             if idx >= 0:
-                return json.loads(json_str[:idx + 1])
+                return json.loads(json_str[: idx + 1])
         except json.JSONDecodeError:
             pass
         # 5. Strip non-JSON trailing content after last ]
         try:
             idx = json_str.rfind("]")
             if idx >= 0:
-                return json.loads(json_str[:idx + 1])
+                return json.loads(json_str[: idx + 1])
         except json.JSONDecodeError:
             pass
         return None
@@ -328,12 +359,12 @@ class VisionAnalyzer:
             if not line or len(line) < 2:
                 continue
             # 跳过键名行（如 "texts":、main_text:）
-            if re.match(r'^[A-Za-z_][A-Za-z0-9_]*\s*:$', line):
+            if re.match(r"^[A-Za-z_][A-Za-z0-9_]*\s*:$", line):
                 continue
             if _is_json_skeleton(line):
                 continue
             # 去掉行内键名前缀
-            line = re.sub(r'^[A-Za-z_][A-Za-z0-9_]*\s*:\s*', '', line)
+            line = re.sub(r"^[A-Za-z_][A-Za-z0-9_]*\s*:\s*", "", line)
             line = line.strip().strip('",[]{} ')
             if line and line not in lines and len(line) >= 2:
                 lines.append(line)
@@ -404,7 +435,9 @@ class VisionAnalyzer:
                     right=int(bbox_data[2]),
                     bottom=int(bbox_data[3]),
                 ),
-                confidence=float(element.get("confidence", 0.8) if isinstance(element, dict) else 0.8),
+                confidence=float(
+                    element.get("confidence", 0.8) if isinstance(element, dict) else 0.8
+                ),
                 reasoning=result.get("reasoning", ""),
             )
 
@@ -706,7 +739,10 @@ class VisionAnalyzer:
                         ElementLocation(
                             description=line,
                             bbox=BoundingBox(
-                                left=0, top=0, right=100, bottom=20,
+                                left=0,
+                                top=0,
+                                right=100,
+                                bottom=20,
                             ),
                         )
                     )
@@ -823,11 +859,7 @@ class VisionAnalyzer:
                 with open(txt_path, encoding="utf-8") as f:
                     raw_text = f.read()
 
-                lines = [
-                    line.strip()
-                    for line in raw_text.splitlines()
-                    if line.strip()
-                ]
+                lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
                 if not lines:
                     return VisionResult(
                         success=False,

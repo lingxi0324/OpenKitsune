@@ -182,7 +182,9 @@ async def test_delete_profile_invalidates_both_agent_pools(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_delete_profile_preserves_success_when_runtime_invalidation_fails(monkeypatch) -> None:
+async def test_delete_profile_preserves_success_when_runtime_invalidation_fails(
+    monkeypatch,
+) -> None:
     from openkitsune.agents import profile as profile_module
     from openkitsune.api.routes.agents import delete_agent_profile
     from openkitsune.config import settings

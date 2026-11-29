@@ -7,20 +7,18 @@ fallback streak 熔断、结构退避、可行性跳过、持久化钩子。
 import time
 from types import SimpleNamespace
 
-import pytest
-
 from openkitsune.core._compaction_guard import CompactionGuard
 
 
 def _guard(**overrides) -> CompactionGuard:
-    params = dict(
-        failure_cooldown_seconds=100.0,
-        max_ineffective_strikes=2,
-        max_fallback_streak=2,
-        recovery_seconds=10.0,
-        structural_backoff_seconds=50.0,
-        feasibility_skip_fraction=0.25,
-    )
+    params = {
+        "failure_cooldown_seconds": 100.0,
+        "max_ineffective_strikes": 2,
+        "max_fallback_streak": 2,
+        "recovery_seconds": 10.0,
+        "structural_backoff_seconds": 50.0,
+        "feasibility_skip_fraction": 0.25,
+    }
     params.update(overrides)
     return CompactionGuard(**params)
 

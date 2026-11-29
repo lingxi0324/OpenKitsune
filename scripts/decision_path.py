@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """DecisionPath 写入/查询工具（V2.0 核心数据对象落点）。
 
 用法：
@@ -11,6 +10,7 @@
   - --json 可传完整 paths 数组（name/pros/cons/risk/cost/score）；
   - 未传 --json 时走交互参数（--path-a/--path-b/--recommend/--fallback 等）。
 """
+
 import argparse
 import json
 import sys
@@ -98,7 +98,9 @@ def cmd_list(_: argparse.Namespace) -> None:
     for f in files:
         try:
             d = json.loads(f.read_text(encoding="utf-8"))
-            print(f"{d.get('id','?')}  {d.get('created_at','?')}  目标: {d.get('goal','')[:40]}  路径数: {len(d.get('paths', []))}")
+            print(
+                f"{d.get('id', '?')}  {d.get('created_at', '?')}  目标: {d.get('goal', '')[:40]}  路径数: {len(d.get('paths', []))}"
+            )
         except Exception:
             print(f"{f.name}  (解析失败)")
 

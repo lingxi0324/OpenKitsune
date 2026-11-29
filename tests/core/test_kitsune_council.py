@@ -1,4 +1,5 @@
 """九尾议会自主调度内核 · 单元测试（stdlib unittest，无需 pytest）"""
+
 import importlib
 import sys
 import types
@@ -17,9 +18,7 @@ class _FakeTurnReviewMixin:
     """为需要复盘调用的测试类提供作用域内 fake turn_review"""
 
     def setUp(self):
-        self._tr_patch = patch.dict(
-            sys.modules, {"openkitsune.evolution.turn_review": _FAKE_TR}
-        )
+        self._tr_patch = patch.dict(sys.modules, {"openkitsune.evolution.turn_review": _FAKE_TR})
         self._tr_patch.start()
         _FAKE_TR.record_turn_review.reset_mock()
 
@@ -156,7 +155,10 @@ class TestBuildSection(unittest.TestCase):
 class TestVerifyCoverage(unittest.TestCase):
     def test_covered(self):
         p = classify_request("帮我分析下要不要换工作")
-        v = verify_coverage(p, "我理解你的纠结，先看目标与取舍：方案A稳定但发展慢，方案B有风险但上限高；建议先评估代价再做决定。")
+        v = verify_coverage(
+            p,
+            "我理解你的纠结，先看目标与取舍：方案A稳定但发展慢，方案B有风险但上限高；建议先评估代价再做决定。",
+        )
         self.assertTrue(v.checked)
         self.assertFalse(v.insufficient)
 
@@ -179,7 +181,12 @@ class TestReviewTurn(_FakeTurnReviewMixin, unittest.TestCase):
 
     def test_writes_record(self):
         p = classify_request("帮我分析下要不要换工作")
-        ok = review_turn(p, task_id="t1", session_id="s1", response_text="考虑风险与代价，建议先列出候选路径再决定。")
+        ok = review_turn(
+            p,
+            task_id="t1",
+            session_id="s1",
+            response_text="考虑风险与代价，建议先列出候选路径再决定。",
+        )
         self.assertTrue(ok)
         _FAKE_TR.record_turn_review.assert_called_once()
         kwargs = _FAKE_TR.record_turn_review.call_args.kwargs
@@ -207,7 +214,9 @@ class TestReviewTurn(_FakeTurnReviewMixin, unittest.TestCase):
 
 class TestShouldDispatch(unittest.TestCase):
     def test_complex_decision(self):
-        p = classify_request("帮我做一份全面的职业规划，分析五个方向，涉及跳槽、创业、深造，影响未来十年")
+        p = classify_request(
+            "帮我做一份全面的职业规划，分析五个方向，涉及跳槽、创业、深造，影响未来十年"
+        )
         self.assertTrue(should_dispatch(p))
 
     def test_simple_no(self):
@@ -232,7 +241,9 @@ class TestCouncilInstance(_FakeTurnReviewMixin, unittest.TestCase):
     def test_after_turn_wires(self):
         c = kc.KitsuneCouncil()
         c.prepare_turn("帮我分析下要不要换工作")
-        ok = c.after_turn(message="帮我分析下要不要换工作", reply="考虑风险与代价。", session_id="sx")
+        ok = c.after_turn(
+            message="帮我分析下要不要换工作", reply="考虑风险与代价。", session_id="sx"
+        )
         self.assertTrue(ok)
         _FAKE_TR.record_turn_review.assert_called_once()
 

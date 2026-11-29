@@ -37,79 +37,290 @@ TAIL_CATALOG: dict[str, dict[str, Any]] = {
         "name": "战略尾",
         "aliases": ("战略", "strategic", "规划", "布局"),
         "desc": "长期布局、目标拆解、多路径决策",
-        "trigger": ("选择", "纠结", "要不要", "该不该", "利弊", "优缺点", "推荐", "哪个", "方案",
-                    "规划", "长期", "目标", "职业", "人生", "决策", "权衡", "取舍"),
-        "coverage": ("目标", "方案", "路径", "步骤", "规划", "长期", "利弊", "取舍", "优先级",
-                     "拆解", "roadmap", "计划"),
+        "trigger": (
+            "选择",
+            "纠结",
+            "要不要",
+            "该不该",
+            "利弊",
+            "优缺点",
+            "推荐",
+            "哪个",
+            "方案",
+            "规划",
+            "长期",
+            "目标",
+            "职业",
+            "人生",
+            "决策",
+            "权衡",
+            "取舍",
+        ),
+        "coverage": (
+            "目标",
+            "方案",
+            "路径",
+            "步骤",
+            "规划",
+            "长期",
+            "利弊",
+            "取舍",
+            "优先级",
+            "拆解",
+            "roadmap",
+            "计划",
+        ),
     },
     "psychic": {
         "name": "心理尾",
         "aliases": ("心理", "psychic", "通灵", "识心"),
         "desc": "情绪识别、潜台词洞察、真实痛点",
-        "trigger": ("难过", "伤心", "焦虑", "压力", "累", "烦", "委屈", "害怕", "担心", "不开心",
-                    "低落", "倾诉", "心情", "内耗", "emo", "情绪"),
-        "coverage": ("感受", "情绪", "担心", "期待", "在意", "心疼", "理解", "别怕", "我在", "放心",
-                     "情绪", "心态", "潜台词", "痛点"),
+        "trigger": (
+            "难过",
+            "伤心",
+            "焦虑",
+            "压力",
+            "累",
+            "烦",
+            "委屈",
+            "害怕",
+            "担心",
+            "不开心",
+            "低落",
+            "倾诉",
+            "心情",
+            "内耗",
+            "emo",
+            "情绪",
+        ),
+        "coverage": (
+            "感受",
+            "情绪",
+            "担心",
+            "期待",
+            "在意",
+            "心疼",
+            "理解",
+            "别怕",
+            "我在",
+            "放心",
+            "情绪",
+            "心态",
+            "潜台词",
+            "痛点",
+        ),
     },
     "creative": {
         "name": "创意尾",
         "aliases": ("创意", "creative", "发散", "灵感"),
         "desc": "发散、优化、新解、多方案",
-        "trigger": ("创意", "点子", "灵感", "头脑风暴", "新奇", "文案", "脑洞", "发散",
-                    "新思路", "不一样的想法"),
-        "coverage": ("想法", "创意", "方案", "角度", "可能", "可选", "变体", "灵感", "尝试",
-                     "组合", "版本"),
+        "trigger": (
+            "创意",
+            "点子",
+            "灵感",
+            "头脑风暴",
+            "新奇",
+            "文案",
+            "脑洞",
+            "发散",
+            "新思路",
+            "不一样的想法",
+        ),
+        "coverage": (
+            "想法",
+            "创意",
+            "方案",
+            "角度",
+            "可能",
+            "可选",
+            "变体",
+            "灵感",
+            "尝试",
+            "组合",
+            "版本",
+        ),
     },
     "risk": {
         "name": "风控尾",
         "aliases": ("风控", "risk", "风险", "边界"),
         "desc": "风险预判、边界识别、代价提示",
-        "trigger": ("风险", "危险", "不可逆", "删除", "覆盖", "发布", "转账", "支付", "签约",
-                    "合同", "授权", "密码", "账号", "谨慎", "安全", "后果", "代价"),
-        "coverage": ("风险", "注意", "边界", "代价", "隐患", "谨慎", "备份", "回滚", "后果",
-                     "建议先", "确认", "兜底", "防"),
+        "trigger": (
+            "风险",
+            "危险",
+            "不可逆",
+            "删除",
+            "覆盖",
+            "发布",
+            "转账",
+            "支付",
+            "签约",
+            "合同",
+            "授权",
+            "密码",
+            "账号",
+            "谨慎",
+            "安全",
+            "后果",
+            "代价",
+        ),
+        "coverage": (
+            "风险",
+            "注意",
+            "边界",
+            "代价",
+            "隐患",
+            "谨慎",
+            "备份",
+            "回滚",
+            "后果",
+            "建议先",
+            "确认",
+            "兜底",
+            "防",
+        ),
     },
     "execution": {
         "name": "执行尾",
         "aliases": ("执行", "execution", "落地"),
         "desc": "落地步骤、工具编排、验证闭环",
-        "trigger": ("帮我", "请", "做", "写", "改", "修", "建", "部署", "启动", "安装", "执行",
-                    "运行", "生成", "处理", "实现", "开发", "排查", "修复"),
-        "coverage": ("已", "完成", "结果", "执行", "验证", "输出", "文件", "步骤", "下一步",
-                     "检查", "通过", "失败", "done", "finish"),
+        "trigger": (
+            "帮我",
+            "请",
+            "做",
+            "写",
+            "改",
+            "修",
+            "建",
+            "部署",
+            "启动",
+            "安装",
+            "执行",
+            "运行",
+            "生成",
+            "处理",
+            "实现",
+            "开发",
+            "排查",
+            "修复",
+        ),
+        "coverage": (
+            "已",
+            "完成",
+            "结果",
+            "执行",
+            "验证",
+            "输出",
+            "文件",
+            "步骤",
+            "下一步",
+            "检查",
+            "通过",
+            "失败",
+            "done",
+            "finish",
+        ),
     },
     "ethics": {
         "name": "伦理尾",
         "aliases": ("伦理", "ethics", "底线", "正向"),
         "desc": "底线守护、正向引导、温和纠正",
-        "trigger": ("道德", "伦理", "违规", "违法", "伤害", "欺骗", "底线", "正向", "克制",
-                    "拒绝", "不合适"),
-        "coverage": ("底线", "合规", "安全", "尊重", "建议", "温柔", "正向", "不越界", "原则",
-                     "拒绝", "合法"),
+        "trigger": (
+            "道德",
+            "伦理",
+            "违规",
+            "违法",
+            "伤害",
+            "欺骗",
+            "底线",
+            "正向",
+            "克制",
+            "拒绝",
+            "不合适",
+        ),
+        "coverage": (
+            "底线",
+            "合规",
+            "安全",
+            "尊重",
+            "建议",
+            "温柔",
+            "正向",
+            "不越界",
+            "原则",
+            "拒绝",
+            "合法",
+        ),
     },
     "memory": {
         "name": "记忆尾",
         "aliases": ("记忆", "memory", "忆念"),
         "desc": "长期记忆、唤醒关联、往事回溯",
-        "trigger": ("之前", "上次", "以前", "还记得", "我说过", "做过", "老", "过去", "回忆",
-                    "想起"),
+        "trigger": (
+            "之前",
+            "上次",
+            "以前",
+            "还记得",
+            "我说过",
+            "做过",
+            "老",
+            "过去",
+            "回忆",
+            "想起",
+        ),
         "coverage": ("记得", "之前", "上次", "以前", "上次聊", "根据记忆", "回顾", "当时"),
     },
     "tools": {
         "name": "工具尾",
         "aliases": ("工具", "tools", "技能", "神通"),
         "desc": "技能/工具调度、按需选择",
-        "trigger": ("文件", "代码", "目录", "脚本", "搜索", "下载", "工具", "技能", "接口",
-                    "命令", "数据库", "表格", "文档", "图片", "视频", "音频"),
-        "coverage": ("工具", "技能", "命令", "脚本", "文件", "接口", "调用", "已查", "已读",
-                     "搜索", "运行", "验证"),
+        "trigger": (
+            "文件",
+            "代码",
+            "目录",
+            "脚本",
+            "搜索",
+            "下载",
+            "工具",
+            "技能",
+            "接口",
+            "命令",
+            "数据库",
+            "表格",
+            "文档",
+            "图片",
+            "视频",
+            "音频",
+        ),
+        "coverage": (
+            "工具",
+            "技能",
+            "命令",
+            "脚本",
+            "文件",
+            "接口",
+            "调用",
+            "已查",
+            "已读",
+            "搜索",
+            "运行",
+            "验证",
+        ),
     },
     "review": {
         "name": "复盘尾",
         "aliases": ("复盘", "review", "总结", "改进"),
         "desc": "事后复盘、自我进化、六问修行",
-        "trigger": ("复盘", "总结", "改进", "回顾", "反思", "教训", "复盘一下", "做得怎么样",
-                    "哪里不好"),
+        "trigger": (
+            "复盘",
+            "总结",
+            "改进",
+            "回顾",
+            "反思",
+            "教训",
+            "复盘一下",
+            "做得怎么样",
+            "哪里不好",
+        ),
         "coverage": ("复盘", "总结", "改进", "教训", "收获", "反思", "经验", "下次"),
     },
 }
@@ -127,19 +338,29 @@ _DEFAULT_TAILS: set[str] = {"psychic", "memory"}
 class CouncilMode(Enum):
     """议会模式：四级自主调度"""
 
-    AUTO = "auto"        # 默认：按任务画像自主启用尾集
+    AUTO = "auto"  # 默认：按任务画像自主启用尾集
     MINIMAL = "minimal"  # 轻量：简单问答只启常驻尾
-    FULL = "full"        # 全量：复杂/决策/跨域，九尾并行推演 + 中宫收敛
-    OFF = "off"          # 关闭：用户显式关闭议会
+    FULL = "full"  # 全量：复杂/决策/跨域，九尾并行推演 + 中宫收敛
+    OFF = "off"  # 关闭：用户显式关闭议会
 
     @classmethod
     def parse(cls, value: str) -> CouncilMode | None:
         v = (value or "").strip().lower()
         table = {
-            "auto": cls.AUTO, "自动": cls.AUTO, "自主": cls.AUTO,
-            "minimal": cls.MINIMAL, "轻量": cls.MINIMAL, "简单": cls.MINIMAL,
-            "full": cls.FULL, "全量": cls.FULL, "全面": cls.FULL, "全尾": cls.FULL,
-            "off": cls.OFF, "关闭": cls.OFF, "关": cls.OFF, "停": cls.OFF,
+            "auto": cls.AUTO,
+            "自动": cls.AUTO,
+            "自主": cls.AUTO,
+            "minimal": cls.MINIMAL,
+            "轻量": cls.MINIMAL,
+            "简单": cls.MINIMAL,
+            "full": cls.FULL,
+            "全量": cls.FULL,
+            "全面": cls.FULL,
+            "全尾": cls.FULL,
+            "off": cls.OFF,
+            "关闭": cls.OFF,
+            "关": cls.OFF,
+            "停": cls.OFF,
         }
         return table.get(v)
 
@@ -149,24 +370,33 @@ class TaskProfile:
     """任务画像——议会自主决策的依据"""
 
     text: str = ""
-    domain: str = "general"           # general / tech / medical / metaphysics / finance / emotional / decision / cross_domain
-    complexity: float = 0.0           # 0-1
-    risk_level: float = 0.0           # 0-1
+    domain: str = "general"  # general / tech / medical / metaphysics / finance / emotional / decision / cross_domain
+    complexity: float = 0.0  # 0-1
+    risk_level: float = 0.0  # 0-1
     emotional: bool = False
     evidence_needed: bool = False
     multi_step: bool = False
     cross_domain: bool = False
     tail_slate: set[str] = field(default_factory=lambda: set(_DEFAULT_TAILS))
     mode: CouncilMode = CouncilMode.AUTO
-    directive: dict[str, Any] | None = None   # 用户命令（若命中）
-    reason: str = ""                  # 自主决策说明（供注入/日志）
+    directive: dict[str, Any] | None = None  # 用户命令（若命中）
+    reason: str = ""  # 自主决策说明（供注入/日志）
 
     def enabled_tail_names(self) -> list[str]:
         return [TAIL_CATALOG[t]["name"] for t in self.sorted_tails()]
 
     def sorted_tails(self) -> list[str]:
-        order = ["strategy", "psychic", "creative", "risk", "execution",
-                 "ethics", "memory", "tools", "review"]
+        order = [
+            "strategy",
+            "psychic",
+            "creative",
+            "risk",
+            "execution",
+            "ethics",
+            "memory",
+            "tools",
+            "review",
+        ]
         return [t for t in order if t in self.tail_slate]
 
 
@@ -176,7 +406,7 @@ class CoverageVerdict:
 
     profile: TaskProfile | None = None
     checked: bool = False
-    coverage: float = 0.0              # 启用尾中呈现比例 0-1
+    coverage: float = 0.0  # 启用尾中呈现比例 0-1
     missing_tails: list[str] = field(default_factory=list)
     insufficient: bool = False
     note: str = ""
@@ -196,34 +426,244 @@ class CoverageVerdict:
 
 # ── 领域判定 ──────────────────────────────────────────────────────────
 _DOMAIN_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
-    ("tech", ("代码", "接口", "架构", "报错", "编译", "测试", "git", "docker", "llm", "模型",
-              "脚本", "命令", "python", "typescript", "rust", "go ", "前端", "后端", "数据库",
-              "部署", "配置", "日志", "bug", "debug", "函数", "类", "api", "sdk", "工具链")),
-    ("medical", ("中医", "药", "方剂", "经络", "穴位", "养生", "症状", "脉象", "辨证", "症候",
-                 "汤", "针灸", "拔罐", "食疗", "气血", "阴阳", "五脏", "六腑", "舌苔")),
-    ("metaphysics", ("八字", "紫微", "奇门", "六爻", "风水", "命理", "五行", "河图", "洛书",
-                     "大运", "流年", "四柱", "排盘", "纳音", "神煞", "太岁", "丹道", "玄学")),
-    ("finance", ("投资", "股票", "基金", "理财", "行情", "估值", "市盈率", "财报", "价格",
-                 "汇率", "期货", "黄金", "债券", "资产", "仓位")),
+    (
+        "tech",
+        (
+            "代码",
+            "接口",
+            "架构",
+            "报错",
+            "编译",
+            "测试",
+            "git",
+            "docker",
+            "llm",
+            "模型",
+            "脚本",
+            "命令",
+            "python",
+            "typescript",
+            "rust",
+            "go ",
+            "前端",
+            "后端",
+            "数据库",
+            "部署",
+            "配置",
+            "日志",
+            "bug",
+            "debug",
+            "函数",
+            "类",
+            "api",
+            "sdk",
+            "工具链",
+        ),
+    ),
+    (
+        "medical",
+        (
+            "中医",
+            "药",
+            "方剂",
+            "经络",
+            "穴位",
+            "养生",
+            "症状",
+            "脉象",
+            "辨证",
+            "症候",
+            "汤",
+            "针灸",
+            "拔罐",
+            "食疗",
+            "气血",
+            "阴阳",
+            "五脏",
+            "六腑",
+            "舌苔",
+        ),
+    ),
+    (
+        "metaphysics",
+        (
+            "八字",
+            "紫微",
+            "奇门",
+            "六爻",
+            "风水",
+            "命理",
+            "五行",
+            "河图",
+            "洛书",
+            "大运",
+            "流年",
+            "四柱",
+            "排盘",
+            "纳音",
+            "神煞",
+            "太岁",
+            "丹道",
+            "玄学",
+        ),
+    ),
+    (
+        "finance",
+        (
+            "投资",
+            "股票",
+            "基金",
+            "理财",
+            "行情",
+            "估值",
+            "市盈率",
+            "财报",
+            "价格",
+            "汇率",
+            "期货",
+            "黄金",
+            "债券",
+            "资产",
+            "仓位",
+        ),
+    ),
 ]
 
-_DECISION_TRIGGERS = ("选择", "纠结", "要不要", "该不该", "哪个", "利弊", "优缺点", "推荐",
-                      "重大", "人生", "职业", "买房", "买车", "离职", "跳槽", "结婚", "决策",
-                      "权衡", "取舍", "签约", "投资")
-_CROSS_DOMAIN_TRIGGERS = ("融合", "结合", "跨域", "同时考虑", "一体", "翻译层", "打通",
-                          "中医.*科学", "科学.*中医", "玄学.*技术", "技术.*玄学")
-_RISK_TRIGGERS = ("删除", "覆盖", "发布", "转账", "支付", "签约", "合同", "授权", "密码",
-                  "账号", "不可逆", "重要文件", "正式发送", "对外", "公开")
-_EMOTION_TRIGGERS = ("难过", "伤心", "焦虑", "压力", "累", "烦", "委屈", "害怕", "担心",
-                     "不开心", "低落", "倾诉", "心情", "内耗", "emo", "情绪", "哭", "疲惫",
-                     "崩溃", "迷茫", "孤独", "生气", "愤怒")
-_MULTI_STEP_TRIGGERS = ("先", "再", "然后", "步骤", "流程", "分几步", "阶段", "依次",
-                        "第一步", "第二步", "接着")
-_TASK_VERBS = ("帮我", "请", "做", "写", "改", "修", "建", "部署", "启动", "安装", "执行",
-               "运行", "生成", "处理", "实现", "开发", "排查", "修复", "分析", "调查", "设计",
-               "整理", "转换", "优化")
-_EVIDENCE_TRIGGERS = ("最新", "实时", "现在", "今天", "查一下", "搜索", "官网", "新闻",
-                      "报价", "价格", "政策", "行情", "数据", "来源", "出处", "依据")
+_DECISION_TRIGGERS = (
+    "选择",
+    "纠结",
+    "要不要",
+    "该不该",
+    "哪个",
+    "利弊",
+    "优缺点",
+    "推荐",
+    "重大",
+    "人生",
+    "职业",
+    "买房",
+    "买车",
+    "离职",
+    "跳槽",
+    "结婚",
+    "决策",
+    "权衡",
+    "取舍",
+    "签约",
+    "投资",
+)
+_CROSS_DOMAIN_TRIGGERS = (
+    "融合",
+    "结合",
+    "跨域",
+    "同时考虑",
+    "一体",
+    "翻译层",
+    "打通",
+    "中医.*科学",
+    "科学.*中医",
+    "玄学.*技术",
+    "技术.*玄学",
+)
+_RISK_TRIGGERS = (
+    "删除",
+    "覆盖",
+    "发布",
+    "转账",
+    "支付",
+    "签约",
+    "合同",
+    "授权",
+    "密码",
+    "账号",
+    "不可逆",
+    "重要文件",
+    "正式发送",
+    "对外",
+    "公开",
+)
+_EMOTION_TRIGGERS = (
+    "难过",
+    "伤心",
+    "焦虑",
+    "压力",
+    "累",
+    "烦",
+    "委屈",
+    "害怕",
+    "担心",
+    "不开心",
+    "低落",
+    "倾诉",
+    "心情",
+    "内耗",
+    "emo",
+    "情绪",
+    "哭",
+    "疲惫",
+    "崩溃",
+    "迷茫",
+    "孤独",
+    "生气",
+    "愤怒",
+)
+_MULTI_STEP_TRIGGERS = (
+    "先",
+    "再",
+    "然后",
+    "步骤",
+    "流程",
+    "分几步",
+    "阶段",
+    "依次",
+    "第一步",
+    "第二步",
+    "接着",
+)
+_TASK_VERBS = (
+    "帮我",
+    "请",
+    "做",
+    "写",
+    "改",
+    "修",
+    "建",
+    "部署",
+    "启动",
+    "安装",
+    "执行",
+    "运行",
+    "生成",
+    "处理",
+    "实现",
+    "开发",
+    "排查",
+    "修复",
+    "分析",
+    "调查",
+    "设计",
+    "整理",
+    "转换",
+    "优化",
+)
+_EVIDENCE_TRIGGERS = (
+    "最新",
+    "实时",
+    "现在",
+    "今天",
+    "查一下",
+    "搜索",
+    "官网",
+    "新闻",
+    "报价",
+    "价格",
+    "政策",
+    "行情",
+    "数据",
+    "来源",
+    "出处",
+    "依据",
+)
 
 # 用户命令解析（自主选择入口）
 # 注意：不能用 `$` 锚点——`$` 只匹配字符串末尾（或末尾换行前），命令后跟正文
@@ -431,8 +871,12 @@ def classify_request(
         directive=directive,
         reason=reason,
     )
-    logger.debug("[KitsuneCouncil] 自主决策: %s → 尾=[%s] 模式=%s",
-                 reason, ",".join(profile.sorted_tails()), mode.value)
+    logger.debug(
+        "[KitsuneCouncil] 自主决策: %s → 尾=[%s] 模式=%s",
+        reason,
+        ",".join(profile.sorted_tails()),
+        mode.value,
+    )
     return profile
 
 
@@ -456,17 +900,23 @@ def build_council_section(profile: TaskProfile | None) -> str:
         lines.append(f"🦊 议会·轻量：本轮以 {names} 参与，直接作答即可。")
         return "\n".join(lines)
 
-    lines.append(f"🦊 九尾议会·{profile.mode.value.upper()}：本轮启用 {names}，由中宫狐心收敛裁决。")
+    lines.append(
+        f"🦊 九尾议会·{profile.mode.value.upper()}：本轮启用 {names}，由中宫狐心收敛裁决。"
+    )
     if profile.mode == CouncilMode.FULL:
         lines.append("   数理自洽：结论须落回九宫之一——不悬空、不重复、不遗漏；推导可复核。")
         if profile.domain in ("decision", "cross_domain") or (
             "strategy" in profile.tail_slate and "risk" in profile.tail_slate
         ):
-            lines.append("   多路径推演：先列候选路径 × 利弊 × 风险，再给推荐与兜底，不直接单方案。")
+            lines.append(
+                "   多路径推演：先列候选路径 × 利弊 × 风险，再给推荐与兜底，不直接单方案。"
+            )
         if profile.risk_level >= 0.6:
             lines.append("   风控优先：先评估可逆性与边界（备份/确认/回滚），再执行，不硬闯。")
         if profile.cross_domain:
-            lines.append("   一体宇宙观：跨域议题先建翻译层（象与节律/机制与证据/趋势与时机），再给结论。")
+            lines.append(
+                "   一体宇宙观：跨域议题先建翻译层（象与节律/机制与证据/趋势与时机），再给结论。"
+            )
         if profile.emotional:
             lines.append("   情智平衡：先接情绪再给理性，温和纠正，不评判。")
     if profile.directive:
@@ -486,8 +936,11 @@ def verify_coverage(
     response_text = (response_text or "").strip()
     if not response_text:
         return CoverageVerdict(
-            profile=profile, checked=True, coverage=0.0,
-            missing_tails=list(profile.tail_slate), insufficient=True,
+            profile=profile,
+            checked=True,
+            coverage=0.0,
+            missing_tails=list(profile.tail_slate),
+            insufficient=True,
             note="本轮无文本响应，跳过深度校验。",
         )
 
@@ -519,7 +972,9 @@ def verify_coverage(
         and not (tool_results or [])
         and _contains(profile.text, _TASK_VERBS)
     ):
-        note = (note + " " if note else "") + "本轮涉及执行类需求但未见工具调用，建议先查证/执行再给结论。"
+        note = (
+            note + " " if note else ""
+        ) + "本轮涉及执行类需求但未见工具调用，建议先查证/执行再给结论。"
 
     verdict = CoverageVerdict(
         profile=profile,
@@ -529,8 +984,12 @@ def verify_coverage(
         insufficient=insufficient,
         note=note.strip(),
     )
-    logger.debug("[KitsuneCouncil] 覆盖校验: %.0f%% missing=%s insufficient=%s",
-                 coverage * 100, missing, insufficient)
+    logger.debug(
+        "[KitsuneCouncil] 覆盖校验: %.0f%% missing=%s insufficient=%s",
+        coverage * 100,
+        missing,
+        insufficient,
+    )
     return verdict
 
 
@@ -542,13 +1001,28 @@ def _score_review(
     verdict: CoverageVerdict | None,
 ) -> dict[str, float]:
     """规则版六问评分（确定性；LLM 自评增强可选，见 review_turn）"""
-    r = (response_text or "")
+    r = response_text or ""
     ok_tools = sum(1 for x in (tool_results or []) if isinstance(x, dict) and not x.get("is_error"))
 
-    intent_ok = 0.9 if profile.domain != "general" or _contains(r, TAIL_CATALOG["execution"]["coverage"]) else 0.75
+    intent_ok = (
+        0.9
+        if profile.domain != "general" or _contains(r, TAIL_CATALOG["execution"]["coverage"])
+        else 0.75
+    )
     nine_tail_coverage = verdict.coverage if verdict and verdict.checked else 0.5
-    emotion_ok = 0.8 if profile.emotional and _contains(r, TAIL_CATALOG["psychic"]["coverage"]) else (0.6 if profile.emotional else 0.8)
-    plan_ok = 0.85 if ("execution" in profile.tail_slate and (ok_tools or _contains(r, ("已", "完成", "结果", "下一步")))) else 0.6
+    emotion_ok = (
+        0.8
+        if profile.emotional and _contains(r, TAIL_CATALOG["psychic"]["coverage"])
+        else (0.6 if profile.emotional else 0.8)
+    )
+    plan_ok = (
+        0.85
+        if (
+            "execution" in profile.tail_slate
+            and (ok_tools or _contains(r, ("已", "完成", "结果", "下一步")))
+        )
+        else 0.6
+    )
     persona_ok = 0.85 if _contains(r, ("温柔", "九尾", "灵性", "修行", "理解", "放心")) else 0.75
     satisfaction = 0.75 if not verdict or not verdict.insufficient else 0.6
     return {
@@ -615,9 +1089,8 @@ def should_dispatch(profile: TaskProfile | None) -> bool:
     """是否建议分派子代理/九尾分身（复杂 + 决策/跨域/多步）。最终由 AI 自主决定。"""
     if profile is None or profile.mode != CouncilMode.FULL:
         return False
-    return (
-        profile.complexity >= 0.6
-        and (profile.domain in ("decision", "cross_domain") or profile.multi_step)
+    return profile.complexity >= 0.6 and (
+        profile.domain in ("decision", "cross_domain") or profile.multi_step
     )
 
 
@@ -631,7 +1104,9 @@ class KitsuneCouncil:
         self._last_verdict: CoverageVerdict | None = None
 
     # 对话前：画像 + 指令（供 session_context 注入 prompt）
-    def prepare_turn(self, message: str, session_meta: dict[str, Any] | None = None) -> dict[str, Any]:
+    def prepare_turn(
+        self, message: str, session_meta: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         try:
             profile = classify_request(message or "", session_meta=session_meta)
             self._last_profile = profile

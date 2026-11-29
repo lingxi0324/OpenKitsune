@@ -17,7 +17,6 @@ from unittest.mock import AsyncMock
 import pytest
 
 from openkitsune.orgs.blackboard import JsonFileBlackboardBackend, OrgBlackboard
-from openkitsune.orgs.memory_models import MemoryScope
 from openkitsune.orgs.runtime import OrgRuntime
 
 
@@ -52,13 +51,9 @@ def _make_stub(tmp_path: Path, nodes: dict[str, _Node]) -> tuple[Any, OrgBlackbo
     stub._contract_blackboard = _Registry(bb)
     stub.get_org = lambda _oid: _Org(nodes)
     stub._broadcast_ws_safe = broadcast
-    stub._resolve_node_department = types.MethodType(
-        OrgRuntime._resolve_node_department, stub
-    )
+    stub._resolve_node_department = types.MethodType(OrgRuntime._resolve_node_department, stub)
     stub._publish_process_log = types.MethodType(OrgRuntime._publish_process_log, stub)
-    stub._publish_process_event = types.MethodType(
-        OrgRuntime._publish_process_event, stub
-    )
+    stub._publish_process_event = types.MethodType(OrgRuntime._publish_process_event, stub)
     return stub, bb, broadcast
 
 

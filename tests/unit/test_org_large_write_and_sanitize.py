@@ -26,7 +26,6 @@ from openkitsune.orgs._runtime_node_tools import (
     resolve_node_tools,
 )
 
-
 # ---------------------------------------------------------------------------
 # 1) Retrieval-result sanitizer (data-analyst moderation-failure root fix)
 # ---------------------------------------------------------------------------
@@ -212,7 +211,7 @@ async def test_execute_node_tool_appends_into_per_command_workspace(
     agent = _FakeAgent(workspace=workspace)
     host = NodeToolHost(agent=agent, org_id="org-int")
 
-    common = dict(org_id="org-int", node_id="writer", command_id="cmd-XYZ", tool_host=host)
+    common = {"org_id": "org-int", "node_id": "writer", "command_id": "cmd-XYZ", "tool_host": host}
     r1, e1 = await execute_node_tool(
         tool_name="write_file",
         tool_input={"path": "big.md", "content": "PART1\n"},

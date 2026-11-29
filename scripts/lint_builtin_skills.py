@@ -24,7 +24,6 @@ from pathlib import Path
 
 import yaml
 
-
 _SIMPLE = r"[a-z0-9]+(-[a-z0-9]+)*"
 _NAMESPACE = rf"{_SIMPLE}/{_SIMPLE}@{_SIMPLE}"
 _NAME_PATTERN = re.compile(rf"^({_NAMESPACE}|{_SIMPLE})$")

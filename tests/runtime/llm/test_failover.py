@@ -56,10 +56,13 @@ class _FakeClient:
         return dict(self.health)
 
     def switch_model(self, endpoint_name, hours, reason, *, conversation_id=None, policy="prefer"):
-        self.calls.append((
-            "switch_model", (endpoint_name, hours, reason),
-            {"conversation_id": conversation_id, "policy": policy},
-        ))
+        self.calls.append(
+            (
+                "switch_model",
+                (endpoint_name, hours, reason),
+                {"conversation_id": conversation_id, "policy": policy},
+            )
+        )
         return True, f"ok:{endpoint_name}"
 
     def restore_default(self, conversation_id=None):
@@ -96,27 +99,35 @@ def test_current_endpoint_info_happy_picks_first_healthy() -> None:
         },
     )
     assert EndpointFailoverView(client).current_endpoint_info() == {
-        "name": "primary", "model": "m1", "healthy": True,
+        "name": "primary",
+        "model": "m1",
+        "healthy": True,
     }
 
 
 def test_current_endpoint_info_failover_to_first_endpoint_when_no_healthy() -> None:
     client = _FakeClient(
-        endpoints=[_FakeEndpoint(name="primary", model="m1"),
-                   _FakeEndpoint(name="secondary", model="m2")],
+        endpoints=[
+            _FakeEndpoint(name="primary", model="m1"),
+            _FakeEndpoint(name="secondary", model="m2"),
+        ],
         providers={
             "primary": _FakeProvider(model="m1", is_healthy=False),
             "secondary": _FakeProvider(model="m2", is_healthy=False),
         },
     )
     assert EndpointFailoverView(client).current_endpoint_info() == {
-        "name": "primary", "model": "m1", "healthy": False,
+        "name": "primary",
+        "model": "m1",
+        "healthy": False,
     }
 
 
 def test_current_endpoint_info_all_fail_sentinel() -> None:
     assert EndpointFailoverView(_FakeClient()).current_endpoint_info() == {
-        "name": "none", "model": "none", "healthy": False,
+        "name": "none",
+        "model": "none",
+        "healthy": False,
     }
 
 
@@ -134,20 +145,31 @@ def test_current_model_info_renders_dict_or_error() -> None:
     view = EndpointFailoverView(client)
     assert view.current_model_info() == {"error": "no available model"}
     client.current_model = _FakeModelInfo(
-        name="haiku", model="claude-3-haiku", provider="anthropic",
-        is_override=True, capabilities=["tools", "vision"], note="cost-optimised",
+        name="haiku",
+        model="claude-3-haiku",
+        provider="anthropic",
+        is_override=True,
+        capabilities=["tools", "vision"],
+        note="cost-optimised",
     )
     assert view.current_model_info(conversation_id="conv-2") == {
-        "name": "haiku", "model": "claude-3-haiku", "provider": "anthropic",
-        "is_healthy": True, "is_override": True,
-        "capabilities": ["tools", "vision"], "note": "cost-optimised",
+        "name": "haiku",
+        "model": "claude-3-haiku",
+        "provider": "anthropic",
+        "is_healthy": True,
+        "is_override": True,
+        "capabilities": ["tools", "vision"],
+        "note": "cost-optimised",
     }
 
 
 def test_mutations_proxy_through_to_client() -> None:
     client = _FakeClient()
     view = EndpointFailoverView(client)
-    assert view.switch_model("haiku", 6.0, reason="cost", conversation_id="c1") == (True, "ok:haiku")
+    assert view.switch_model("haiku", 6.0, reason="cost", conversation_id="c1") == (
+        True,
+        "ok:haiku",
+    )
     assert view.restore_default(conversation_id="c1") == (True, "restored")
     assert view.update_priority(["haiku", "sonnet"]) == (True, "priority updated")
     assert [c[0] for c in client.calls] == ["switch_model", "restore_default", "update_priority"]
@@ -156,4 +178,7 @@ def test_mutations_proxy_through_to_client() -> None:
 @pytest.mark.asyncio
 async def test_health_check_awaits_through_to_client() -> None:
     client = _FakeClient(health={"primary": True, "secondary": False})
-    assert await EndpointFailoverView(client).health_check() == {"primary": True, "secondary": False}
+    assert await EndpointFailoverView(client).health_check() == {
+        "primary": True,
+        "secondary": False,
+    }

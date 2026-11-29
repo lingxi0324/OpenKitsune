@@ -22,13 +22,17 @@ def test_agent_manager_state_counts_categories_from_same_profile_projection(tmp_
 
     special = next(category for category in categories if category["id"] == "special")
     expected_special_count = sum(
-        1 for profile in profiles if profile.get("category") == "special" and not profile.get("hidden")
+        1
+        for profile in profiles
+        if profile.get("category") == "special" and not profile.get("hidden")
     )
     assert special["agent_count"] == expected_special_count == 1
 
     general = next(category for category in categories if category["id"] == "general")
     expected_general_count = sum(
-        1 for profile in profiles if profile.get("category") == "general" and not profile.get("hidden")
+        1
+        for profile in profiles
+        if profile.get("category") == "general" and not profile.get("hidden")
     )
     assert general["agent_count"] == expected_general_count
     assert any(profile["id"] == "default" for profile in profiles)

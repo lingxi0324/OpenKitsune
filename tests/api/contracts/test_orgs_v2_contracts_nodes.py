@@ -29,6 +29,7 @@ def _wire_org_node(app: FastAPI, org_dir: Path, node_id: str = "n1") -> None:
     app.state.org_manager.get.return_value = org
     app.state.org_manager.get_org_dir.return_value = str(org_dir)
 
+
 # ---------------------------------------------------------------------------
 # B18-B21: schedules CRUD
 # ---------------------------------------------------------------------------

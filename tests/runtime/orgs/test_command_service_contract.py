@@ -333,9 +333,9 @@ async def test_subscribe_then_publish_delivers_event_and_records_target() -> Non
 async def test_runtime_events_publish_progress_to_waiting_chat_subscriber() -> None:
     subscriptions: dict[str, list[Any]] = {}
     event_bus = MagicMock()
-    event_bus.subscribe.side_effect = (
-        lambda name, handler: subscriptions.setdefault(name, []).append(handler)
-    )
+    event_bus.subscribe.side_effect = lambda name, handler: subscriptions.setdefault(
+        name, []
+    ).append(handler)
     svc = _make_service(_make_runtime(send_hang=True), event_bus=event_bus)
     res = await svc.submit(
         OrgCommandRequest(
@@ -346,9 +346,7 @@ async def test_runtime_events_publish_progress_to_waiting_chat_subscriber() -> N
             output_scope=OrgOutputScope.CHAT_SUMMARY,
         )
     )
-    q = svc.subscribe_summary(
-        res["command_id"], surface="desktop_chat", target="conversation_1"
-    )
+    q = svc.subscribe_summary(res["command_id"], surface="desktop_chat", target="conversation_1")
 
     handler = subscriptions["subtask_assigned"][0]
     await handler(
@@ -380,9 +378,7 @@ async def test_terminal_publish_reaches_waiting_desktop_chat_subscriber() -> Non
             output_scope=OrgOutputScope.CHAT_SUMMARY,
         )
     )
-    q = svc.subscribe_summary(
-        res["command_id"], surface="desktop_chat", target="conversation_1"
-    )
+    q = svc.subscribe_summary(res["command_id"], surface="desktop_chat", target="conversation_1")
     svc._update_command_state(
         res["command_id"],
         status="done",

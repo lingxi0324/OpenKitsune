@@ -85,7 +85,9 @@ def _make_deliver() -> tuple[Callable[..., Awaitable[DelegationResult]], list[di
 
     async def deliver(speaker: str, instruction: str, progress: ProgressLedger) -> DelegationResult:
         log.append({"speaker": speaker})
-        return DelegationResult(success=True, speaker=speaker, message=f"{speaker} delivered output")
+        return DelegationResult(
+            success=True, speaker=speaker, message=f"{speaker} delivered output"
+        )
 
     return deliver, log
 
@@ -187,7 +189,9 @@ async def test_convergence_in_loop_signal_also_stalls() -> None:
         max_replans=0,
         progress_script=[
             _ledger_json(progress=True, loop=True, instruction="spin 1"),  # n_stalls=1
-            _ledger_json(progress=True, loop=True, instruction="spin 2"),  # n_stalls=2 REPLAN -> no budget
+            _ledger_json(
+                progress=True, loop=True, instruction="spin 2"
+            ),  # n_stalls=2 REPLAN -> no budget
         ],
     )
     out = await sup.run()

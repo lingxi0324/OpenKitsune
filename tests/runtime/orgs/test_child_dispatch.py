@@ -188,7 +188,7 @@ def test_parse_dispatch_blocks_extracts_target_and_content() -> None:
     incidental whitespace.
     """
 
-    text = "前置说明\n<dispatch target=\"screenwriter\">写 30 秒短视频脚本</dispatch>\n结束语"
+    text = '前置说明\n<dispatch target="screenwriter">写 30 秒短视频脚本</dispatch>\n结束语'
     pairs = parse_dispatch_blocks(text)
     assert pairs == [("screenwriter", "写 30 秒短视频脚本")]
 
@@ -201,9 +201,7 @@ def test_parse_dispatch_blocks_caps_at_max() -> None:
     parent fan out more children than the policy allows.
     """
 
-    text = "".join(
-        f"<dispatch target=\"n{i}\">do {i}</dispatch>\n" for i in range(20)
-    )
+    text = "".join(f'<dispatch target="n{i}">do {i}</dispatch>\n' for i in range(20))
     pairs = parse_dispatch_blocks(text)
     assert len(pairs) == MAX_DISPATCH_BLOCKS
     assert pairs[0] == ("n0", "do 0")
@@ -218,7 +216,7 @@ def test_parse_dispatch_blocks_skips_empty_target() -> None:
     node (which dispatch_subtask would then warn about anyway).
     """
 
-    text = "<dispatch target=\"\">body</dispatch><dispatch target=\"ok\">x</dispatch>"
+    text = '<dispatch target="">body</dispatch><dispatch target="ok">x</dispatch>'
     pairs = parse_dispatch_blocks(text)
     assert pairs == [("ok", "x")]
 
@@ -236,9 +234,7 @@ def test_parse_dispatch_blocks_no_blocks_returns_empty() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_dispatch_executes_real_child_run(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_dispatch_executes_real_child_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """case id: p0_1.recursion.parent_to_two_children
 
     The headline pass: producer emits two dispatch blocks
@@ -258,22 +254,22 @@ def test_dispatch_executes_real_child_run(
     * The aggregated parent text contains both child outputs.
     """
 
-    monkeypatch.setattr(
-        dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path
-    )
+    monkeypatch.setattr(dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path)
 
     bus = _RecordingBus()
     lookup = _Lookup(["producer", "screenwriter", "art-director"])
-    brain = _make_brain([
-        # producer reply -- emits two dispatch blocks + coordination text
-        "我会先让 screenwriter 写脚本, 然后 art-director 出分镜:\n"
-        "<dispatch target=\"screenwriter\">写 30 秒短视频脚本</dispatch>\n"
-        "<dispatch target=\"art-director\">出 6 帧分镜板</dispatch>",
-        # screenwriter reply
-        "[剧本]\n场景 1: ...",
-        # art-director reply
-        "[分镜]\n1. 远景 2. 中景 3. 特写",
-    ])
+    brain = _make_brain(
+        [
+            # producer reply -- emits two dispatch blocks + coordination text
+            "我会先让 screenwriter 写脚本, 然后 art-director 出分镜:\n"
+            '<dispatch target="screenwriter">写 30 秒短视频脚本</dispatch>\n'
+            '<dispatch target="art-director">出 6 帧分镜板</dispatch>',
+            # screenwriter reply
+            "[剧本]\n场景 1: ...",
+            # art-director reply
+            "[分镜]\n1. 远景 2. 中景 3. 特写",
+        ]
+    )
     executor = _make_executor(bus=bus, lookup=lookup, brain=brain)
 
     result = asyncio.run(
@@ -324,18 +320,18 @@ def test_dispatch_unknown_child_node_is_skipped(
     wrong. Sibling dispatches in the same parent reply still run.
     """
 
-    monkeypatch.setattr(
-        dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path
-    )
+    monkeypatch.setattr(dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path)
 
     bus = _RecordingBus()
     lookup = _Lookup(["producer", "screenwriter"])  # no art-director
-    brain = _make_brain([
-        # producer emits two blocks; one points at a missing node
-        "<dispatch target=\"screenwriter\">scene 1</dispatch>"
-        "<dispatch target=\"art-director\">storyboard</dispatch>",
-        "[剧本] ok",
-    ])
+    brain = _make_brain(
+        [
+            # producer emits two blocks; one points at a missing node
+            '<dispatch target="screenwriter">scene 1</dispatch>'
+            '<dispatch target="art-director">storyboard</dispatch>',
+            "[剧本] ok",
+        ]
+    )
     executor = _make_executor(bus=bus, lookup=lookup, brain=brain)
 
     result = asyncio.run(
@@ -374,9 +370,7 @@ def test_dispatch_depth_gate_blocks_grandchildren(
     refuse a depth-``cap`` call if the in-agent gate ever failed open.
     """
 
-    monkeypatch.setattr(
-        dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path
-    )
+    monkeypatch.setattr(dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path)
 
     cap = MAX_DISPATCH_DEPTH
     chain = [f"n{i}" for i in range(cap + 1)]  # n0 .. n{cap}
@@ -384,8 +378,7 @@ def test_dispatch_depth_gate_blocks_grandchildren(
     lookup = _Lookup(chain)
     # Each node body emits a dispatch to the next node in the chain.
     replies = [
-        f"[body{i}]\n<dispatch target=\"{chain[i + 1]}\">go</dispatch>"
-        for i in range(len(chain) - 1)
+        f'[body{i}]\n<dispatch target="{chain[i + 1]}">go</dispatch>' for i in range(len(chain) - 1)
     ]
     replies.append("[bodyN] leaf")  # n{cap} would-be body (never reached)
     brain = _make_brain(replies)
@@ -414,9 +407,7 @@ def test_dispatch_depth_gate_blocks_grandchildren(
     # n{cap-2}->n{cap-1} == cap-1 hops. The deepest running node's
     # dispatch to n{cap} is suppressed, so no n{cap} hop exists.
     subtasks = [
-        (p["parent_node_id"], p["child_node_id"])
-        for n, p in bus.events
-        if n == "subtask_assigned"
+        (p["parent_node_id"], p["child_node_id"]) for n, p in bus.events if n == "subtask_assigned"
     ]
     assert subtasks == [(chain[i], chain[i + 1]) for i in range(cap - 1)]
 
@@ -437,16 +428,16 @@ def test_dispatch_writes_child_delegation_log_line(
     "producer -> screenwriter" hops can filter unambiguously.
     """
 
-    monkeypatch.setattr(
-        dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path
-    )
+    monkeypatch.setattr(dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path)
 
     bus = _RecordingBus()
     lookup = _Lookup(["producer", "screenwriter"])
-    brain = _make_brain([
-        "<dispatch target=\"screenwriter\">do it</dispatch>",
-        "done",
-    ])
+    brain = _make_brain(
+        [
+            '<dispatch target="screenwriter">do it</dispatch>',
+            "done",
+        ]
+    )
     executor = _make_executor(bus=bus, lookup=lookup, brain=brain)
 
     asyncio.run(
@@ -461,11 +452,7 @@ def test_dispatch_writes_child_delegation_log_line(
     today = datetime.now().strftime("%Y%m%d")
     log_path = tmp_path / f"{today}.jsonl"
     assert log_path.is_file()
-    lines = [
-        json.loads(ln)
-        for ln in log_path.read_text("utf-8").splitlines()
-        if ln.strip()
-    ]
+    lines = [json.loads(ln) for ln in log_path.read_text("utf-8").splitlines() if ln.strip()]
     # NB: only the child dispatch is logged from this test path. The
     # entry-dispatch JSONL line is written by ``_runtime_dispatch.
     # send_command`` (not exercised here because we call ``activate_
@@ -505,19 +492,13 @@ def test_dispatch_callback_not_wired_keeps_sprint3_behaviour() -> None:
     brain = SimpleNamespace(
         messages_create_async=AsyncMock(
             return_value=SimpleNamespace(
-                content=[
-                    SimpleNamespace(
-                        text="<dispatch target=\"x\">ignored</dispatch>plain text"
-                    )
-                ]
+                content=[SimpleNamespace(text='<dispatch target="x">ignored</dispatch>plain text')]
             )
         ),
         set_trace_context=lambda _ctx: None,
     )
     builder = DefaultAgentBuilder(brain_provider=lambda: brain)
-    agent = builder.build(
-        AgentSpec(org_id="o1", node_id="producer", role="worker")
-    )
+    agent = builder.build(AgentSpec(org_id="o1", node_id="producer", role="worker"))
     out = asyncio.run(agent.run("hi"))
     # Without a dispatch callback the agent returns the raw LLM text
     # verbatim -- no parsing, no recursion. The XML stays in the
@@ -543,11 +524,7 @@ async def test_dispatch_propagates_cancellation_through_child() -> None:
     lookup = _Lookup(["producer", "screenwriter"])
 
     parent_reply = SimpleNamespace(
-        content=[
-            SimpleNamespace(
-                text="<dispatch target=\"screenwriter\">slow</dispatch>"
-            )
-        ]
+        content=[SimpleNamespace(text='<dispatch target="screenwriter">slow</dispatch>')]
     )
     call_index = {"n": 0}
 
@@ -585,9 +562,7 @@ async def test_dispatch_propagates_cancellation_through_child() -> None:
     # The child's executor saw the cancel and emitted ``agent_run_
     # cancelled``; the parent's executor did too (re-raise from child
     # propagates up). Both events should be present.
-    cancel_events = [
-        p for n, p in bus.events if n == "agent_run_cancelled"
-    ]
+    cancel_events = [p for n, p in bus.events if n == "agent_run_cancelled"]
     assert len(cancel_events) >= 1
     node_ids = {p["node_id"] for p in cancel_events}
     assert "screenwriter" in node_ids or "producer" in node_ids

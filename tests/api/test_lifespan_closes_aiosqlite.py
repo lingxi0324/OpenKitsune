@@ -43,15 +43,11 @@ from fastapi.testclient import TestClient
 from openkitsune.api.server import create_app
 from openkitsune.plugins.manager import PluginManager
 
-_AIOSQLITE_WORKER_NAME = re.compile(
-    r"^Thread-\d+ \(_connection_worker_thread\)$"
-)
+_AIOSQLITE_WORKER_NAME = re.compile(r"^Thread-\d+ \(_connection_worker_thread\)$")
 
 
 def _count_aiosqlite_workers() -> int:
-    return sum(
-        1 for t in threading.enumerate() if _AIOSQLITE_WORKER_NAME.match(t.name)
-    )
+    return sum(1 for t in threading.enumerate() if _AIOSQLITE_WORKER_NAME.match(t.name))
 
 
 def _wait_for_worker_count(target: int, timeout_s: float = 3.0) -> int:
@@ -225,8 +221,7 @@ def test_lifespan_teardown_releases_aiosqlite_workers(aiosqlite_plugins_app):
     # has fully run. Plugin manager should be empty AND every aiosqlite
     # worker spawned by the fixture should have been joined.
     assert pm.loaded_count == 0, (
-        f"PluginManager.shutdown should have unloaded all plugins; "
-        f"loaded_count={pm.loaded_count}"
+        f"PluginManager.shutdown should have unloaded all plugins; loaded_count={pm.loaded_count}"
     )
 
     # Allow Thread.join up to 3s — close() returns once the worker has

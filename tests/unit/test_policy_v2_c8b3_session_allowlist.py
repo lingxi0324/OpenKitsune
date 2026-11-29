@@ -46,7 +46,7 @@ class TestKeyParityWithV1:
 
     def test_command_param_keying(self) -> None:
         params = {"command": "npm install lodash"}
-        assert _make_key("run_shell", params) == self._v1_key("run_shell", params)
+        assert _make_key("bash_start", params) == self._v1_key("bash_start", params)
 
     def test_path_param_keying(self) -> None:
         params = {"path": "/tmp/foo.txt"}
@@ -65,16 +65,16 @@ class TestKeyParityWithV1:
 class TestSessionAllowlistManager:
     def test_add_then_is_allowed(self) -> None:
         mgr = SessionAllowlistManager()
-        mgr.add("run_shell", {"command": "ls"}, needs_sandbox=False)
-        entry = mgr.is_allowed("run_shell", {"command": "ls"})
+        mgr.add("bash_start", {"command": "ls"}, needs_sandbox=False)
+        entry = mgr.is_allowed("bash_start", {"command": "ls"})
         assert entry is not None
         assert entry["needs_sandbox"] is False
-        assert entry["tool_name"] == "run_shell"
+        assert entry["tool_name"] == "bash_start"
 
     def test_needs_sandbox_preserved(self) -> None:
         mgr = SessionAllowlistManager()
-        mgr.add("run_shell", {"command": "rm"}, needs_sandbox=True)
-        entry = mgr.is_allowed("run_shell", {"command": "rm"})
+        mgr.add("bash_start", {"command": "rm"}, needs_sandbox=True)
+        entry = mgr.is_allowed("bash_start", {"command": "rm"})
         assert entry is not None
         assert entry["needs_sandbox"] is True
 
@@ -89,9 +89,9 @@ class TestSessionAllowlistManager:
 
     def test_different_params_different_entries(self) -> None:
         mgr = SessionAllowlistManager()
-        mgr.add("run_shell", {"command": "npm test"})
-        assert mgr.is_allowed("run_shell", {"command": "npm test"}) is not None
-        assert mgr.is_allowed("run_shell", {"command": "npm build"}) is None
+        mgr.add("bash_start", {"command": "npm test"})
+        assert mgr.is_allowed("bash_start", {"command": "npm test"}) is not None
+        assert mgr.is_allowed("bash_start", {"command": "npm build"}) is None
 
     def test_empty_tool_name_is_noop(self) -> None:
         mgr = SessionAllowlistManager()
@@ -101,12 +101,12 @@ class TestSessionAllowlistManager:
 
     def test_snapshot_returns_deep_copy(self) -> None:
         mgr = SessionAllowlistManager()
-        mgr.add("run_shell", {"command": "ls"}, needs_sandbox=True)
+        mgr.add("bash_start", {"command": "ls"}, needs_sandbox=True)
         snap = mgr.snapshot()
         # mutating snapshot doesn't affect manager
         for entry in snap.values():
             entry["needs_sandbox"] = False
-        re_check = mgr.is_allowed("run_shell", {"command": "ls"})
+        re_check = mgr.is_allowed("bash_start", {"command": "ls"})
         assert re_check["needs_sandbox"] is True
 
 
@@ -203,7 +203,9 @@ class TestSingletonIsolation:
         assert a is b
 
     def test_clear_via_singleton_visible_to_engine(self) -> None:
-        get_session_allowlist_manager().add("run_shell", {"command": "x"})
-        assert get_session_allowlist_manager().is_allowed("run_shell", {"command": "x"}) is not None
+        get_session_allowlist_manager().add("bash_start", {"command": "x"})
+        assert (
+            get_session_allowlist_manager().is_allowed("bash_start", {"command": "x"}) is not None
+        )
         get_session_allowlist_manager().clear()
-        assert get_session_allowlist_manager().is_allowed("run_shell", {"command": "x"}) is None
+        assert get_session_allowlist_manager().is_allowed("bash_start", {"command": "x"}) is None

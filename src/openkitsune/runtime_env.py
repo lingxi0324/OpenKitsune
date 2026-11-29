@@ -679,7 +679,9 @@ def sanitize_runtime_environment(
             if key in OPENKITSUNE_SECRET_ENV_BLOCKLIST:
                 merged.pop(key, None)
     merged["PYTHONNOUSERSITE"] = "1"
-    merged["OPENKITSUNE_ENV_TRUST_SOURCE"] = merged.get("OPENKITSUNE_ENV_TRUST_SOURCE", "runtime-api")
+    merged["OPENKITSUNE_ENV_TRUST_SOURCE"] = merged.get(
+        "OPENKITSUNE_ENV_TRUST_SOURCE", "runtime-api"
+    )
     return merged
 
 

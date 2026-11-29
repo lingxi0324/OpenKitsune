@@ -119,7 +119,8 @@ async def test_install_has_no_fixed_percentage_and_records_elapsed(tmp_path, mon
 
 @pytest.mark.asyncio
 async def test_plugin_failure_details_survive_polling_and_restart_without_external_reporting(
-    tmp_path, monkeypatch,
+    tmp_path,
+    monkeypatch,
 ):
     from openkitsune.api.routes import plugins
     from openkitsune.integrations.marketplace.installer import MarketplaceInstallError

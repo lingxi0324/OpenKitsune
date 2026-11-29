@@ -70,9 +70,7 @@ def _msg_text(msg: dict) -> str:
             elif t == "tool_result":
                 raw = item.get("content", "")
                 if isinstance(raw, list):
-                    raw = " ".join(
-                        str(x.get("text", "")) for x in raw if isinstance(x, dict)
-                    )
+                    raw = " ".join(str(x.get("text", "")) for x in raw if isinstance(x, dict))
                 parts.append(f"[工具结果] {str(raw)[:160]}")
         return "\n".join(parts)
     return ""
@@ -132,7 +130,7 @@ def _extract_tail_summary(
     estimate_tokens: Callable[[list[dict]], int],
     *,
     tail_fraction: float = 0.15,
-    min_msgs:  int = 4,
+    min_msgs: int = 4,
 ) -> str:
     """尾部进程摘要：最近 tail_fraction tokens 的可读轨迹。"""
     n = len(messages)
@@ -295,7 +293,10 @@ def emit_handoff(
         )
         logger.info(
             "[Handoff] emitted handoff_id=%s session=%s goal_chars=%d paths=%d",
-            snap.handoff_id, session_id, len(snap.task_goal), len(snap.key_paths),
+            snap.handoff_id,
+            session_id,
+            len(snap.task_goal),
+            len(snap.key_paths),
         )
         return snap
     except Exception as exc:
@@ -349,7 +350,9 @@ def consume_pending_handoff(
         return None
     logger.info(
         "[Handoff] consumed handoff_id=%s session=%s created=%s",
-        snap.handoff_id, snap.session_id, snap.created_at,
+        snap.handoff_id,
+        snap.session_id,
+        snap.created_at,
     )
     return snap
 
@@ -379,7 +382,6 @@ def render_handoff_block(snap: HandoffSnapshot) -> str:
         f"触发水位：{snap.trigger_ratio:.0%}）"
     )
     lines.append(
-        "用户若说「继续」，请基于以上交接内容无缝接续，不要重复已完成步骤，"
-        "不要重新询问任务目标。"
+        "用户若说「继续」，请基于以上交接内容无缝接续，不要重复已完成步骤，不要重新询问任务目标。"
     )
     return "\n".join(lines)

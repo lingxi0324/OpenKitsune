@@ -142,7 +142,9 @@ async def test_category_survives_preparation_and_job_reload(tmp_path, category):
     if category is not None:
         payload["resource_category"] = category
     manager._authorize = AsyncMock(return_value=payload)
-    prepared = await manager.prepare("b" * 64, "https://marketplace.openkitsune.cn", account=object())
+    prepared = await manager.prepare(
+        "b" * 64, "https://marketplace.openkitsune.cn", account=object()
+    )
     assert prepared["resource_category"] == category
     assert (
         MarketplaceInstallManager(tmp_path)._jobs["category-job"]["resource_category"] == category

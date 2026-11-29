@@ -466,9 +466,7 @@ async def scan_local_knowledge(body: LocalKBScanRequest) -> dict:
 
 
 @router.get("/local/browse")
-async def browse_local_knowledge(
-    path: str = "", limit: int = 200
-) -> dict:
+async def browse_local_knowledge(path: str = "", limit: int = 200) -> dict:
     try:
         return local_kb.browse(path or None, limit=limit)
     except local_kb.LocalKBError as exc:
@@ -485,9 +483,7 @@ async def read_local_knowledge_doc(path: str) -> dict:
 
 @router.post("/local/search")
 async def search_local_knowledge(body: LocalKBSearchRequest) -> dict:
-    return local_kb.search(
-        body.query, limit=body.limit, include_body=body.include_body
-    )
+    return local_kb.search(body.query, limit=body.limit, include_body=body.include_body)
 
 
 @router.get("/local/graph")
@@ -572,7 +568,9 @@ async def ocr_local_document(body: LocalOCRRequest) -> dict:
     started = time.perf_counter()
     suffix = target.suffix.lower()
     if suffix == ".pdf":
-        result = ocr.extract_pdf_text(target, dpi=body.dpi, max_pages=body.max_pages or ocr.MAX_PAGES)
+        result = ocr.extract_pdf_text(
+            target, dpi=body.dpi, max_pages=body.max_pages or ocr.MAX_PAGES
+        )
     elif suffix in {".png", ".jpg", ".jpeg", ".bmp", ".webp"}:
         result = ocr.extract_image_text(target)
     else:

@@ -45,7 +45,7 @@ ClassLookup = Callable[[str], "tuple[ApprovalClass, DecisionSource] | None"]
 
 # Shell-类工具名（接 shell_risk 的 refine）
 _SHELL_TOOLS: frozenset[str] = frozenset(
-    {"run_shell", "run_powershell", "opencli_run", "cli_anything_run"}
+    {"bash_start", "run_powershell", "opencli_run", "cli_anything_run"}
 )
 
 
@@ -76,6 +76,12 @@ _HEURISTIC_EXACT_MATCH: dict[str, ApprovalClass] = {
     # 原有
     "grep": ApprovalClass.READONLY_SEARCH,
     "glob": ApprovalClass.READONLY_SEARCH,
+    # 后台进程五件套
+    "bash_start": ApprovalClass.EXEC_CAPABLE,
+    "bash_stdin": ApprovalClass.EXEC_CAPABLE,
+    "bash_kill": ApprovalClass.INTERACTIVE,
+    "bash_status": ApprovalClass.READONLY_GLOBAL,
+    "bash_list": ApprovalClass.READONLY_GLOBAL,
     "switch_persona": ApprovalClass.CONTROL_PLANE,
     "setup_organization": ApprovalClass.CONTROL_PLANE,
     # C6 新增 —— 常见交互/控制工具
@@ -398,7 +404,7 @@ class ApprovalClassifier:
 
         Path refine（继承 C2）：MUTATING_SCOPED 且 path 越界 → MUTATING_GLOBAL。
         Shell refine（C3 新增）：
-        - run_shell 命令命中 BLOCKED token → CONTROL_PLANE（matrix DENY）
+        - bash_start 命令命中 BLOCKED token → CONTROL_PLANE（matrix DENY）
         - 命中 CRITICAL pattern → DESTRUCTIVE
         - 命中 HIGH pattern → DESTRUCTIVE + needs_sandbox
         - 命中 MEDIUM pattern → MUTATING_GLOBAL + needs_sandbox

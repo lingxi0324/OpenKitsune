@@ -39,7 +39,9 @@ def test_current_turn_url_trims_adjacent_cjk_instruction_suffix():
 
 
 def test_current_turn_url_trims_long_adjacent_cjk_instruction_suffix():
-    turn = CurrentTurnInput.from_inputs("https://github.com/libtv-labs/libtv-skills帮我安装这个skill")
+    turn = CurrentTurnInput.from_inputs(
+        "https://github.com/libtv-labs/libtv-skills帮我安装这个skill"
+    )
 
     assert len(turn.urls) == 1
     assert turn.urls[0].value == "https://github.com/libtv-labs/libtv-skills"

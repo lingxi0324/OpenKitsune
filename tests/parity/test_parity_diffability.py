@@ -72,14 +72,10 @@ def test_diffability_via_classify_exit_reason_mutation() -> None:
 
     class _D:
         def __init__(self, kind: str) -> None:
-            self.type = type(
-                "_DT", (), {"value": kind, "__str__": lambda s: kind}
-            )()
+            self.type = type("_DT", (), {"value": kind, "__str__": lambda s: kind})()
 
     decision = _D(fixture["decision_kind"])
-    with patch.object(
-        V2Engine, "classify_exit_reason", lambda self, d: "__mutated__"
-    ):
+    with patch.object(V2Engine, "classify_exit_reason", lambda self, d: "__mutated__"):
         actual = V2Engine.classify_exit_reason(engine, decision)
         # Sanity check: the patch is live.
         assert actual == "__mutated__"

@@ -27,9 +27,7 @@ class _Org:
         self.id = org_id
         self.state = "active"
         self.workspace_dir = None
-        self.nodes = {
-            "n1": type("N", (), {"role": "eng", "persona": "engineer"})()
-        }
+        self.nodes = {"n1": type("N", (), {"role": "eng", "persona": "engineer"})()}
 
 
 class _Lookup:

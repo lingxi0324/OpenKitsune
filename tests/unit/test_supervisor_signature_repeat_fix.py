@@ -6,7 +6,7 @@ Background:
     window. That meant:
 
       * 5 different ``write_file`` calls (different paths)
-      * 5 different ``run_shell`` calls (different commands)
+      * 5 different ``bash_start`` calls (different commands)
       * 5 different ``update_todo_step`` calls (different step ids / status)
 
     were all force-terminated as a "dead loop" even though every invocation
@@ -28,7 +28,11 @@ from openkitsune.core._supervisor_runtime import (
     InterventionLevel,
     RuntimeSupervisor,
 )
-from openkitsune.core.tool_signatures import ToolSignatureBuilder
+from openkitsune.core.tool_signatures import (
+    ToolSignatureBuilder,
+    normalize_shell_command,
+    tool_invocation_key,
+)
 from openkitsune.evolution.failure_analysis import FailureAnalyzer
 
 # ---------------------------------------------------------------------------
@@ -37,13 +41,13 @@ from openkitsune.evolution.failure_analysis import FailureAnalyzer
 
 
 class TestVaryingParamsDoNotTerminate:
-    def test_run_shell_with_distinct_commands_does_not_intervene(self):
+    def test_bash_start_with_distinct_commands_does_not_intervene(self):
         sup = RuntimeSupervisor(enabled=True)
         for i in range(8):
-            sup.record_tool_signature(f"run_shell(hash_{i})")
+            sup.record_tool_signature(f"bash_start(hash_{i})")
         out = sup._check_signature_repeat(iteration=8)
         assert out is None, (
-            "varying-arg run_shell is normal progress and should not be nudged "
+            "varying-arg bash_start is normal progress and should not be nudged "
             f"as repetition, got {out}"
         )
 
@@ -337,3 +341,47 @@ class TestFailureAnalysisEvidence:
         assert "targets=['write_file:path=D:/reports/ai_trend.md']" in joined
         assert "targets=['write_file:path=D:/reports/ev_market.md']" in joined
         assert "signatures=['write_file(" in joined
+
+
+# ---------------------------------------------------------------------------
+# D. Cosmetic-only command retries must collapse into one signature
+# ---------------------------------------------------------------------------
+#
+# Regression context: a local model retried the same failing curl 28 times.
+# Each round it appended one more duplicate ``-H 'Accept: application/json'``
+# header, so the exact-argument signature changed every time and the
+# signature-repeat guard never fired. Shell commands are now fingerprinted
+# with duplicate tokens collapsed, so "same intent, extra header" collapses.
+
+
+class TestShellCommandDedup:
+    def test_duplicate_header_tokens_collapse(self):
+        base = "curl -s 'http://127.0.0.1:8080/x' -X POST -H 'Accept: application/json'"
+        noisy = base + " -H 'Accept: application/json'" * 12
+        assert normalize_shell_command(noisy) == normalize_shell_command(base)
+
+    def test_distinct_commands_keep_distinct_fingerprints(self):
+        assert tool_invocation_key("bash_start", {"command": "ls -la a"}) != tool_invocation_key(
+            "bash_start", {"command": "ls -la b"}
+        )
+
+    def test_cosmetic_retries_trip_signature_repeat_guard(self):
+        sup = RuntimeSupervisor(enabled=True)
+        header = " -H 'Accept: application/json'"
+        for i in range(1, SIGNATURE_REPEAT_STRATEGY_SWITCH + 1):
+            args = {"command": "curl -s 'http://127.0.0.1:8080/x' -X POST" + header * i}
+            sup.record_tool_signature(tool_invocation_key("bash_start", args))
+
+        out = sup._check_signature_repeat(iteration=SIGNATURE_REPEAT_STRATEGY_SWITCH)
+
+        assert out is not None
+        assert out.level in (
+            InterventionLevel.STRATEGY_SWITCH,
+            InterventionLevel.TERMINATE,
+        )
+
+    def test_non_shell_tool_args_are_not_normalized(self):
+        args = {"query": "a a b"}
+        assert tool_invocation_key("web_search", args) != tool_invocation_key(
+            "web_search", {"query": "a b"}
+        )

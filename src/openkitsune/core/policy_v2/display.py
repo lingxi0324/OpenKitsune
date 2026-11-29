@@ -116,7 +116,9 @@ _REASON_LABELS = {
 
 def risk_token(value: Any) -> dict[str, str]:
     raw = str(value or "").strip().lower()
-    return dict(_RISK_TOKENS.get(raw) or _token(raw or "unknown", raw or "未知风险", color="#6b7280"))
+    return dict(
+        _RISK_TOKENS.get(raw) or _token(raw or "unknown", raw or "未知风险", color="#6b7280")
+    )
 
 
 def approval_class_token(value: Any) -> dict[str, str] | None:

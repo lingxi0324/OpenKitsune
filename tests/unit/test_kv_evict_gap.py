@@ -58,9 +58,7 @@ def test_drain_clears_pending_on_stop() -> None:
 def test_drain_restores_pending_when_busy() -> None:
     cm = _make_cm()
     cm.gap_evict_pending = True
-    cm.kv_gap_evict_callback = mock.MagicMock(
-        return_value={"ok": True, "action": "skip_busy"}
-    )
+    cm.kv_gap_evict_callback = mock.MagicMock(return_value={"ok": True, "action": "skip_busy"})
     asyncio.run(cm.drain_gap_kv_evict())
     assert cm.gap_evict_pending is True  # 忙碌：等下一间隙窗口
 

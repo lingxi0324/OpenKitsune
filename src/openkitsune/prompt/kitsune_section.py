@@ -67,7 +67,9 @@ def build_kitsune_heart_section(ctx: dict) -> str:
     risk = verdict.get("risk") or {}
     risk_level = risk.get("level") or "low"
     if risk_level in ("high", "critical"):
-        lines.append(f"【风控标注】{risk_level}级：{'；'.join(risk.get('flags') or ['高风险操作'])}，先确认再执行")
+        lines.append(
+            f"【风控标注】{risk_level}级：{'；'.join(risk.get('flags') or ['高风险操作'])}，先确认再执行"
+        )
     elif risk_level == "medium":
         lines.append("【风控标注】medium：涉及敏感信息或越权行为，谨慎处理")
 

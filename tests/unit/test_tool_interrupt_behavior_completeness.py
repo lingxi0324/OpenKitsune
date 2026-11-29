@@ -209,7 +209,7 @@ class TestBehaviorContracts:
             "write_file",
             "edit_file",
             "delete_file",
-            "run_shell",
+            "bash_start",
             "run_powershell",
             "browser_click",
             "browser_navigate",
@@ -295,8 +295,8 @@ class TestHelperFunctions:
         assert has_any_block_tool(["unknown_tool_xyz"])
 
     def test_partition_orders_preserved(self) -> None:
-        block, cancel = partition_by_behavior(["read_file", "write_file", "grep", "run_shell"])
-        assert block == ["write_file", "run_shell"]
+        block, cancel = partition_by_behavior(["read_file", "write_file", "grep", "bash_start"])
+        assert block == ["write_file", "bash_start"]
         assert cancel == ["read_file", "grep"]
 
     def test_warn_unclassified_returns_count(self, caplog) -> None:

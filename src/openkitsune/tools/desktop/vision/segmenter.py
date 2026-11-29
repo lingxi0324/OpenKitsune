@@ -89,7 +89,9 @@ Notes:
 - If no objects match, return an empty list []
 - Only return the JSON, nothing else."""
 
-        result = await analyzer._call_vision_model(prompt, image or (await self._get_analyzer()._capture.capture(use_cache=False)))
+        result = await analyzer._call_vision_model(
+            prompt, image or (await self._get_analyzer()._capture.capture(use_cache=False))
+        )
         return self._parse_json_response(result)
 
     async def segment_all(
@@ -134,7 +136,9 @@ Notes:
 - If no objects found, return an empty list []
 - Only return the JSON, nothing else."""
 
-        result = await analyzer._call_vision_model(prompt, image or (await self._get_analyzer()._capture.capture(use_cache=False)))
+        result = await analyzer._call_vision_model(
+            prompt, image or (await self._get_analyzer()._capture.capture(use_cache=False))
+        )
         return self._parse_json_response(result)
 
     async def refine_segmentation(
@@ -155,7 +159,10 @@ Notes:
 
         context_parts = []
         if existing_masks:
-            existing_objects = [f"ID {m.get('object_id')} (bbox: {m.get('bbox')}, desc: {m.get('description')})" for m in existing_masks]
+            existing_objects = [
+                f"ID {m.get('object_id')} (bbox: {m.get('bbox')}, desc: {m.get('description')})"
+                for m in existing_masks
+            ]
             context_parts.append(f"Existing detected objects: {json.dumps(existing_objects)}")
 
         if exclude_ids:
@@ -164,7 +171,9 @@ Notes:
         if refine_area:
             context_parts.append(f"Focus area: {json.dumps(refine_area)}")
 
-        context_text = "\n".join(context_parts) if context_parts else "No existing segmentation results."
+        context_text = (
+            "\n".join(context_parts) if context_parts else "No existing segmentation results."
+        )
 
         prompt = f"""You are an expert visual object detector. Refine the segmentation for this image.
 
@@ -197,7 +206,9 @@ Notes:
 - Do not include objects with IDs in the exclude list
 - Only return the JSON, nothing else."""
 
-        result = await analyzer._call_vision_model(prompt, image or (await self._get_analyzer()._capture.capture(use_cache=False)))
+        result = await analyzer._call_vision_model(
+            prompt, image or (await self._get_analyzer()._capture.capture(use_cache=False))
+        )
         return self._parse_json_response(result)
 
     @staticmethod
@@ -208,7 +219,7 @@ Notes:
 
         try:
             # 尝试提取 JSON 数组
-            json_match = re.search(r'\[([\s\S]*?)\]', text)
+            json_match = re.search(r"\[([\s\S]*?)\]", text)
             if json_match:
                 return json.loads(json_match.group(1))
             return []

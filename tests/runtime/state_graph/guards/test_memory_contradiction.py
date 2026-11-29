@@ -78,7 +78,11 @@ def test_genuine_new_correction_without_challenge_marker_is_silent() -> None:
     # Turn-6 style: honest correction, no "you got it wrong" accusation.
     history = [
         {"role": "user", "content": "我的店在西湖区", "timestamp": "2026-07-03T18:15:00"},
-        {"role": "assistant", "content": "好的，记下了：西湖区。", "timestamp": "2026-07-03T18:15:03"},
+        {
+            "role": "assistant",
+            "content": "好的，记下了：西湖区。",
+            "timestamp": "2026-07-03T18:15:03",
+        },
     ]
     assert detect_memory_contradiction("地址改成拱墅区", history) is None
     assert detect_memory_contradiction("其实是拱墅区不是西湖区", history) is None
@@ -135,7 +139,9 @@ def test_grounds_on_working_fact_value() -> None:
 
 
 def test_signal_to_dict_roundtrip() -> None:
-    sig = ContradictionSignal(matched_terms=["小林"], evidence=[{"role": "assistant", "time": "18:27", "snippet": "x"}])
+    sig = ContradictionSignal(
+        matched_terms=["小林"], evidence=[{"role": "assistant", "time": "18:27", "snippet": "x"}]
+    )
     d = sig.to_dict()
     assert d["matched_terms"] == ["小林"]
     assert d["evidence"][0]["role"] == "assistant"

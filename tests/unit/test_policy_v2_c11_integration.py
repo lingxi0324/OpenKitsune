@@ -416,8 +416,7 @@ class TestStep7Replay:
         # (e.g. needs operation= "destructive" not "delete"), test must FAIL
         # loud so we can fix the contract — not silently pass.
         assert decision.action == DecisionAction.ALLOW, (
-            f"replay relax did not fire (action={decision.action}, "
-            f"chain={_step_names(decision)})"
+            f"replay relax did not fire (action={decision.action}, chain={_step_names(decision)})"
         )
         assert "replay" in _step_names(decision), (
             f"ALLOW must come from replay relax; chain={_step_names(decision)}"

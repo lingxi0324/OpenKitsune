@@ -40,7 +40,7 @@ class PolicyDecisionV2:
     - ttl_seconds: ALLOW 决策的有效期（None 表示单次有效）
     - safety_immune_match / is_owner_required / is_unattended_path:
       命中标记，UI/审计用
-    - shell_risk_level: 仅 run_shell/run_powershell/opencli_run 等 EXEC 类有值
+    - shell_risk_level: 仅 bash_start/run_powershell/opencli_run 等 EXEC 类有值
       （R2-5：ApprovalClassifier 一次性算出，避免 engine 与 classifier 各算一遍）
     - needs_sandbox: 高危 shell 命令推荐沙箱执行（R2-5；C7 sandbox 接入时消费）
     - needs_checkpoint: DESTRUCTIVE / MUTATING_GLOBAL 推荐先快照（R2-5；C8 checkpoint 接入时消费）

@@ -29,7 +29,7 @@ _RISK_TOOL_SIGNALS: dict[str, str] = {
     "delete_directory": "irreversible",
     "move_file": "irreversible",
     "overwrite_file": "irreversible",
-    "write_file": "irreversible",        # 覆盖既有文件由策略层判定，这里标记候选
+    "write_file": "irreversible",  # 覆盖既有文件由策略层判定，这里标记候选
     # 外部副作用
     "send_message": "external",
     "send_email": "external",
@@ -59,7 +59,7 @@ _BENIGN_TOOLS = frozenset(
         "browser_open",
         "browser_get_content",
         "browser_screenshot",
-        "run_shell",      # 只读命令由权限层把关；此处不预判风险
+        "bash_start",  # 只读命令由权限层把关；此处不预判风险
         "run_powershell",
     }
 )
@@ -108,7 +108,9 @@ def detect_risk_signal(
 
     # 用户明确要求先出计划
     text = (user_request or "").strip()
-    if not user_requested_plan and re.search(r"(先出.{0,6}计划|先给.{0,6}方案|计划一下|出个方案|plan first|先规划)", text, re.I):
+    if not user_requested_plan and re.search(
+        r"(先出.{0,6}计划|先给.{0,6}方案|计划一下|出个方案|plan first|先规划)", text, re.I
+    ):
         return "user_requested"
     if user_requested_plan:
         return "user_requested"
@@ -141,11 +143,15 @@ def todo_policy_check(
         return None
 
     cfg = get_process_rules_config()
-    steps = existing_todo_steps or estimate_step_count(user_request, [tool_name] if tool_name else [])
+    steps = existing_todo_steps or estimate_step_count(
+        user_request, [tool_name] if tool_name else []
+    )
     # first_time 仅对"描述较长（≥20 字）且本会话尚无工具调用"的请求触发，
     # 避免把"现在几点了"这类单步查询误判为陌生长流程。
     risk = detect_risk_signal(
-        tool_name, tool_input, user_request,
+        tool_name,
+        tool_input,
+        user_request,
         first_time=tool_call_count == 0 and len((user_request or "").strip()) >= 20,
     )
 
@@ -157,7 +163,9 @@ def todo_policy_check(
 
     if needs_plan and mode == "enforce":
         audit_record(
-            "todo_policy", "block", "blocked",
+            "todo_policy",
+            "block",
+            "blocked",
             detail=f"Plan 风险信号 '{risk}' 触发强制 Plan 前置",
             tool_name=tool_name,
         )
@@ -168,7 +176,9 @@ def todo_policy_check(
 
     if needs_todo and mode == "enforce":
         audit_record(
-            "todo_policy", "block", "blocked",
+            "todo_policy",
+            "block",
+            "blocked",
             detail=f"多步任务（估算 {steps} 步）未建 todo",
             tool_name=tool_name,
         )
@@ -180,14 +190,18 @@ def todo_policy_check(
     # suggest 模式：只给提示，不阻断
     if needs_plan:
         audit_record(
-            "todo_policy", "suggest", "applied",
+            "todo_policy",
+            "suggest",
+            "applied",
             detail=f"建议 Plan：风险信号 '{risk}'",
             tool_name=tool_name,
         )
         return f"💡 提示：此操作涉及风险信号（{risk}），建议先走 Plan 模式（create_plan_file）。"
 
     audit_record(
-        "todo_policy", "suggest", "applied",
+        "todo_policy",
+        "suggest",
+        "applied",
         detail=f"建议 todo：估算 {steps} 步",
         tool_name=tool_name,
     )
@@ -196,9 +210,7 @@ def todo_policy_check(
             f"💡 提示：当前 todo 共 {existing_todo_steps} 步，超过上限 "
             f"{cfg.todo_max_steps}，建议合并或分层（禁止碎片化）。"
         )
-    return (
-        f"💡 提示：此任务估算需 {steps} 步，建议先 create_todo 建计划并逐条跟踪。"
-    )
+    return f"💡 提示：此任务估算需 {steps} 步，建议先 create_todo 建计划并逐条跟踪。"
 
 
 _SIGNAL_TEXT = {

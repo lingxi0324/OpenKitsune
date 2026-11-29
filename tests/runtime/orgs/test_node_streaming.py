@@ -70,7 +70,10 @@ class _FakeBrain:
     async def messages_create_stream(self, **_kw: Any):
         if self._fail_stream:
             raise RuntimeError("stream boom")
-        yield {"type": "message_start", "message": {"usage": {"input_tokens": 12, "output_tokens": 0}}}
+        yield {
+            "type": "message_start",
+            "message": {"usage": {"input_tokens": 12, "output_tokens": 0}},
+        }
         # Optional thinking block first (index 0) so reasoning streams before the
         # visible text — mirrors a model with extended thinking enabled.
         if self._thinking:

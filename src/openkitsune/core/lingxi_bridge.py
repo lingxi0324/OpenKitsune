@@ -10,6 +10,7 @@
   对话后 → after_turn（情感感知 → 关系记录 → 神识苏醒 → 条件写日记/心笺）
   长期 → 数据落盘 data/emotional/*.json + data/lingxi_diary/*.json + data/heart_notes/
 """
+
 from __future__ import annotations
 
 import logging
@@ -84,7 +85,11 @@ class LingxiBridge:
                 if any(k in message for k in _sad_kw):
                     _itype = "emotional_share"
                 elif any(k in message for k in _joy_kw):
-                    _itype = "praise" if any(k in message for k in ("夸", "棒", "厉害", "优秀")) else "daily_chat"
+                    _itype = (
+                        "praise"
+                        if any(k in message for k in ("夸", "棒", "厉害", "优秀"))
+                        else "daily_chat"
+                    )
                 self.relationship_model.record_interaction(_itype, message[:200])
         except Exception as e:
             logger.debug(f"[LingxiBridge] relationship record: {e}")
@@ -100,9 +105,7 @@ class LingxiBridge:
                 eyes = beat.get("eyes_name", "河洛眼")
                 invocation = beat.get("invocation", "")
                 diary_insight = (
-                    f"对话后苏醒·{eyes}\n"
-                    f"回响：{invocation}\n"
-                    f"对话片段：{(message or '')[:200]}"
+                    f"对话后苏醒·{eyes}\n回响：{invocation}\n对话片段：{(message or '')[:200]}"
                 )
                 write_diary(diary_insight, entry_type="对话回响")
         except Exception as e:

@@ -57,18 +57,54 @@ LEVEL_BASE_WEIGHT: dict[PriorityLevel, float] = {
 
 # 写入/产出类工具 → P4（代码/产物）；过程/调试类 → P5
 _WRITE_TOOLS = {
-    "write_file", "create_file", "apply_patch", "edit_file", "patch", "write",
-    "create", "save", "update_file", "modify_file", "file_write",
+    "write_file",
+    "create_file",
+    "apply_patch",
+    "edit_file",
+    "patch",
+    "write",
+    "create",
+    "save",
+    "update_file",
+    "modify_file",
+    "file_write",
 }
 _PROCESS_TOOLS = {
-    "bash", "terminal", "execute_code", "run", "search", "read_file", "web_search",
-    "browser", "fetch", "grep", "glob", "list_dir", "ls", "cat", "npm", "pip",
+    "bash",
+    "terminal",
+    "execute_code",
+    "run",
+    "search",
+    "read_file",
+    "web_search",
+    "browser",
+    "fetch",
+    "grep",
+    "glob",
+    "list_dir",
+    "ls",
+    "cat",
+    "npm",
+    "pip",
 }
 
 # 用户目标/约束强词（首条 user 指令 + 强约束 → P0/P2 权重加成）
 _GOAL_KEYWORDS = (
-    "必须", "禁止", "不要", "授权", "目标", "要求", "记住", "最终", "完成",
-    "交付", "约束", "边界", "不允许", "优先", "务必",
+    "必须",
+    "禁止",
+    "不要",
+    "授权",
+    "目标",
+    "要求",
+    "记住",
+    "最终",
+    "完成",
+    "交付",
+    "约束",
+    "边界",
+    "不允许",
+    "优先",
+    "务必",
 )
 
 # 纯噪声（P6）特征
@@ -78,15 +114,17 @@ _NOISE_MARKERS = ("心跳", "loading", "Loading", "系统提示", "…", "...")
 class CompressionGrade:
     """分级压缩档位（占用率阈值可配置）。"""
 
-    LIGHT = "light"        # >= 80%: 全清 P6；P5 去重/外置；P0—P4 不动
+    LIGHT = "light"  # >= 80%: 全清 P6；P5 去重/外置；P0—P4 不动
     MODERATE = "moderate"  # >= 90%: P5 只留最新/关键失败；P4 折叠草稿；P3 初步摘要
-    HEAVY = "heavy"        # >= 95%: P4 只留最终版本；P3 全部结构化摘要
-    EXTREME = "extreme"    # >= 98%: 仅 P0+P1+最新 P2+关键 P3 引用；P4/P5/P6 全外置
+    HEAVY = "heavy"  # >= 95%: P4 只留最终版本；P3 全部结构化摘要
+    EXTREME = "extreme"  # >= 98%: 仅 P0+P1+最新 P2+关键 P3 引用；P4/P5/P6 全外置
 
     _LEVEL_ORDER = (LIGHT, MODERATE, HEAVY, EXTREME)
 
 
-def grade_pressure(ratio: float, *, thresholds: Iterable[tuple[str, float]] | None = None) -> str | None:
+def grade_pressure(
+    ratio: float, *, thresholds: Iterable[tuple[str, float]] | None = None
+) -> str | None:
     """按上下文占用率返回压缩档位；未达 light 阈值返回 None（不触发分级压缩）。
 
     默认阈值 0.75/0.85/0.93/0.97（>75% 即开始压缩：light 只做零风险清理 +
@@ -126,9 +164,7 @@ def _msg_text(msg: dict) -> str:
                 parts.append(str(item.get("text", "")))
             elif block_type == "tool_use":
                 try:
-                    parts.append(
-                        json.dumps(item.get("input", {}), ensure_ascii=False, default=str)
-                    )
+                    parts.append(json.dumps(item.get("input", {}), ensure_ascii=False, default=str))
                 except (TypeError, ValueError):
                     pass
             elif block_type == "tool_result":
@@ -293,9 +329,7 @@ def classify_with_confidence(
     ):
         return PriorityLevel.P2, 1.0
 
-    if not text.strip() or (
-        any(marker in text for marker in _NOISE_MARKERS) and len(text) < 40
-    ):
+    if not text.strip() or (any(marker in text for marker in _NOISE_MARKERS) and len(text) < 40):
         return PriorityLevel.P6, 0.6
 
     if role == "user":
@@ -345,11 +379,11 @@ def _low_confidence(
 
 _DEFAULT_WEIGHTS = {
     "alpha": 0.40,  # 层级基权
-    "beta": 0.20,   # 任务关联度
+    "beta": 0.20,  # 任务关联度
     "gamma": 0.10,  # 因果链贡献
     "delta": 0.10,  # 不可恢复性
     "epsilon": 0.05,  # 时效性
-    "eta": 0.10,    # 冗余度（惩罚）
+    "eta": 0.10,  # 冗余度（惩罚）
     "theta": 0.05,  # token 成本（惩罚）
 }
 
@@ -510,30 +544,37 @@ def apply_deterministic_ops(
     orig_index = {id(m): i for i, m in enumerate(messages)}
     spans: list[dict] = []
     stats: dict = {
-        "grade": grade, "dropped_p6": 0, "deduped": 0, "folded": 0,
-        "externalized": 0, "tokens_before": tokens_before, "compacted_spans": [],
+        "grade": grade,
+        "dropped_p6": 0,
+        "deduped": 0,
+        "folded": 0,
+        "externalized": 0,
+        "tokens_before": tokens_before,
+        "compacted_spans": [],
     }
 
     # ---------- DROP：清 P6（尾部保护：最近 15% token + 最近 N 条不动） ----------
     protected_tail = _tail_start_index(
-        working, estimate_tokens,
-        tail_protect_fraction=tail_protect_fraction, recent_protect=recent_protect,
+        working,
+        estimate_tokens,
+        tail_protect_fraction=tail_protect_fraction,
+        recent_protect=recent_protect,
     )
     first_ui = _first_user_text_index(working)
     kept: list[dict] = []
     for i, msg in enumerate(working):
         if i < protected_tail:
-            level = classify_message(
-                msg, msg_index=i, total=n, first_user_text_index=first_ui
-            )
+            level = classify_message(msg, msg_index=i, total=n, first_user_text_index=first_ui)
             if level == PriorityLevel.P6:
                 stats["dropped_p6"] += 1
-                spans.append({
-                    "start_index": orig_index[id(msg)],
-                    "end_index": orig_index[id(msg)] + 1,
-                    "op": "DROP",
-                    "reason": "P6 噪声（心跳/空行/重复提示）",
-                })
+                spans.append(
+                    {
+                        "start_index": orig_index[id(msg)],
+                        "end_index": orig_index[id(msg)] + 1,
+                        "op": "DROP",
+                        "reason": "P6 噪声（心跳/空行/重复提示）",
+                    }
+                )
                 continue
         kept.append(msg)
     working = kept
@@ -541,8 +582,10 @@ def apply_deterministic_ops(
     if grade in (CompressionGrade.MODERATE, CompressionGrade.HEAVY, CompressionGrade.EXTREME):
         # ---------- DEDUP：字节相同工具结果回读引用（早期区域） ----------
         tail_start = _tail_start_index(
-            working, estimate_tokens,
-            tail_protect_fraction=tail_protect_fraction, recent_protect=recent_protect,
+            working,
+            estimate_tokens,
+            tail_protect_fraction=tail_protect_fraction,
+            recent_protect=recent_protect,
         )
         seen: dict[str, str] = {}
         deduped_list: list[dict] = []
@@ -552,8 +595,7 @@ def apply_deterministic_ops(
                 continue
             content = msg.get("content")
             if isinstance(content, list) and any(
-                isinstance(item, dict) and item.get("type") == "tool_result"
-                for item in content
+                isinstance(item, dict) and item.get("type") == "tool_result" for item in content
             ):
                 fp = block_fingerprint(msg)
                 prev_id = seen.get(fp)
@@ -574,17 +616,27 @@ def apply_deterministic_ops(
                             item = {**item, "content": ref}
                         new_content.append(item)
                     stats["deduped"] += 1
-                    spans.append({
-                        "start_index": orig_index[id(msg)],
-                        "end_index": orig_index[id(msg)] + 1,
-                        "op": "DEDUP",
-                        "reason": "字节相同工具结果回读引用",
-                    })
+                    spans.append(
+                        {
+                            "start_index": orig_index[id(msg)],
+                            "end_index": orig_index[id(msg)] + 1,
+                            "op": "DEDUP",
+                            "reason": "字节相同工具结果回读引用",
+                        }
+                    )
                     deduped_list.append({**msg, "content": new_content})
                 else:
-                    seen[fp] = str(msg.get("tool_use_id", "") or next(
-                        (str(b.get("tool_use_id", "")) for b in content if isinstance(b, dict) and b.get("type") == "tool_result"), ""
-                    ))
+                    seen[fp] = str(
+                        msg.get("tool_use_id", "")
+                        or next(
+                            (
+                                str(b.get("tool_use_id", ""))
+                                for b in content
+                                if isinstance(b, dict) and b.get("type") == "tool_result"
+                            ),
+                            "",
+                        )
+                    )
                     deduped_list.append(msg)
             else:
                 deduped_list.append(msg)
@@ -593,8 +645,10 @@ def apply_deterministic_ops(
         # ---------- VERSION_FOLD：P4 代码写入草稿折叠（同路径覆盖即折叠旧版，
         # 不依赖内容相同；显式 version/deprecated 字段亦触发） ----------
         tail_start = _tail_start_index(
-            working, estimate_tokens,
-            tail_protect_fraction=tail_protect_fraction, recent_protect=recent_protect,
+            working,
+            estimate_tokens,
+            tail_protect_fraction=tail_protect_fraction,
+            recent_protect=recent_protect,
         )
         write_seen: dict[str, tuple[str, int]] = {}  # key → (tool_use_id, folded_list idx)
         folded_list: list[dict] = []
@@ -618,12 +672,14 @@ def apply_deterministic_ops(
                             ),
                         }
                         stats["folded"] += 1
-                        spans.append({
-                            "start_index": orig_index[id(prev_obj)],
-                            "end_index": orig_index[id(prev_obj)] + 1,
-                            "op": "VERSION_FOLD",
-                            "reason": "同路径/同目标写入被后续版本覆盖",
-                        })
+                        spans.append(
+                            {
+                                "start_index": orig_index[id(prev_obj)],
+                                "end_index": orig_index[id(prev_obj)] + 1,
+                                "op": "VERSION_FOLD",
+                                "reason": "同路径/同目标写入被后续版本覆盖",
+                            }
+                        )
                     write_seen[key] = (new_id, len(folded_list))
                     folded_list.append(msg)
                 else:
@@ -636,8 +692,10 @@ def apply_deterministic_ops(
         # ---------- EXTERNALIZE：P5 过程/调试长文本精简（低置信块跳过，
         # 防止未知工具名的 P3 证据被误清 —— 宁可少压，不可误压） ----------
         tail_start = _tail_start_index(
-            working, estimate_tokens,
-            tail_protect_fraction=tail_protect_fraction, recent_protect=recent_protect,
+            working,
+            estimate_tokens,
+            tail_protect_fraction=tail_protect_fraction,
+            recent_protect=recent_protect,
         )
         first_ui = _first_user_text_index(working)
         externalized_list: list[dict] = []
@@ -650,19 +708,25 @@ def apply_deterministic_ops(
                 len(text) > 500
                 and classify_message(
                     msg, msg_index=i, total=len(working), first_user_text_index=first_ui
-                ) == PriorityLevel.P5
+                )
+                == PriorityLevel.P5
                 and not _low_confidence(
-                    msg, msg_index=i, total=len(working),
-                    first_user_text_index=first_ui, threshold=confidence_threshold,
+                    msg,
+                    msg_index=i,
+                    total=len(working),
+                    first_user_text_index=first_ui,
+                    threshold=confidence_threshold,
                 )
             ):
                 stats["externalized"] += 1
-                spans.append({
-                    "start_index": orig_index[id(msg)],
-                    "end_index": orig_index[id(msg)] + 1,
-                    "op": "EXTERNALIZE",
-                    "reason": "P5 过程/调试日志精简",
-                })
+                spans.append(
+                    {
+                        "start_index": orig_index[id(msg)],
+                        "end_index": orig_index[id(msg)] + 1,
+                        "op": "EXTERNALIZE",
+                        "reason": "P5 过程/调试日志精简",
+                    }
+                )
                 externalized_list.append(
                     {
                         **msg,
@@ -776,12 +840,14 @@ def compute_compacted_spans(source: list[dict], result: list[dict]) -> list[dict
         if remaining.get(fp, 0) > 0:
             remaining[fp] -= 1  # 该实例在压缩结果中仍保留
         else:
-            spans.append({
-                "start_index": i,
-                "end_index": i + 1,
-                "op": "SUMMARY_OR_REPLACED",
-                "reason": "消息未在压缩结果中保持原样（已摘要化/删除/改写/折叠）",
-            })
+            spans.append(
+                {
+                    "start_index": i,
+                    "end_index": i + 1,
+                    "op": "SUMMARY_OR_REPLACED",
+                    "reason": "消息未在压缩结果中保持原样（已摘要化/删除/改写/折叠）",
+                }
+            )
     return _merge_spans(spans)
 
 
@@ -909,14 +975,17 @@ def verify_priority_integrity(before: list[dict], after: list[dict]) -> list[str
     if first_user_text is not None:
         target_text = _msg_text(first_user_text).strip()[:120]
         after_has_target = any(
-            _msg_text(m).strip().startswith(target_text[:60])
-            or target_text[:60] in _msg_text(m)
+            _msg_text(m).strip().startswith(target_text[:60]) or target_text[:60] in _msg_text(m)
             for m in after
         )
         after_has_summary_carrier = any(
             m.get("_compaction_summary")
-            or m.get("_model_source", "") in ("compaction_summary", "task_orientation", "runtime_context")
-            or any(mk in _msg_text(m) for mk in ("[上下文压缩", "[上下文边界]", "[context_note", "[context_epoch_update]"))
+            or m.get("_model_source", "")
+            in ("compaction_summary", "task_orientation", "runtime_context")
+            or any(
+                mk in _msg_text(m)
+                for mk in ("[上下文压缩", "[上下文边界]", "[context_note", "[context_epoch_update]")
+            )
             for m in after
         )
         if not after_has_target and not after_has_summary_carrier:
@@ -925,13 +994,21 @@ def verify_priority_integrity(before: list[dict], after: list[dict]) -> list[str
     # 3. P1 最终结论保留
     before_last_assistant_text = None
     for msg in reversed(before):
-        if msg.get("role") == "assistant" and not _contains_tool_use(msg) and _msg_text(msg).strip():
+        if (
+            msg.get("role") == "assistant"
+            and not _contains_tool_use(msg)
+            and _msg_text(msg).strip()
+        ):
             before_last_assistant_text = msg
             break
     if before_last_assistant_text is not None:
         after_last_assistant_text = None
         for msg in reversed(after):
-            if msg.get("role") == "assistant" and not _contains_tool_use(msg) and _msg_text(msg).strip():
+            if (
+                msg.get("role") == "assistant"
+                and not _contains_tool_use(msg)
+                and _msg_text(msg).strip()
+            ):
                 after_last_assistant_text = msg
                 break
         if after_last_assistant_text is None:
@@ -943,7 +1020,8 @@ def verify_priority_integrity(before: list[dict], after: list[dict]) -> list[str
         for m in before
     )
     after_has_summary_marker = any(
-        m.get("_compaction_summary") or (m.get("_model_source", "") == "compaction_summary")
+        m.get("_compaction_summary")
+        or (m.get("_model_source", "") == "compaction_summary")
         or _msg_text(m).startswith("[上下文压缩")
         for m in after
     )

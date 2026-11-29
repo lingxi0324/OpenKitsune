@@ -141,6 +141,7 @@ class NodeProtocol(Protocol):
     org_id: str
 
     async def on_activate(self, ctx: NodeContext) -> None: ...
+
     """Bind the per-run context and announce readiness.
 
     MUST emit :class:`NodeLifecycleEvent.ACTIVATED` on the lifecycle
@@ -149,21 +150,26 @@ class NodeProtocol(Protocol):
     command/org identifiers."""
 
     async def on_message(self, message: NodeMessage) -> DelegationResult: ...
+
     """Process exactly one delegation.
 
     Signature matches :class:`runtime.messenger.MessengerNode` so the
     messenger can dispatch without an extra context argument."""
 
     async def on_cancel(self, reason: str) -> None: ...
+
     """Cooperative cancel hook. Idempotent."""
 
     async def save_state(self) -> dict[str, Any]: ...
+
     """Return JSON-serialisable state for checkpointing."""
 
     async def load_state(self, state: dict[str, Any]) -> None: ...
+
     """Restore state previously returned by :meth:`save_state`."""
 
     def registration(self) -> NodeRegistration: ...
+
     """Describe how the messenger should index this node."""
 
 
@@ -218,9 +224,7 @@ class BaseNode:
     # ------------------------------------------------------------------
 
     @abstractmethod
-    async def handle_message(
-        self, ctx: NodeContext, msg: NodeMessage
-    ) -> DelegationResult:
+    async def handle_message(self, ctx: NodeContext, msg: NodeMessage) -> DelegationResult:
         """Concrete behaviour. Subclasses MUST implement.
 
         Implementations should NOT manage the lifecycle status
@@ -257,9 +261,7 @@ class BaseNode:
             "status": self.status.value,
             "last_seen": self.last_seen.isoformat() if self.last_seen else None,
             "last_progress_at": (
-                self.last_progress_at.isoformat()
-                if self.last_progress_at
-                else None
+                self.last_progress_at.isoformat() if self.last_progress_at else None
             ),
             "activated": self._activated,
         }
@@ -291,9 +293,7 @@ class BaseNode:
             return DelegationResult(
                 success=False,
                 speaker=self.node_id,
-                message=(
-                    f"node {self.node_id} received a message before activation"
-                ),
+                message=(f"node {self.node_id} received a message before activation"),
                 metadata={"correlation_id": message.correlation_id},
             )
         ctx = self._ctx
@@ -301,10 +301,7 @@ class BaseNode:
             return DelegationResult(
                 success=False,
                 speaker=self.node_id,
-                message=(
-                    f"node {self.node_id} is in terminal status "
-                    f"{self.status.value}"
-                ),
+                message=(f"node {self.node_id} is in terminal status {self.status.value}"),
                 metadata={"correlation_id": message.correlation_id},
             )
         self.status = NodeStatus.BUSY
@@ -324,9 +321,7 @@ class BaseNode:
                 metadata={"correlation_id": message.correlation_id},
             )
         except BaseException as exc:  # noqa: BLE001 — see docstring
-            logger.exception(
-                "Node %s handle_message raised %s", self.node_id, type(exc).__name__
-            )
+            logger.exception("Node %s handle_message raised %s", self.node_id, type(exc).__name__)
             self.status = NodeStatus.ERROR
             await self._emit_lifecycle(
                 NodeLifecycleEvent.ERROR,
@@ -359,9 +354,7 @@ class BaseNode:
     # ------------------------------------------------------------------
 
     def registration(self) -> NodeRegistration:
-        return NodeRegistration(
-            node_id=self.node_id, role=self._role, workbench=self._workbench
-        )
+        return NodeRegistration(node_id=self.node_id, role=self._role, workbench=self._workbench)
 
     # ------------------------------------------------------------------
     # Helpers exposed to subclasses
@@ -379,9 +372,7 @@ class BaseNode:
         self.last_progress_at = datetime.now(UTC)
         await self._emit_lifecycle(NodeLifecycleEvent.PROGRESS, payload)
 
-    async def _emit_lifecycle(
-        self, type_: NodeLifecycleEvent, payload: dict[str, Any]
-    ) -> None:
+    async def _emit_lifecycle(self, type_: NodeLifecycleEvent, payload: dict[str, Any]) -> None:
         ctx = self._ctx
         if ctx is None:
             return

@@ -14,6 +14,7 @@ TTS 占位符：``{input_path}``/``{text_path}``、``{output_path}``、``{format
 ``{voice}``、``{model}``、``{speed}``。内置 provider 名（edge/openai/...）永远优先于
 同名 ``providers`` 条目，不允许被命令 provider 顶替。
 """
+
 from __future__ import annotations
 
 import os
@@ -66,7 +67,9 @@ def quote_command_placeholder(value: str, quote_context: str | None) -> str:
     if quote_context == "'":
         return value.replace("'", r"'\''")
     if quote_context == '"':
-        return value.replace("\\", "\\\\").replace('"', r'\"').replace("$", r"\$").replace("`", r"\`")
+        return (
+            value.replace("\\", "\\\\").replace('"', r"\"").replace("$", r"\$").replace("`", r"\`")
+        )
     return subprocess.list2cmdline([value]) if os.name == "nt" else shlex.quote(value)
 
 
@@ -79,7 +82,9 @@ def render_command_template(command_template: str, placeholders: dict[str, str])
     def replace_match(match: re.Match[str]) -> str:
         name = match.group("double") or match.group("single")
         token = f"__OK_CMD_PLACEHOLDER_{len(replacements)}__"
-        quoted = quote_command_placeholder(placeholders[name], shell_quote_context(command_template, match.start()))
+        quoted = quote_command_placeholder(
+            placeholders[name], shell_quote_context(command_template, match.start())
+        )
         replacements.append((token, quoted))
         return token
 
@@ -103,13 +108,19 @@ def _terminate_tree(proc: subprocess.Popen) -> None:
         try:
             subprocess.run(
                 ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                timeout=5, stdin=subprocess.DEVNULL, creationflags=_windows_hide_flags(), check=False)
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+                stdin=subprocess.DEVNULL,
+                creationflags=_windows_hide_flags(),
+                check=False,
+            )
             return
         except Exception:
             proc.kill()
             return
     import signal
+
     try:
         os.killpg(proc.pid, signal.SIGTERM)
     except (ProcessLookupError, PermissionError):
@@ -135,8 +146,16 @@ def run_command_provider(command: str, timeout: float) -> subprocess.CompletedPr
     else:
         kwargs["start_new_session"] = True
     proc = subprocess.Popen(
-        command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, **kwargs)
+        command,
+        shell=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        stdin=subprocess.DEVNULL,
+        **kwargs,
+    )
     output_queue: queue.Queue[tuple[str, str | None]] = queue.Queue()
     chunks: dict[str, list[str]] = {"stdout": [], "stderr": []}
     open_streams = {"stdout", "stderr"}
@@ -192,7 +211,11 @@ def run_command_provider(command: str, timeout: float) -> subprocess.CompletedPr
 
 def command_failure_detail(exc: subprocess.CalledProcessError) -> str:
     """``stderr: ...; stdout: ...`` 或 ``no command output``。"""
-    parts = [f"{stream}: {text.strip()}" for stream, text in (("stderr", exc.stderr), ("stdout", exc.stdout)) if text]
+    parts = [
+        f"{stream}: {text.strip()}"
+        for stream, text in (("stderr", exc.stderr), ("stdout", exc.stdout))
+        if text
+    ]
     return "; ".join(parts) or "no command output"
 
 
@@ -219,7 +242,9 @@ def is_command_provider_config(config: dict[str, Any]) -> bool:
     return ptype in ("", "command") and isinstance(command, str) and bool(command.strip())
 
 
-def resolve_command_provider_config(provider: str, tts_config: dict[str, Any]) -> dict[str, Any] | None:
+def resolve_command_provider_config(
+    provider: str, tts_config: dict[str, Any]
+) -> dict[str, Any] | None:
     """解析命令型 provider 配置；内置名/未知/非命令返回 None。"""
     key = (provider or "").lower().strip()
     if not key or key in BUILTIN_TTS_PROVIDERS:
@@ -231,7 +256,11 @@ def resolve_command_provider_config(provider: str, tts_config: dict[str, Any]) -
 def iter_command_providers(tts_config: dict[str, Any]):
     """产出每个已声明的命令型 provider 的 (name, config)。"""
     for name, cfg in _get_provider_section(tts_config, "providers").items():
-        if isinstance(name, str) and name.lower() not in BUILTIN_TTS_PROVIDERS and is_command_provider_config(cfg):
+        if (
+            isinstance(name, str)
+            and name.lower() not in BUILTIN_TTS_PROVIDERS
+            and is_command_provider_config(cfg)
+        ):
             yield name, cfg
 
 
@@ -257,7 +286,11 @@ def command_tts_output_format(config: dict[str, Any], output_path: str | None = 
 
 # ---- 执行 ----
 def generate_command_tts(
-    text: str, output_path: str, provider_name: str, config: dict[str, Any], tts_config: dict[str, Any],
+    text: str,
+    output_path: str,
+    provider_name: str,
+    config: dict[str, Any],
+    tts_config: dict[str, Any],
 ) -> str:
     """运行用户配置的 shell 命令合成语音，返回其写出的音频路径。
 
@@ -278,7 +311,9 @@ def generate_command_tts(
         text_path = Path(tmpdir) / "input.txt"
         text_path.write_text(text, encoding="utf-8")
         placeholders = {
-            "input_path": str(text_path), "text_path": str(text_path), "output_path": str(output),
+            "input_path": str(text_path),
+            "text_path": str(text_path),
+            "output_path": str(output),
             "format": fmt,
             "voice": str(config.get("voice", "")),
             "model": str(config.get("model", "")),
@@ -288,7 +323,9 @@ def generate_command_tts(
         try:
             run_command_provider(command, timeout)
         except subprocess.TimeoutExpired as exc:
-            raise RuntimeError(f"TTS provider '{provider_name}' timed out after {timeout:g}s") from exc
+            raise RuntimeError(
+                f"TTS provider '{provider_name}' timed out after {timeout:g}s"
+            ) from exc
         except subprocess.CalledProcessError as exc:
             raise RuntimeError(
                 f"TTS provider '{provider_name}' exited with code {exc.returncode}: {command_failure_detail(exc)}"

@@ -108,7 +108,7 @@ def _patch_engine_to_raise(monkeypatch: pytest.MonkeyPatch, exc: Exception) -> N
 
 def test_permission_fail_closed_for_risky_tools(monkeypatch: pytest.MonkeyPatch):
     _patch_engine_to_raise(monkeypatch, RuntimeError("policy unavailable"))
-    result = check_permission("run_shell", {"command": "echo hi"})
+    result = check_permission("bash_start", {"command": "echo hi"})
     assert result.behavior == "deny"
     assert "安全策略暂时不可用" in result.reason
     # 决策链最后一个节点必须是 v2（防止意外回退到 v1）
@@ -167,13 +167,13 @@ async def test_execute_batch_blocks_plan_denials_before_policy():
     executor._current_mode = "plan"
 
     results, executed, _ = await executor.execute_batch(
-        [{"id": "tool-1", "name": "run_shell", "input": {"command": "echo hi"}}]
+        [{"id": "tool-1", "name": "bash_start", "input": {"command": "echo hi"}}]
     )
 
-    # plan 模式 run_shell 被 mode_ruleset deny —— policy 层不应被调用
+    # plan 模式 bash_start 被 mode_ruleset deny —— policy 层不应被调用
     assert engine.calls == 0
     assert executed == []
-    assert "run_shell" in results[0]["content"]
+    assert "bash_start" in results[0]["content"]
     assert results[0]["is_error"] is True
 
 
@@ -193,12 +193,12 @@ async def test_execute_tool_with_policy_still_enforces_plan_mode_rules():
     # ``execute_tool_with_policy`` returns ``(text, ConfigHint | None)``.
     # The plan-mode block returns text-only with hint=None.
     result, hint = await executor.execute_tool_with_policy(
-        "run_shell",
+        "bash_start",
         {"command": "echo hi"},
         PolicyDecisionV2(action=DecisionAction.ALLOW),
     )
 
-    assert "run_shell" in result
+    assert "bash_start" in result
     assert hint is None
     assert registry.executed == []
 

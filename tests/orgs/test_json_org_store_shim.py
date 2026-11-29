@@ -141,9 +141,7 @@ def test_legacy_fallback_get_works(tmp_path: Path, shim: JsonOrgStore) -> None:
     assert got.name == "LegacyOnly"
 
 
-def test_manager_wins_on_id_collision(
-    tmp_path: Path, manager: OrgManager
-) -> None:
+def test_manager_wins_on_id_collision(tmp_path: Path, manager: OrgManager) -> None:
     """When the same id exists in both the manager and the legacy
     file, the manager's projection must win (it is the SSoT)."""
     org = manager.create({"id": "org_shared", "name": "ManagerWins"})
@@ -158,9 +156,7 @@ def test_manager_wins_on_id_collision(
     assert listed["org_shared"].name == "ManagerWins"
 
 
-def test_malformed_legacy_payload_is_tolerated(
-    tmp_path: Path, manager: OrgManager
-) -> None:
+def test_malformed_legacy_payload_is_tolerated(tmp_path: Path, manager: OrgManager) -> None:
     """A corrupted legacy file must not break the shim."""
     bad_path = tmp_path / "orgs_v2.json"
     bad_path.write_text(

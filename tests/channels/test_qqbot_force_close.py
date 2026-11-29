@@ -60,9 +60,7 @@ async def test_stop_does_not_block_on_wedged_task(tmp_path):
     await adapter.stop(force_close_after_s=0.4)
     elapsed = time.monotonic() - started
 
-    assert elapsed < 1.5, (
-        f"stop() did not honor force_close_after_s: elapsed={elapsed:.2f}s"
-    )
+    assert elapsed < 1.5, f"stop() did not honor force_close_after_s: elapsed={elapsed:.2f}s"
 
     # Cleanup
     if not adapter._task.done():
@@ -110,9 +108,7 @@ async def test_stop_graceful_path_completes_fast(tmp_path):
     await adapter.stop(force_close_after_s=2.0)
     elapsed = time.monotonic() - started
 
-    assert elapsed < 0.5, (
-        f"happy-path stop() regressed: elapsed={elapsed:.2f}s"
-    )
+    assert elapsed < 0.5, f"happy-path stop() regressed: elapsed={elapsed:.2f}s"
 
 
 @pytest.mark.asyncio
@@ -133,9 +129,7 @@ async def test_stop_default_deadline_reads_settings(tmp_path, monkeypatch):
     await adapter.stop()
     elapsed = time.monotonic() - started
 
-    assert elapsed < 1.5, (
-        f"settings-driven deadline not honored: elapsed={elapsed:.2f}s"
-    )
+    assert elapsed < 1.5, f"settings-driven deadline not honored: elapsed={elapsed:.2f}s"
 
     if not adapter._task.done():
         adapter._task.cancel()

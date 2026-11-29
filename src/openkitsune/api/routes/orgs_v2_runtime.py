@@ -73,10 +73,7 @@ def _subsystem_unavailable(subsystem: str, klass: str) -> HTTPException:
         detail={
             "code": "subsystem_not_wired",
             "subsystem": subsystem,
-            "message": (
-                f"{klass} is registered but not yet connected. "
-                "See PR-9.7 wiring."
-            ),
+            "message": (f"{klass} is registered but not yet connected. See PR-9.7 wiring."),
             "next_milestone": _NEXT_MILESTONE,
         },
     )
@@ -102,10 +99,7 @@ def _runtime_method_not_wired(method_name: str) -> HTTPException:
         detail={
             "code": "subsystem_not_wired",
             "subsystem": f"runtime_method:{method_name}",
-            "message": (
-                f"OrgRuntime.{method_name} is not yet connected. "
-                "See PR-9.7gamma wiring."
-            ),
+            "message": (f"OrgRuntime.{method_name} is not yet connected. See PR-9.7gamma wiring."),
             "next_milestone": _NEXT_MILESTONE,
         },
     )

@@ -1,7 +1,5 @@
 """L1 Unit Tests: LLM model capability inference and matching."""
 
-import pytest
-
 from openkitsune.llm.capabilities import (
     get_all_providers,
     get_models_by_provider,

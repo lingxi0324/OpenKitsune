@@ -62,9 +62,7 @@ class SqliteCheckpointer(BaseCheckpointer):
     def __init__(self, path: str | Path) -> None:
         self._path = str(path)
         self._lock = threading.RLock()
-        self._conn = sqlite3.connect(
-            self._path, check_same_thread=False, isolation_level=None
-        )
+        self._conn = sqlite3.connect(self._path, check_same_thread=False, isolation_level=None)
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA synchronous=NORMAL")
         self._conn.executescript(_SCHEMA_SQL)
@@ -168,9 +166,7 @@ class SqliteCheckpointer(BaseCheckpointer):
         for row in rows:
             yield self._row_to_metadata(row)
 
-    def _list_metadata_sync(
-        self, command_id: CommandId, limit: int
-    ) -> list[tuple[Any, ...]]:
+    def _list_metadata_sync(self, command_id: CommandId, limit: int) -> list[tuple[Any, ...]]:
         with self._lock:
             return self._conn.execute(
                 """

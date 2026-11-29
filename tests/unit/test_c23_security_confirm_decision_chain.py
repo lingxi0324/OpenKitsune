@@ -31,9 +31,9 @@ class TestToUiChainShape:
                 DecisionStep(
                     name="preflight",
                     action=DecisionAction.ALLOW,
-                    note="tool=run_shell",
+                    note="tool=bash_start",
                     metadata={
-                        "tool": "run_shell",
+                        "tool": "bash_start",
                         "tool_display": {"label": "PowerShell 命令"},
                     },
                 ),

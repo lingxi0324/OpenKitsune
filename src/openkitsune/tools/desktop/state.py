@@ -134,6 +134,7 @@ def collect_active_context() -> dict[str, Any]:
         logger.debug("[DesktopState] active context failed: %s", exc)
         return {}
 
+
 # 能力探测：名称 -> 可导入模块
 _CAPABILITY_MODULES: dict[str, str] = {
     "mss": "mss",
@@ -208,6 +209,7 @@ def clear_state_cache() -> None:
     _state_cache["ts"] = 0.0
     _state_cache["payload"] = None
 
+
 # ---------------------------------------------------------------------------
 # 能力探测
 # ---------------------------------------------------------------------------
@@ -230,7 +232,8 @@ def _require_capabilities(capabilities: dict[str, str]) -> list[str]:
     errors: list[str] = []
     if missing:
         errors.append(
-            "桌面状态采集依赖缺失: " + ", ".join(missing)
+            "桌面状态采集依赖缺失: "
+            + ", ".join(missing)
             + "（安装 mss / pyautogui / pywinauto / Pillow 后可用）"
         )
     return errors
@@ -306,8 +309,12 @@ def latest_screenshot(context_id: str = "") -> dict[str, Any]:
     directory = screenshots_dir(context_id)
     if not directory.exists():
         return {
-            "ok": False, "path": "", "format": "", "captured_at": "",
-            "recent": False, "context_id": _safe_context_id(context_id),
+            "ok": False,
+            "path": "",
+            "format": "",
+            "captured_at": "",
+            "recent": False,
+            "context_id": _safe_context_id(context_id),
         }
     try:
         candidates = [
@@ -318,13 +325,21 @@ def latest_screenshot(context_id: str = "") -> dict[str, Any]:
     except OSError as exc:
         logger.debug("[DesktopState] screenshot dir scan failed: %s", exc)
         return {
-            "ok": False, "path": "", "format": "", "captured_at": "",
-            "recent": False, "context_id": _safe_context_id(context_id),
+            "ok": False,
+            "path": "",
+            "format": "",
+            "captured_at": "",
+            "recent": False,
+            "context_id": _safe_context_id(context_id),
         }
     if not candidates:
         return {
-            "ok": False, "path": "", "format": "", "captured_at": "",
-            "recent": False, "context_id": _safe_context_id(context_id),
+            "ok": False,
+            "path": "",
+            "format": "",
+            "captured_at": "",
+            "recent": False,
+            "context_id": _safe_context_id(context_id),
         }
     latest = max(candidates, key=lambda item: item.stat().st_mtime)
     age = max(0.0, time.time() - latest.stat().st_mtime)
@@ -364,9 +379,15 @@ def capture_screenshot(
         from .controller import get_controller
     except Exception as exc:
         return {
-            "ok": False, "path": "", "format": "", "width": 0, "height": 0,
-            "captured_at": "", "recent": False,
-            "context_id": _safe_context_id(context_id), "error": str(exc),
+            "ok": False,
+            "path": "",
+            "format": "",
+            "width": 0,
+            "height": 0,
+            "captured_at": "",
+            "recent": False,
+            "context_id": _safe_context_id(context_id),
+            "error": str(exc),
         }
 
     explicit = path is not None and str(path).strip() != ""
@@ -397,9 +418,15 @@ def capture_screenshot(
     except Exception as exc:
         logger.error("[DesktopState] screenshot failed: %s", exc, exc_info=True)
         return {
-            "ok": False, "path": "", "format": "", "width": 0, "height": 0,
-            "captured_at": "", "recent": False,
-            "context_id": _safe_context_id(context_id), "error": str(exc),
+            "ok": False,
+            "path": "",
+            "format": "",
+            "width": 0,
+            "height": 0,
+            "captured_at": "",
+            "recent": False,
+            "context_id": _safe_context_id(context_id),
+            "error": str(exc),
         }
 
     if str(transport).lower() == "ephemeral" and not explicit:
@@ -487,8 +514,12 @@ def collect_state(
             active_window=None,
             windows=[],
             screenshot={
-                "ok": False, "path": "", "format": "", "captured_at": "",
-                "recent": False, "context_id": _safe_context_id(context_id),
+                "ok": False,
+                "path": "",
+                "format": "",
+                "captured_at": "",
+                "recent": False,
+                "context_id": _safe_context_id(context_id),
             },
             capabilities={},
             errors=["desktop_state 未启用（非 Windows 或 DESKTOP_STATE_ENABLED=0）"],
@@ -499,8 +530,12 @@ def collect_state(
     pointer = _collect_pointer(errors)
 
     screenshot: dict[str, Any] = {
-        "ok": False, "path": "", "format": "", "captured_at": "",
-        "recent": False, "context_id": _safe_context_id(context_id),
+        "ok": False,
+        "path": "",
+        "format": "",
+        "captured_at": "",
+        "recent": False,
+        "context_id": _safe_context_id(context_id),
     }
     if include_screenshot:
         screenshot = capture_screenshot(
@@ -539,8 +574,12 @@ def stable_state(
     """归一化稳定状态输出（参照 agent-zero stable_state）。"""
     clean_errors = [str(item) for item in (errors or []) if str(item)]
     empty_shot = {
-        "ok": False, "path": "", "format": "", "captured_at": "",
-        "recent": False, "context_id": _safe_context_id(context_id),
+        "ok": False,
+        "path": "",
+        "format": "",
+        "captured_at": "",
+        "recent": False,
+        "context_id": _safe_context_id(context_id),
     }
     return {
         "ok": not clean_errors,
@@ -646,9 +685,7 @@ def compact_prompt_context(state: dict[str, Any] | None = None) -> str:
         "- image=本地图片文件用 view_image 提取信息；"
         "屏幕上的图片/图表/扫描件用 desktop_screenshot，读其 OCR 文字与画面理解"
     )
-    lines.append(
-        "- verify=每次点击/输入后用新截图验证结果，确认界面已按预期变化"
-    )
+    lines.append("- verify=每次点击/输入后用新截图验证结果，确认界面已按预期变化")
 
     if state.get("errors"):
         lines.append("- errors=" + "; ".join(str(item) for item in state["errors"][:2]))
@@ -691,9 +728,7 @@ def clear_prompt_context_cache() -> None:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Observe the OpenKitsune Windows desktop state."
-    )
+    parser = argparse.ArgumentParser(description="Observe the OpenKitsune Windows desktop state.")
     subparsers = parser.add_subparsers(dest="command")
 
     for name in ("state", "observe"):

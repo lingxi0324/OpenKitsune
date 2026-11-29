@@ -78,10 +78,21 @@ PROVIDER_MAX_TEXT_LENGTH: dict[str, int] = {
 FALLBACK_MAX_TEXT_LENGTH = 4000
 
 # 内置 TTS provider 名（与 hermes 保持一致）；非内置名可经 tts.providers.<name> 声明命令型引擎
-BUILTIN_TTS_PROVIDERS = frozenset({
-    "edge", "elevenlabs", "openai", "deepinfra", "minimax", "xai", "mistral", "gemini",
-    "piper", "kittentts", "neutts",
-})
+BUILTIN_TTS_PROVIDERS = frozenset(
+    {
+        "edge",
+        "elevenlabs",
+        "openai",
+        "deepinfra",
+        "minimax",
+        "xai",
+        "mistral",
+        "gemini",
+        "piper",
+        "kittentts",
+        "neutts",
+    }
+)
 
 # 原生输出 Opus 的 provider（voice bubble 场景）；其余需 ffmpeg 转码
 NATIVE_OPUS_PROVIDERS = frozenset({"openai", "elevenlabs", "mistral", "gemini"})
@@ -127,6 +138,7 @@ def get_voice_config_path() -> Path:
         return _voice_config_path
     try:
         from openkitsune.config import settings
+
         return Path(settings.project_root) / "data" / "voice_config.json"
     except Exception:
         return Path.cwd() / "data" / "voice_config.json"
@@ -210,6 +222,7 @@ def get_output_dir() -> str:
         return os.path.expandvars(configured.strip())
     try:
         from openkitsune.config import settings
+
         return str(Path(settings.project_root) / DEFAULT_TTS_OUTPUT_DIR)
     except Exception:
         return DEFAULT_TTS_OUTPUT_DIR

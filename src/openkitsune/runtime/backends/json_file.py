@@ -50,9 +50,7 @@ class JsonFileCheckpointer(BaseCheckpointer):
     def _command_dir(self, command_id: CommandId) -> Path:
         return self._root / command_id
 
-    def _checkpoint_path(
-        self, command_id: CommandId, checkpoint_id: CheckpointId
-    ) -> Path:
+    def _checkpoint_path(self, command_id: CommandId, checkpoint_id: CheckpointId) -> Path:
         return self._command_dir(command_id) / f"{checkpoint_id}.json"
 
     # ------------------------------------------------------------------
@@ -89,9 +87,7 @@ class JsonFileCheckpointer(BaseCheckpointer):
         cross-device fall-back would break the atomicity guarantee.
         """
         path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp_name = tempfile.mkstemp(
-            prefix=path.name + ".", dir=str(path.parent)
-        )
+        fd, tmp_name = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(payload, f, indent=2, ensure_ascii=False, sort_keys=True)

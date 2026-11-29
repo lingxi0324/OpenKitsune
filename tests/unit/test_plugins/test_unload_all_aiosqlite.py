@@ -30,15 +30,11 @@ from openkitsune.plugins.manager import PluginManager
 
 # Pattern used by the shutdown diagnostics module to identify aiosqlite
 # worker threads. Matches names like ``Thread-19 (_connection_worker_thread)``.
-_AIOSQLITE_WORKER_NAME = re.compile(
-    r"^Thread-\d+ \(_connection_worker_thread\)$"
-)
+_AIOSQLITE_WORKER_NAME = re.compile(r"^Thread-\d+ \(_connection_worker_thread\)$")
 
 
 def _count_aiosqlite_workers() -> int:
-    return sum(
-        1 for t in threading.enumerate() if _AIOSQLITE_WORKER_NAME.match(t.name)
-    )
+    return sum(1 for t in threading.enumerate() if _AIOSQLITE_WORKER_NAME.match(t.name))
 
 
 def _wait_for_worker_count(target: int, timeout_s: float = 3.0) -> int:
@@ -269,9 +265,7 @@ class TestShutdownComposition:
         # Asset Bus connection must be released after shutdown.
         assert bus._db is None
 
-    async def test_shutdown_with_unload_plugins_false_only_closes_asset_bus(
-        self, tmp_path
-    ):
+    async def test_shutdown_with_unload_plugins_false_only_closes_asset_bus(self, tmp_path):
         """Opt-out keeps plugins loaded but still closes the Asset Bus.
 
         ``Agent.shutdown`` iterates plugins itself before calling

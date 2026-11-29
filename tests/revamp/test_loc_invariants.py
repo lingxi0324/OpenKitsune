@@ -32,9 +32,7 @@ def _load_audit_module():
         return cached
     repo_root = Path(__file__).resolve().parents[2]
     audit_path = repo_root / "scripts" / "revamp_loc_audit.py"
-    spec = importlib.util.spec_from_file_location(
-        "revamp_loc_audit", audit_path
-    )
+    spec = importlib.util.spec_from_file_location("revamp_loc_audit", audit_path)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Cannot load audit module from {audit_path}")
     mod = importlib.util.module_from_spec(spec)

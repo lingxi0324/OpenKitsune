@@ -41,9 +41,7 @@ from openkitsune.runtime.channel_routing import (
 
 
 @pytest.fixture(autouse=True)
-def _v2_enabled_with_tmp_manager(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> OrgManager:
+def _v2_enabled_with_tmp_manager(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> OrgManager:
     """Enable v2 + wire a tmp-rooted OrgManager into the SSoT registry."""
     monkeypatch.setattr(settings, "runtime_v2_enabled", True, raising=False)
     manager = OrgManager(tmp_path)
@@ -97,8 +95,7 @@ def test_dispatch_inbound_for_mint_org_does_not_skip(
 
     assert isinstance(plan, RoutingPlan)
     assert plan.status != "skipped", (
-        f"RC-1 regression: mint org {org_id} skipped via IM canary -- "
-        f"reason={plan.reason!r}"
+        f"RC-1 regression: mint org {org_id} skipped via IM canary -- reason={plan.reason!r}"
     )
     assert plan.status == "routed"
     assert plan.org_id == org_id

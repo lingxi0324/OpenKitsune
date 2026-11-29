@@ -360,9 +360,9 @@ def test_persist_node_memory_short_output_is_verbatim(
     assert p.parent.name == "memory"
     body = p.read_text(encoding="utf-8")
     assert body.startswith("---\n")
-    assert "command_id: \"cmd_m\"" in body
-    assert "node_id: \"producer\"" in body
-    assert "role: \"worker\"" in body
+    assert 'command_id: "cmd_m"' in body
+    assert 'node_id: "producer"' in body
+    assert 'role: "worker"' in body
     assert "truncated" not in body
     assert short in body
 
@@ -423,9 +423,7 @@ def test_persist_node_memory_skipped_when_disabled(
 # ---------------------------------------------------------------------------
 
 
-def _make_executor(
-    *, lookup: _Lookup, brain: Any, bus: _RecordingBus
-) -> AgentPipelineExecutor:
+def _make_executor(*, lookup: _Lookup, brain: Any, bus: _RecordingBus) -> AgentPipelineExecutor:
     profile_resolver = ProfileResolver(lookup=lookup)
     executor_holder: dict[str, AgentPipelineExecutor] = {}
 
@@ -617,15 +615,13 @@ def test_executor_persists_child_with_parent_chain_filename(
     from openkitsune.orgs import _runtime_dispatch as dispatch_mod
 
     monkeypatch.delenv("OPENKITSUNE_ORGS_V2_PERSIST_ARTIFACTS", raising=False)
-    monkeypatch.setattr(
-        dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path / "_dl"
-    )
+    monkeypatch.setattr(dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path / "_dl")
 
     bus = _RecordingBus()
     lookup = _Lookup(["producer", "screenwriter"], org_dir=tmp_path)
     brain = _brain_with_replies(
         [
-            "<dispatch target=\"screenwriter\">scene 1</dispatch>",
+            '<dispatch target="screenwriter">scene 1</dispatch>',
             "screenwriter reply text",
         ]
     )

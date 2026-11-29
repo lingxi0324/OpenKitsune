@@ -123,9 +123,7 @@ def tool_risk_authorization_from_approved(
         else {}
     )
     operation = str(
-        classification.get("operation")
-        or classification.get("operation_kind")
-        or ""
+        classification.get("operation") or classification.get("operation_kind") or ""
     ).strip()
     if not operation:
         return None

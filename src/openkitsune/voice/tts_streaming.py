@@ -13,6 +13,7 @@
 
 依赖均为可选：sounddevice/numpy（播放）、openai/elevenlabs/websockets（对应流式引擎）。
 """
+
 from __future__ import annotations
 
 import logging
@@ -32,7 +33,9 @@ logger = logging.getLogger(__name__)
 _STREAM_SENTENCE_BYTE_CAP = 16 * 1024 * 1024
 
 # ---- 抢话闩锁 ----
-SPEECH_INTERRUPTED_NOTE = "[Note: the user interrupted your previous spoken reply before it finished.]"
+SPEECH_INTERRUPTED_NOTE = (
+    "[Note: the user interrupted your previous spoken reply before it finished.]"
+)
 _INTERRUPT_TTL_S = 120.0
 _interrupted_at: float | None = None
 
@@ -100,7 +103,7 @@ class SentenceChunker:
                 start = m.end()
                 continue
             out.append(head)
-            self.buf = self.buf[m.end():]
+            self.buf = self.buf[m.end() :]
             start = 0
         return out
 
@@ -145,6 +148,7 @@ def register(name: str) -> Callable[[type[StreamingTTSProvider]], type[Streaming
     def _wrap(cls: type[StreamingTTSProvider]) -> type[StreamingTTSProvider]:
         _REGISTRY[name] = cls
         return cls
+
     return _wrap
 
 
@@ -164,7 +168,8 @@ _PROVIDER_PRIORITY: list[str] = ["elevenlabs", "gemini", "openai", "xai"]
 
 
 def resolve_streaming_provider(
-    tts_config: dict, preferred: str | None = None,
+    tts_config: dict,
+    preferred: str | None = None,
 ) -> StreamingTTSProvider | None:
     """返回配置引擎的可用于流式的引擎；None 表示“无分块 API”——上层走逐句同步路径。
 
@@ -173,6 +178,7 @@ def resolve_streaming_provider(
     （或 *preferred*）。绝不静默换引擎来换取流式。
     """
     from .tts import get_tts_provider
+
     pinned = str((tts_config.get("streaming") or {}).get("provider") or "").lower().strip()
     if pinned == "auto":
         for name in _PROVIDER_PRIORITY:
@@ -189,7 +195,11 @@ def _capped(chunks: Iterator[bytes], label: str) -> Iterator[bytes]:
     for chunk in chunks:
         total += len(chunk)
         if total > _STREAM_SENTENCE_BYTE_CAP:
-            logger.warning("%s exceeded %d bytes for one sentence; truncating", label, _STREAM_SENTENCE_BYTE_CAP)
+            logger.warning(
+                "%s exceeded %d bytes for one sentence; truncating",
+                label,
+                _STREAM_SENTENCE_BYTE_CAP,
+            )
             return
         yield chunk
 
@@ -197,6 +207,7 @@ def _capped(chunks: Iterator[bytes], label: str) -> Iterator[bytes]:
 def _resolve_key(env_var: str, provider_id: str) -> str:
     """provider 密钥解析（config[tts.<provider>.api_key] > 环境变量）。"""
     from .config import resolve_provider_key
+
     return resolve_provider_key(env_var, provider_id)
 
 
@@ -211,14 +222,19 @@ class ElevenLabsStreamer(StreamingTTSProvider):
     def stream(self, text: str) -> Iterator[bytes]:
         from .config import DEFAULT_ELEVENLABS_MODEL_ID, DEFAULT_ELEVENLABS_VOICE_ID
         from .tts_providers import _elevenlabs_environment_kwargs, _import_elevenlabs
+
         client = _import_elevenlabs()(
             api_key=_resolve_key("ELEVENLABS_API_KEY", "elevenlabs"),
-            **_elevenlabs_environment_kwargs(self.section))
+            **_elevenlabs_environment_kwargs(self.section),
+        )
         yield from client.text_to_speech.convert(
-            text=text, voice_id=self.section.get("voice_id", DEFAULT_ELEVENLABS_VOICE_ID),
-            model_id=self.section.get("streaming_model_id",
-                                      self.section.get("model_id", DEFAULT_ELEVENLABS_MODEL_ID)),
-            output_format="pcm_24000")
+            text=text,
+            voice_id=self.section.get("voice_id", DEFAULT_ELEVENLABS_VOICE_ID),
+            model_id=self.section.get(
+                "streaming_model_id", self.section.get("model_id", DEFAULT_ELEVENLABS_MODEL_ID)
+            ),
+            output_format="pcm_24000",
+        )
 
 
 def _sample_rate_from_headers(headers) -> int | None:
@@ -227,7 +243,9 @@ def _sample_rate_from_headers(headers) -> int | None:
         return None
     raw = headers.get("x-audio-sample-rate")
     if raw is None:
-        m = re.search(r"(?:^|[;\s])rate\s*=\s*(\d+)", str(headers.get("content-type") or ""), re.IGNORECASE)
+        m = re.search(
+            r"(?:^|[;\s])rate\s*=\s*(\d+)", str(headers.get("content-type") or ""), re.IGNORECASE
+        )
         raw = m.group(1) if m else None
     try:
         rate = int(str(raw).strip())
@@ -247,35 +265,51 @@ class OpenAIStreamer(StreamingTTSProvider):
     def __init__(self, tts_config: dict, section: dict) -> None:
         super().__init__(tts_config, section)
         configured = section.get("pcm_sample_rate", self.sample_rate)
-        if (isinstance(configured, bool) or not isinstance(configured, (int, float, str))
-                or not str(configured).strip().isdigit() or int(str(configured).strip()) <= 0):
-            logger.warning("Invalid tts.openai.pcm_sample_rate %r; using %d Hz", configured, self.sample_rate)
+        if (
+            isinstance(configured, bool)
+            or not isinstance(configured, (int, float, str))
+            or not str(configured).strip().isdigit()
+            or int(str(configured).strip()) <= 0
+        ):
+            logger.warning(
+                "Invalid tts.openai.pcm_sample_rate %r; using %d Hz", configured, self.sample_rate
+            )
         else:
             self.sample_rate = int(str(configured).strip())
 
     @staticmethod
     def available() -> bool:
-        return bool(_resolve_key("OPENAI_API_KEY", "openai") or _resolve_key("VOICE_TOOLS_OPENAI_KEY", "openai"))
+        return bool(
+            _resolve_key("OPENAI_API_KEY", "openai")
+            or _resolve_key("VOICE_TOOLS_OPENAI_KEY", "openai")
+        )
 
     def stream(self, text: str) -> Iterator[bytes]:
         from openai import OpenAI
 
         from .tts_providers import DEFAULT_OPENAI_BASE_URL
-        api_key = (self.section.get("api_key")
-                   or _resolve_key("OPENAI_API_KEY", "openai")
-                   or _resolve_key("VOICE_TOOLS_OPENAI_KEY", "openai"))
+
+        api_key = (
+            self.section.get("api_key")
+            or _resolve_key("OPENAI_API_KEY", "openai")
+            or _resolve_key("VOICE_TOOLS_OPENAI_KEY", "openai")
+        )
         base_url = self.section.get("base_url") or DEFAULT_OPENAI_BASE_URL
         client = OpenAI(api_key=api_key, base_url=base_url)
         try:
             with client.audio.speech.with_streaming_response.create(
                 model=self.section.get("model", "gpt-4o-mini-tts"),
                 voice=self.section.get("voice", "alloy"),
-                input=text, response_format="pcm",
+                input=text,
+                response_format="pcm",
             ) as response:
                 rate = _sample_rate_from_headers(getattr(response, "headers", None))
                 if rate is not None and rate != self.sample_rate:
-                    logger.info("TTS endpoint reports %d Hz PCM (expected %d Hz); honoring it",
-                                rate, self.sample_rate)
+                    logger.info(
+                        "TTS endpoint reports %d Hz PCM (expected %d Hz); honoring it",
+                        rate,
+                        self.sample_rate,
+                    )
                     self.sample_rate = rate
                 yield from _capped(response.iter_bytes(), "OpenAI streaming TTS")
         finally:
@@ -290,7 +324,9 @@ class GeminiStreamer(StreamingTTSProvider):
 
     @staticmethod
     def available() -> bool:
-        return bool(_resolve_key("GEMINI_API_KEY", "gemini") or _resolve_key("GOOGLE_API_KEY", "gemini"))
+        return bool(
+            _resolve_key("GEMINI_API_KEY", "gemini") or _resolve_key("GOOGLE_API_KEY", "gemini")
+        )
 
     def stream(self, text: str) -> Iterator[bytes]:
         import base64
@@ -304,31 +340,54 @@ class GeminiStreamer(StreamingTTSProvider):
             DEFAULT_GEMINI_TTS_MODEL,
             DEFAULT_GEMINI_TTS_VOICE,
         )
-        api_key = (_resolve_key("GEMINI_API_KEY", "gemini") or _resolve_key("GOOGLE_API_KEY", "gemini"))
-        model = str(self.section.get("model", DEFAULT_GEMINI_TTS_MODEL)).strip() or DEFAULT_GEMINI_TTS_MODEL
-        voice = str(self.section.get("voice", DEFAULT_GEMINI_TTS_VOICE)).strip() or DEFAULT_GEMINI_TTS_VOICE
-        base_url = str(self.section.get("base_url") or get_env_value("GEMINI_BASE_URL")
-                       or DEFAULT_GEMINI_TTS_BASE_URL).strip().rstrip("/")
+
+        api_key = _resolve_key("GEMINI_API_KEY", "gemini") or _resolve_key(
+            "GOOGLE_API_KEY", "gemini"
+        )
+        model = (
+            str(self.section.get("model", DEFAULT_GEMINI_TTS_MODEL)).strip()
+            or DEFAULT_GEMINI_TTS_MODEL
+        )
+        voice = (
+            str(self.section.get("voice", DEFAULT_GEMINI_TTS_VOICE)).strip()
+            or DEFAULT_GEMINI_TTS_VOICE
+        )
+        base_url = (
+            str(
+                self.section.get("base_url")
+                or get_env_value("GEMINI_BASE_URL")
+                or DEFAULT_GEMINI_TTS_BASE_URL
+            )
+            .strip()
+            .rstrip("/")
+        )
         payload = {
             "contents": [{"parts": [{"text": text}]}],
             "generationConfig": {
                 "responseModalities": ["AUDIO"],
-                "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}
+                "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}},
+            },
+        }
         url = f"{base_url}/models/{model}:streamGenerateContent"
 
         def _sse_chunks() -> Iterator[bytes]:
-            with requests.post(url, params={"alt": "sse", "key": api_key}, json=payload,
-                               timeout=60, stream=True) as response:
+            with requests.post(
+                url, params={"alt": "sse", "key": api_key}, json=payload, timeout=60, stream=True
+            ) as response:
                 response.raise_for_status()
                 for line in response.iter_lines(decode_unicode=True):
                     if not line or not line.startswith("data: "):
                         continue
                     try:
-                        parts = _json.loads(line[len("data: "):])["candidates"][0]["content"]["parts"]
+                        parts = _json.loads(line[len("data: ") :])["candidates"][0]["content"][
+                            "parts"
+                        ]
                     except (ValueError, KeyError, IndexError, TypeError):
                         continue
                     for part in parts:
-                        b64 = (part.get("inlineData") or part.get("inline_data") or {}).get("data", "")
+                        b64 = (part.get("inlineData") or part.get("inline_data") or {}).get(
+                            "data", ""
+                        )
                         if not b64:
                             continue
                         try:
@@ -410,8 +469,9 @@ class XAIStreamer(StreamingTTSProvider):
         voice = str(self.section.get("voice_id", "eve")).strip() or "eve"
         language = str(self.section.get("language", "en")).strip() or "en"
         base = str(self.section.get("streaming_url") or "wss://api.x.ai/v1/tts").strip()
-        params = urlencode({"voice": voice, "language": language, "codec": "pcm",
-                            "sample_rate": self.sample_rate})
+        params = urlencode(
+            {"voice": voice, "language": language, "codec": "pcm", "sample_rate": self.sample_rate}
+        )
         sep = "&" if "?" in base else "?"
         ws_url = f"{base}{sep}{params}"
 
@@ -423,7 +483,9 @@ class XAIStreamer(StreamingTTSProvider):
                 except queue.Full:
                     continue
 
-        async with websockets.connect(ws_url, additional_headers={"Authorization": f"Bearer {api_key}"}) as ws:
+        async with websockets.connect(
+            ws_url, additional_headers={"Authorization": f"Bearer {api_key}"}
+        ) as ws:
             await ws.send(_json.dumps({"type": "text.delta", "delta": text}))
             await ws.send(_json.dumps({"type": "text.done"}))
             enqueued = 0
@@ -449,8 +511,10 @@ class XAIStreamer(StreamingTTSProvider):
                         pcm = base64.b64decode(b64)
                         enqueued += len(pcm)
                         if enqueued > _STREAM_SENTENCE_BYTE_CAP:
-                            logger.warning("xAI streaming TTS exceeded %d bytes; closing upstream",
-                                           _STREAM_SENTENCE_BYTE_CAP)
+                            logger.warning(
+                                "xAI streaming TTS exceeded %d bytes; closing upstream",
+                                _STREAM_SENTENCE_BYTE_CAP,
+                            )
                             return
                         if not _put(pcm):
                             return
@@ -465,6 +529,7 @@ class XAIStreamer(StreamingTTSProvider):
 def _import_audio():
     import numpy  # noqa: F401
     import sounddevice as sd
+
     return sd, numpy
 
 
@@ -486,6 +551,7 @@ def play_pcm(pcm: bytes, sample_rate: int) -> bool:
 
 def _play_file_or_pcm(path: str) -> bool:
     from .vad import play_audio_file
+
     try:
         return play_audio_file(path)
     except Exception as e:
@@ -513,6 +579,7 @@ def stream_tts_to_speaker(
     """
     cfg = tts_config if tts_config is not None else get_tts_config()
     from .tts import get_tts_provider
+
     provider = get_tts_provider(cfg)
     stop = should_stop or (lambda: False)
     spoken: list[dict[str, Any]] = []
@@ -520,7 +587,9 @@ def stream_tts_to_speaker(
     # 路径 1：PCM 流式引擎
     streamer = resolve_streaming_provider(cfg, preferred=provider)
     if streamer is not None and not stop():
-        logger.info("Streaming TTS via %s (%d Hz)", streamer.__class__.__name__, streamer.sample_rate)
+        logger.info(
+            "Streaming TTS via %s (%d Hz)", streamer.__class__.__name__, streamer.sample_rate
+        )
 
         chunks: list[bytes] = []
         rate = streamer.sample_rate
@@ -564,7 +633,9 @@ def stream_tts_to_speaker(
             for path in result["paths"]:
                 if _play_file_or_pcm(path):
                     played = True
-            spoken.append({"text": sentence, "path": (result["paths"] or [None])[0], "played": played})
+            spoken.append(
+                {"text": sentence, "path": (result["paths"] or [None])[0], "played": played}
+            )
         except Exception as e:
             logger.warning("Sentence TTS failed (%s): %s", provider, e)
             spoken.append({"text": sentence, "path": None, "error": str(e)})

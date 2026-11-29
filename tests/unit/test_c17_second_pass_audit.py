@@ -219,13 +219,15 @@ class TestOrgEventStoreLockingFix:
             for k in range(50):
                 if stop.is_set():
                     break
-                store.append({
-                    "event_type": "test",
-                    "actor": f"actor-{i}",
-                    "k": k,
-                    "i": i,
-                    "payload": "x" * 200,
-                })
+                store.append(
+                    {
+                        "event_type": "test",
+                        "actor": f"actor-{i}",
+                        "k": k,
+                        "i": i,
+                        "payload": "x" * 200,
+                    }
+                )
 
         def reader() -> None:
             while not stop.is_set():
@@ -251,9 +253,7 @@ class TestOrgEventStoreLockingFix:
         assert not rthread.is_alive()
         events = store.query(limit=500)
         assert len(events) == 200
-        assert {(e["i"], e["k"]) for e in events} == {
-            (i, k) for i in range(4) for k in range(50)
-        }
+        assert {(e["i"], e["k"]) for e in events} == {(i, k) for i in range(4) for k in range(50)}
 
 
 # ---------------------------------------------------------------------------

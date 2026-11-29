@@ -163,9 +163,7 @@ async def test_deliver_returns_node_result() -> None:
     bus = StreamBus(strict=True)
     m = Messenger(registry=reg, stream=bus)
 
-    out = await m.deliver(
-        "r1", "do the thing", command_id="cmd", org_id="org", superstep=1
-    )
+    out = await m.deliver("r1", "do the thing", command_id="cmd", org_id="org", superstep=1)
     assert out.success is True
     assert out.speaker == "node_a"
     assert out.message == "produced output"
@@ -223,9 +221,7 @@ async def test_cancel_during_dispatch_returns_failure_and_calls_on_cancel() -> N
         token.cancel("user")
 
     asyncio.create_task(cancel_after())
-    out = await m.deliver(
-        "r", "long work", command_id="c", org_id="o", cancel_token=token
-    )
+    out = await m.deliver("r", "long work", command_id="c", org_id="o", cancel_token=token)
     assert out.success is False
     assert "cancelled" in out.message.lower()
     # on_cancel was invoked so the node could save in-flight state.

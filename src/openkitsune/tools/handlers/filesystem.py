@@ -2,7 +2,6 @@
 文件系统处理器
 
 处理文件系统相关的系统技能：
-- run_shell: 执行 Shell 命令（持久会话 + 后台进程支持）
 - write_file: 写入文件
 - read_file: 读取文件
 - edit_file: 精确字符串替换编辑
@@ -11,6 +10,8 @@
 - glob: 文件名模式搜索
 - move_file: 移动或重命名文件/目录
 - delete_file: 删除文件
+
+后台进程执行由独立的 process handler（bash_* 工具族）负责。
 
 # ApprovalClass checklist (新增 / 修改工具时必读)
 # 1. 在本文件 Handler 类的 TOOLS 列表加新工具名
@@ -24,7 +25,6 @@
 import json
 import logging
 import re
-import weakref
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -44,45 +44,12 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-_terminal_managers: weakref.WeakValueDictionary = weakref.WeakValueDictionary()
-_terminal_mgr_strong_refs: dict[int, Any] = {}
 _TRUNCATED_PREVIEW_MARKERS = (
     "[OUTPUT_TRUNCATED]",
     "[已截断",
     "[部分工具结果已截断",
     "[PAGE_HAS_MORE]",
 )
-
-
-def _get_terminal_manager(agent: "Agent") -> Any:
-    """Get or create a TerminalSessionManager for this agent instance.
-
-    Uses agent object id as key. A strong reference is stored alongside the agent
-    so the manager lives as long as the agent does. When the agent is GC'd,
-    clean up on next access.
-    """
-    from ..terminal import TerminalSessionManager
-
-    agent_id = id(agent)
-    mgr = _terminal_mgr_strong_refs.get(agent_id)
-    if mgr is not None:
-        mgr.execution_env_spec = getattr(agent, "_execution_env_spec", None)
-        for session in getattr(mgr, "sessions", {}).values():
-            session.execution_env_spec = mgr.execution_env_spec
-        return mgr
-    from ...core.working_directory import current_working_directory
-
-    cwd = str(current_working_directory(require_available=True))
-    mgr = TerminalSessionManager(
-        default_cwd=cwd,
-        execution_env_spec=getattr(agent, "_execution_env_spec", None),
-    )
-    _terminal_mgr_strong_refs[agent_id] = mgr
-    try:
-        weakref.finalize(agent, _terminal_mgr_strong_refs.pop, agent_id, None)
-    except TypeError:
-        pass
-    return mgr
 
 
 class FilesystemHandler:
@@ -94,7 +61,6 @@ class FilesystemHandler:
 
     # 该处理器处理的工具
     TOOLS = [
-        "run_shell",
         "write_file",
         "read_file",
         "edit_file",
@@ -110,7 +76,6 @@ class FilesystemHandler:
     # 跨盘 / 工作区外路径的升级（MUTATING_SCOPED → MUTATING_GLOBAL）由
     # classifier._refine_with_params 处理；此处声明 base class 即可。
     TOOL_CLASSES = {
-        "run_shell": ApprovalClass.EXEC_CAPABLE,
         "write_file": ApprovalClass.MUTATING_SCOPED,
         "read_file": ApprovalClass.READONLY_SCOPED,
         "edit_file": ApprovalClass.MUTATING_SCOPED,
@@ -131,18 +96,6 @@ class FilesystemHandler:
         """
         self.agent = agent
         self._read_file_cache: dict[tuple[str, int, int], str] = {}
-
-    @staticmethod
-    def _terminal_namespace() -> str:
-        try:
-            from ...core.policy_v2.context import get_current_context
-
-            ctx = get_current_context()
-            if ctx is not None and ctx.session_id:
-                return ctx.session_id
-        except Exception:
-            pass
-        return "default"
 
     def _get_fix_policy(self) -> dict | None:
         """
@@ -297,14 +250,10 @@ class FilesystemHandler:
                 if isinstance(recovered, dict):
                     merged = dict(recovered)
                     # 显式传入的结构化字段优先于 _raw 恢复值（防御重复键）
-                    merged.update(
-                        {k: v for k, v in params.items() if k != "_raw"}
-                    )
+                    merged.update({k: v for k, v in params.items() if k != "_raw"})
                     params = merged
             except (json.JSONDecodeError, TypeError):
                 pass
-        if tool_name == "run_shell":
-            return await self._run_shell(params)
         elif tool_name == "write_file":
             return await self._write_file(params)
         elif tool_name == "read_file":
@@ -378,284 +327,8 @@ class FilesystemHandler:
         logger.info("[Windows fix] Multiline python -c → temp file: %s", tmp.name)
         return f'python "{tmp.name}"'
 
-    # run_shell 成功输出最大行数
-    SHELL_MAX_LINES = 200
-
-    _EXIT_CODE_SEMANTICS: dict[str, dict[int, str]] = {
-        "grep": {1: "无匹配结果（非错误）"},
-        "egrep": {1: "无匹配结果（非错误）"},
-        "fgrep": {1: "无匹配结果（非错误）"},
-        "rg": {1: "无匹配结果（非错误）"},
-        "diff": {1: "文件存在差异（非错误）"},
-        "test": {1: "条件不成立（非错误）"},
-        "find": {1: "部分路径无法访问（非错误）"},
-        "cmp": {1: "文件不同（非错误）"},
-        "where": {1: "未找到命令（非错误）"},
-    }
-
-    @classmethod
-    def _format_run_shell_missing_command(cls, params: dict) -> str:
-        """缺 'command' 参数时返回引导式错误，识别常见误传字段。
-
-        - 列出实际收到的键，方便 LLM 发现自己传错；
-        - 若误传 script/cmd/shell/bash/code，特别提示重命名为 'command'。
-        """
-        try:
-            keys = list(params.keys()) if isinstance(params, dict) else []
-        except Exception:
-            keys = []
-
-        wrong_alias = None
-        if isinstance(params, dict):
-            for alias in cls._RUN_SHELL_ALIAS_KEYS:
-                if alias in params and params.get(alias):
-                    wrong_alias = alias
-                    break
-
-        lines = [
-            "❌ run_shell 缺少必要参数 'command'。",
-            'Usage: run_shell(command="ls -la", working_directory=None, timeout=60)',
-            f"You passed keys: {keys}",
-        ]
-        if wrong_alias is not None:
-            lines.append(
-                f"检测到你传了 '{wrong_alias}'，请改名为 'command' 后重试，参数值原样保留即可。"
-            )
-        else:
-            lines.append("常见误传字段：script / cmd / shell / bash / code → 都应使用 'command'。")
-        return "\n".join(lines)
-
-    @classmethod
-    def _interpret_exit_code(cls, command: str, exit_code: int) -> str | None:
-        """Return a human-readable meaning if the exit code is a known
-        non-error for the given command, or ``None`` otherwise."""
-        stripped = command.strip()
-        if not stripped:
-            return None
-        # Extract the first command segment, handling pipes / && / ;
-        first_segment = stripped.split("|")[0].strip().split("&&")[0].strip().split(";")[0].strip()
-        # Split into tokens; skip leading env-var assignments (VAR=val)
-        tokens = first_segment.split()
-        while tokens and "=" in tokens[0]:
-            tokens = tokens[1:]
-        if not tokens:
-            return None
-        cmd_name = Path(tokens[0]).stem
-        meanings = cls._EXIT_CODE_SEMANTICS.get(cmd_name, {})
-        return meanings.get(exit_code)
-
-    # 常见的 LLM 误传字段名 -> 都应改写为 'command'
-    _RUN_SHELL_ALIAS_KEYS = ("script", "cmd", "shell", "bash", "code")
-
-    async def _run_shell(self, params: dict) -> str:
-        """Execute shell command with persistent session + background support."""
-        command = params.get("command", "")
-        if not command:
-            return self._format_run_shell_missing_command(params)
-
-        policy = self._get_fix_policy()
-        if policy:
-            deny_patterns = policy.get("deny_shell_patterns") or []
-            for pat in deny_patterns:
-                try:
-                    if re.search(pat, command, flags=re.IGNORECASE):
-                        msg = (
-                            "❌ 自检自动修复护栏：禁止执行可能涉及系统/Windows 层面的命令。"
-                            f"\n命令: {command}"
-                        )
-                        logger.warning(msg)
-                        return msg
-                except re.error:
-                    continue
-
-        import platform
-
-        if platform.system() == "Windows":
-            command = self._fix_windows_python_c(command)
-
-        working_directory = params.get("working_directory") or params.get("cwd")
-        from ...core.working_directory import current_working_directory, resolve_working_path
-
-        if working_directory:
-            directory_guard = self._guard_path_boundary(working_directory, op="shell cwd")
-            if directory_guard:
-                return directory_guard
-            working_directory = str(resolve_working_path(working_directory, strict=True))
-        else:
-            working_directory = str(current_working_directory(require_available=True))
-
-        block_timeout_ms = params.get("block_timeout_ms")
-        if block_timeout_ms is None:
-            timeout_s = params.get("timeout")
-            if timeout_s is None:
-                try:
-                    block_timeout_ms = int(settings.run_shell_default_block_timeout_ms)
-                except (TypeError, ValueError):
-                    block_timeout_ms = 30000
-            else:
-                # 兼容旧 timeout（秒）参数。显式传入时才从秒换算为阻塞等待时间。
-                try:
-                    timeout_s = max(0, int(timeout_s))
-                except (ValueError, TypeError):
-                    timeout_s = 30
-                block_timeout_ms = timeout_s * 1000
-                try:
-                    max_block_ms = int(settings.run_shell_max_block_timeout_ms)
-                except (TypeError, ValueError):
-                    max_block_ms = 1800000
-                if max_block_ms > 0:
-                    block_timeout_ms = min(block_timeout_ms, max_block_ms)
-        else:
-            try:
-                block_timeout_ms = max(0, int(block_timeout_ms))
-            except (ValueError, TypeError):
-                block_timeout_ms = int(settings.run_shell_default_block_timeout_ms)
-
-        session_id = params.get("session_id", 1)
-
-        terminal_mgr = _get_terminal_manager(self.agent)
-        previous_spec = getattr(terminal_mgr, "execution_env_spec", None)
-        requested_scope = str(params.get("env_scope") or "").strip().lower()
-        if requested_scope == "scratch":
-            try:
-                from ...runtime_envs import resolve_scratch_env
-
-                terminal_mgr.execution_env_spec = resolve_scratch_env(
-                    session_id=f"{getattr(self.agent, '_agent_profile_id', 'default')}:{session_id}"
-                )
-                for session in getattr(terminal_mgr, "sessions", {}).values():
-                    session.execution_env_spec = terminal_mgr.execution_env_spec
-            except Exception as exc:
-                logger.warning("Failed to resolve scratch env for run_shell: %s", exc)
-        elif requested_scope == "shared":
-            terminal_mgr.execution_env_spec = None
-            for session in getattr(terminal_mgr, "sessions", {}).values():
-                session.execution_env_spec = None
-
-        try:
-            result = await terminal_mgr.execute(
-                command,
-                session_id=session_id,
-                namespace=self._terminal_namespace(),
-                block_timeout_ms=block_timeout_ms,
-                working_directory=working_directory,
-            )
-        finally:
-            if requested_scope in {"scratch", "shared"}:
-                terminal_mgr.execution_env_spec = previous_spec
-                for session in getattr(terminal_mgr, "sessions", {}).values():
-                    session.execution_env_spec = previous_spec
-
-        from ...logging import get_session_log_buffer
-
-        log_buffer = get_session_log_buffer()
-
-        if result.backgrounded:
-            log_buffer.add_log(
-                level="INFO",
-                module="shell",
-                message=f"$ {command}\n[backgrounded, pid: {result.pid}]",
-            )
-            return result.stdout
-
-        if result.success:
-            log_buffer.add_log(
-                level="INFO",
-                module="shell",
-                message=f"$ {command}\n[exit: 0]\n{result.stdout}"
-                + (f"\n[stderr]: {result.stderr}" if result.stderr else ""),
-            )
-            output = result.stdout
-            if result.stderr:
-                output += f"\n[警告]:\n{result.stderr}"
-
-            full_text = f"命令执行成功 (exit code: 0):\n{output}"
-            return self._truncate_shell_output(full_text)
-        else:
-            # Check for known non-error exit codes before treating as failure
-            exit_meaning = self._interpret_exit_code(command, result.returncode)
-            if exit_meaning:
-                log_buffer.add_log(
-                    level="INFO",
-                    module="shell",
-                    message=f"$ {command}\n[exit: {result.returncode}, {exit_meaning}]\n{result.stdout}",
-                )
-                output = result.stdout or ""
-                if result.stderr:
-                    output += f"\n[信息]:\n{result.stderr}"
-                full_text = (
-                    f"命令执行完成 (exit code: {result.returncode}, {exit_meaning}):\n{output}"
-                )
-                return self._truncate_shell_output(full_text)
-
-            log_buffer.add_log(
-                level="ERROR",
-                module="shell",
-                message=f"$ {command}\n[exit: {result.returncode}]\nstdout: {result.stdout}\nstderr: {result.stderr}",
-            )
-
-            def _tail(text: str, max_chars: int = 4000, max_lines: int = 120) -> str:
-                if not text:
-                    return ""
-                lines = text.splitlines()
-                if len(lines) > max_lines:
-                    lines = lines[-max_lines:]
-                    text = "\n".join(lines)
-                    text = f"...(已截断，仅保留最后 {max_lines} 行)\n{text}"
-                if len(text) > max_chars:
-                    text = text[-max_chars:]
-                    text = f"...(已截断，仅保留最后 {max_chars} 字符)\n{text}"
-                return text
-
-            output_parts = [f"命令执行失败 (exit code: {result.returncode})"]
-
-            if result.returncode == 9009:
-                cmd_lower = command.strip().lower()
-                if cmd_lower.startswith(("python", "python3")):
-                    output_parts.append(
-                        "⚠️ 当前 Shell 没有找到 Python 命令（Windows 9009 = 命令未找到）。\n"
-                        "可以先尝试 `py -3 --version`，或使用已安装 Python 的完整路径。"
-                        "如果确实未安装，再通过官网、Microsoft Store 或 winget 安装。"
-                    )
-                else:
-                    first_word = command.strip().split()[0] if command.strip() else command
-                    output_parts.append(
-                        f"⚠️ '{first_word}' 不在系统 PATH 中（Windows 9009 = 命令未找到）。\n"
-                        "请检查该程序是否已安装，或使用完整路径。"
-                    )
-
-            if result.stdout:
-                output_parts.append(f"[stdout-tail]:\n{_tail(result.stdout)}")
-            if result.stderr:
-                output_parts.append(f"[stderr-tail]:\n{_tail(result.stderr)}")
-            if not result.stdout and not result.stderr and result.returncode != 9009:
-                output_parts.append("(无输出，可能命令不存在或语法错误)")
-
-            full_error = "\n".join(output_parts)
-            truncated_result = self._truncate_shell_output(full_error)
-            if not result.stdout and not result.stderr:
-                truncated_result += "\n提示: 该命令没有输出；可换用更具体的诊断命令确认原因。"
-            return truncated_result
-
-    def _truncate_shell_output(self, text: str) -> str:
-        """截断 shell 输出，大输出保存到溢出文件并附分页提示。"""
-        lines = text.split("\n")
-        if len(lines) <= self.SHELL_MAX_LINES:
-            return text
-
-        total_lines = len(lines)
-        from ...agent.tools import save_overflow
-
-        overflow_path = save_overflow("run_shell", text)
-        truncated = "\n".join(lines[: self.SHELL_MAX_LINES])
-        truncated += (
-            f"\n\n[OUTPUT_TRUNCATED] 命令输出共 {total_lines} 行，"
-            f"已显示前 {self.SHELL_MAX_LINES} 行。\n"
-            f"完整输出已保存到: {overflow_path}\n"
-            f'使用 read_file(path="{overflow_path}", offset={self.SHELL_MAX_LINES + 1}) '
-            f"查看后续内容。"
-        )
-        return truncated
+    # 输出行数上限（grep 等工具超出时落盘 overflow）
+    OUTPUT_MAX_LINES = 200
 
     @staticmethod
     def _check_unc(path: str | None) -> str | None:
@@ -711,7 +384,7 @@ class FilesystemHandler:
                     "1. 先 write_file 写开头部分，再用 append_file 逐段追加"
                     "（每次 content < 6000 字符），直到全文写完\n"
                     "2. 或用平台命令工具执行 Python 脚本生成大文件"
-                    "（Windows 用 run_powershell，其他环境用 run_shell）"
+                    "（Windows 用 run_powershell；其他环境用 bash_start）"
                 )
             return "❌ write_file 缺少必要参数 'path'。请提供文件路径和内容后重试。"
         if content is None:
@@ -877,7 +550,18 @@ class FilesystemHandler:
                 logger.warning(msg)
                 return msg
 
-        content = await self.agent.file_tool.read(path)
+        try:
+            content = await self.agent.file_tool.read(path)
+        except FileNotFoundError:
+            return (
+                f"❌ 文件不存在: {path}\n"
+                "请先用 glob 或 grep 定位实际路径，确认后再读取；"
+                "不要重复读取同一路径。"
+            )
+        except IsADirectoryError as exc:
+            return f"❌ {exc}\n请改用 list_directory 查看目录内容。"
+        except PermissionError as exc:
+            return f"❌ 无权限读取: {path}\n{exc}"
 
         offset = params.get("offset", 1)  # 起始行号（1-based），默认第 1 行
         limit = params.get(
@@ -1190,14 +874,14 @@ class FilesystemHandler:
 
         output = header + "\n".join(lines)
 
-        if len(output.split("\n")) > self.SHELL_MAX_LINES:
+        if len(output.split("\n")) > self.OUTPUT_MAX_LINES:
             from ...agent.tools import save_overflow
 
             overflow_path = save_overflow("grep", output)
-            truncated = "\n".join(output.split("\n")[: self.SHELL_MAX_LINES])
+            truncated = "\n".join(output.split("\n")[: self.OUTPUT_MAX_LINES])
             truncated += (
                 f"\n\n[OUTPUT_TRUNCATED] 完整结果已保存到: {overflow_path}\n"
-                f'使用 read_file(path="{overflow_path}", offset={self.SHELL_MAX_LINES + 1}) '
+                f'使用 read_file(path="{overflow_path}", offset={self.OUTPUT_MAX_LINES + 1}) '
                 f"查看后续内容。"
             )
             return truncated

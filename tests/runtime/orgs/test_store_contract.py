@@ -181,16 +181,11 @@ def test_concurrent_writes_smoke(backend, tmp_path: Path) -> None:
     def worker(prefix: str) -> None:
         try:
             for i in range(n_per_thread):
-                store.create(
-                    _mk_org(f"{prefix}_{i}", org_id=f"org_{prefix}_{i}")
-                )
+                store.create(_mk_org(f"{prefix}_{i}", org_id=f"org_{prefix}_{i}"))
         except BaseException as exc:  # noqa: BLE001
             errors.append(exc)
 
-    threads = [
-        threading.Thread(target=worker, args=(chr(ord("a") + i),))
-        for i in range(n_threads)
-    ]
+    threads = [threading.Thread(target=worker, args=(chr(ord("a") + i),)) for i in range(n_threads)]
     for t in threads:
         t.start()
     for t in threads:

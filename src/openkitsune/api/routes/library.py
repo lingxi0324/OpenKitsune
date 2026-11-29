@@ -24,12 +24,48 @@ DEFAULT_LIBRARY_ROOT = r"D:\ai\OpenKitsune-main\knowledge"
 
 # 可直接以文本读取的扩展名（.md 单独归为 markdown 类型）
 TEXT_EXTENSIONS = {
-    ".md", ".markdown", ".mdown", ".mkd", ".mdx",
-    ".txt", ".text", ".log", ".csv", ".tsv", ".tab",
-    ".json", ".jsonc", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf",
-    ".html", ".htm", ".xml", ".rst", ".org", ".adoc", ".asciidoc",
-    ".py", ".js", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java",
-    ".c", ".h", ".cpp", ".hpp", ".sh", ".bat", ".ps1", ".sql",
+    ".md",
+    ".markdown",
+    ".mdown",
+    ".mkd",
+    ".mdx",
+    ".txt",
+    ".text",
+    ".log",
+    ".csv",
+    ".tsv",
+    ".tab",
+    ".json",
+    ".jsonc",
+    ".yaml",
+    ".yml",
+    ".toml",
+    ".ini",
+    ".cfg",
+    ".conf",
+    ".html",
+    ".htm",
+    ".xml",
+    ".rst",
+    ".org",
+    ".adoc",
+    ".asciidoc",
+    ".py",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".go",
+    ".rs",
+    ".java",
+    ".c",
+    ".h",
+    ".cpp",
+    ".hpp",
+    ".sh",
+    ".bat",
+    ".ps1",
+    ".sql",
 }
 
 MARKDOWN_EXTENSIONS = {".md", ".markdown", ".mdown", ".mkd", ".mdx"}
@@ -184,7 +220,8 @@ async def list_library_tree(path: str = ""):
     return {
         "root_path": str(root),
         "current_path": str(target.relative_to(root_resolved)).replace("\\", "/")
-        if target != root_resolved else "",
+        if target != root_resolved
+        else "",
         "entries": items,
     }
 

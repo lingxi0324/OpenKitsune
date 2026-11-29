@@ -955,7 +955,7 @@ class SkillLoader:
                     f"This skill has NO executable scripts — it is an instruction-only skill.\n"
                     f"DO NOT retry run_skill_script for this skill.\n"
                     f'Instead: use get_skill_info("{name}") to read the skill instructions, '
-                    f"then write Python code and execute it via run_shell."
+                    f"then write Python code and execute it via bash_start."
                 )
 
         # 确定如何运行脚本

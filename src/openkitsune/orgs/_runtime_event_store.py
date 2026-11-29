@@ -107,9 +107,7 @@ class OrgEventStore:
             # ``from_node`` alias some inter-node events use) to stop the
             # feed coming back empty for every node.
             items = [
-                e
-                for e in items
-                if actor in (e.get("actor"), e.get("node_id"), e.get("from_node"))
+                e for e in items if actor in (e.get("actor"), e.get("node_id"), e.get("from_node"))
             ]
         if chain_id:
             items = [e for e in items if e.get("chain_id") == chain_id]

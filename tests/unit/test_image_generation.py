@@ -42,9 +42,7 @@ def _endpoint(**overrides) -> EndpointConfig:
 def test_image_endpoint_urls_support_base_and_full_urls() -> None:
     assert image_endpoint_url(_endpoint()) == "https://api.openai.com/v1/images/generations"
     assert (
-        image_endpoint_url(
-            _endpoint(base_url="https://relay.example/v1/images/generations")
-        )
+        image_endpoint_url(_endpoint(base_url="https://relay.example/v1/images/generations"))
         == "https://relay.example/v1/images/generations"
     )
     assert image_endpoint_url(
@@ -161,9 +159,7 @@ def test_image_endpoints_are_loaded_by_priority(tmp_path) -> None:
     endpoints = load_image_endpoints(tmp_path)
 
     assert [endpoint.name for endpoint in endpoints] == ["primary", "backup"]
-    assert [endpoint.name for endpoint in select_image_endpoints(endpoints, "backup")] == [
-        "backup"
-    ]
+    assert [endpoint.name for endpoint in select_image_endpoints(endpoints, "backup")] == ["backup"]
 
 
 @pytest.mark.asyncio

@@ -398,11 +398,7 @@ def apply_reseed(
     for entry in to_copy:
         src = source_root / entry.plugin_id / entry.rel_path
         dst = runtime_root / entry.plugin_id / entry.rel_path
-        bucket = (
-            result.forced
-            if entry.status == STATUS_RUNTIME_NEWER
-            else result.copied
-        )
+        bucket = result.forced if entry.status == STATUS_RUNTIME_NEWER else result.copied
         if dry_run:
             bucket.append(entry)
             continue
@@ -415,4 +411,3 @@ def apply_reseed(
         bucket.append(entry)
 
     return result
-

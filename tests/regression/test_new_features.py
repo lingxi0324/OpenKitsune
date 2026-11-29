@@ -10,12 +10,9 @@
 """
 
 import asyncio
-import json
 import sys
-import time
 from datetime import datetime, timedelta
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -33,7 +30,7 @@ class TestSession:
 
     def test_session_creation(self):
         """测试会话创建"""
-        from openkitsune.sessions import Session, SessionConfig
+        from openkitsune.sessions import Session
 
         session = Session.create(
             channel="telegram",
@@ -50,7 +47,7 @@ class TestSession:
 
     def test_session_context(self):
         """测试会话上下文"""
-        from openkitsune.sessions import Session, SessionContext
+        from openkitsune.sessions import Session
 
         session = Session.create(
             channel="telegram",
@@ -152,9 +149,7 @@ class TestSessionManager:
         # 重新加载
         manager2 = SessionManager(storage_path=temp_storage)
         assert manager2._sessions == {}
-        restored = manager2.get_session(
-            "telegram", "chat_001", "user_001", create_if_missing=False
-        )
+        restored = manager2.get_session("telegram", "chat_001", "user_001", create_if_missing=False)
         assert restored is not None
         assert restored.context.messages[0]["content"] == "测试持久化"
 
@@ -384,7 +379,7 @@ class TestTaskScheduler:
     @pytest.mark.asyncio
     async def test_scheduler_basic(self, temp_storage):
         """测试调度器基本功能"""
-        from openkitsune.scheduler import TaskScheduler, ScheduledTask
+        from openkitsune.scheduler import ScheduledTask, TaskScheduler
 
         scheduler = TaskScheduler(storage_path=temp_storage)
         await scheduler.start()
@@ -422,7 +417,7 @@ class TestTaskScheduler:
     @pytest.mark.asyncio
     async def test_scheduler_immediate_trigger(self, temp_storage):
         """测试立即触发任务"""
-        from openkitsune.scheduler import TaskScheduler, ScheduledTask
+        from openkitsune.scheduler import ScheduledTask, TaskScheduler
 
         # 记录执行
         executed = {"count": 0, "result": None}
@@ -463,7 +458,7 @@ class TestTaskScheduler:
     @pytest.mark.asyncio
     async def test_scheduler_persistence(self, temp_storage):
         """测试任务持久化"""
-        from openkitsune.scheduler import TaskScheduler, ScheduledTask
+        from openkitsune.scheduler import ScheduledTask, TaskScheduler
 
         # 第一次：创建并保存
         scheduler1 = TaskScheduler(storage_path=temp_storage)
@@ -521,7 +516,7 @@ class TestMessageTypes:
 
     def test_message_content(self):
         """测试消息内容"""
-        from openkitsune.channels import MessageContent, MediaFile, MessageType
+        from openkitsune.channels import MediaFile, MessageContent, MessageType
 
         # 纯文本
         content1 = MessageContent.text_only("Hello World")
@@ -542,7 +537,7 @@ class TestMessageTypes:
 
     def test_unified_message(self):
         """测试统一消息"""
-        from openkitsune.channels import UnifiedMessage, MessageContent
+        from openkitsune.channels import MessageContent, UnifiedMessage
 
         content = MessageContent.text_only("/start 参数")
 
@@ -564,7 +559,7 @@ class TestMessageTypes:
 
     def test_message_plain_text(self):
         """测试消息转纯文本"""
-        from openkitsune.channels import MessageContent, MediaFile
+        from openkitsune.channels import MediaFile, MessageContent
 
         media = MediaFile.create(
             filename="voice.ogg",
@@ -604,7 +599,7 @@ class TestTelegramAdapter:
             bot = Bot(token=self.BOT_TOKEN)
             me = await bot.get_me()
 
-            print(f"✅ Telegram Bot 连接成功!")
+            print("✅ Telegram Bot 连接成功!")
             print(f"   Bot ID: {me.id}")
             print(f"   Bot Name: {me.first_name}")
             print(f"   Bot Username: @{me.username}")
@@ -626,7 +621,7 @@ class TestTelegramAdapter:
             from telegram import Bot
 
             bot = Bot(token=self.BOT_TOKEN)
-            me = await bot.get_me()
+            await bot.get_me()
 
             # 注意：Bot 不能给自己发消息
             # 这里只测试 API 是否正常
@@ -680,7 +675,7 @@ class TestTelegramAdapter:
 
             # 获取 Bot 信息
             me = await adapter._bot.get_me()
-            print(f"✅ TelegramAdapter 启动成功")
+            print("✅ TelegramAdapter 启动成功")
             print(f"   连接到: @{me.username}")
 
             # 停止
@@ -707,8 +702,8 @@ class TestTelegramIntegration:
     async def test_telegram_full_flow(self):
         """完整流程测试 (需要手动给 Bot 发消息)"""
         try:
-            from openkitsune.channels.adapters import TelegramAdapter
             from openkitsune.channels import UnifiedMessage
+            from openkitsune.channels.adapters import TelegramAdapter
 
             received_messages = []
 
@@ -726,7 +721,7 @@ class TestTelegramIntegration:
             print("\n" + "=" * 50)
             print("Telegram 集成测试")
             print("=" * 50)
-            print(f"请在 Telegram 中给 @Jarvisuen_bot 发送消息")
+            print("请在 Telegram 中给 @Jarvisuen_bot 发送消息")
             print("等待 10 秒接收消息...")
             print("=" * 50 + "\n")
 
@@ -772,8 +767,8 @@ class TestMediaHandler:
     @pytest.mark.asyncio
     async def test_text_extraction(self, tmp_path):
         """测试文本提取"""
-        from openkitsune.channels.media import MediaHandler
         from openkitsune.channels import MediaFile
+        from openkitsune.channels.media import MediaHandler
 
         handler = MediaHandler()
 
@@ -803,8 +798,8 @@ class TestMediaStorage:
     @pytest.mark.asyncio
     async def test_storage_basic(self, temp_storage):
         """测试基本存储功能"""
-        from openkitsune.channels.media import MediaStorage
         from openkitsune.channels import MediaFile
+        from openkitsune.channels.media import MediaStorage
 
         storage = MediaStorage(base_path=temp_storage)
 
@@ -832,8 +827,8 @@ class TestMediaStorage:
     @pytest.mark.asyncio
     async def test_storage_dedup(self, temp_storage):
         """测试文件去重"""
-        from openkitsune.channels.media import MediaStorage
         from openkitsune.channels import MediaFile
+        from openkitsune.channels.media import MediaStorage
 
         storage = MediaStorage(base_path=temp_storage)
 
@@ -843,8 +838,8 @@ class TestMediaStorage:
         media1 = MediaFile.create(filename="file1.bin", mime_type="application/octet-stream")
         media2 = MediaFile.create(filename="file2.bin", mime_type="application/octet-stream")
 
-        path1 = await storage.store(media1, "test", data)
-        path2 = await storage.store(media2, "test", data)
+        await storage.store(media1, "test", data)
+        await storage.store(media2, "test", data)
 
         # 应该复用同一文件
         assert media1.local_path == media2.local_path
@@ -863,9 +858,9 @@ class TestIntegration:
     @pytest.mark.asyncio
     async def test_full_message_flow(self, tmp_path):
         """完整消息流程测试"""
-        from openkitsune.sessions import SessionManager
-        from openkitsune.channels import MessageGateway, MessageContent, UnifiedMessage
+        from openkitsune.channels import MessageContent, MessageGateway, UnifiedMessage
         from openkitsune.channels.base import CLIAdapter
+        from openkitsune.sessions import SessionManager
 
         # 创建组件
         session_manager = SessionManager(storage_path=tmp_path / "sessions")

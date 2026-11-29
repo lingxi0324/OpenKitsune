@@ -1135,9 +1135,7 @@ class MemorySystemAPI:
                         "mode": "pipeline",
                         "provider": str(getattr(provider, "name", "")),
                         "context": str(result.get("memory_context") or ""),
-                        "items": self._records_to_dicts(
-                            result.get("stage4_injected") or []
-                        ),
+                        "items": self._records_to_dicts(result.get("stage4_injected") or []),
                         "raw": result,
                     }
             if mode in ("auto", "deep", "multi"):
@@ -1153,9 +1151,7 @@ class MemorySystemAPI:
                         "mode": "deep",
                         "provider": str(getattr(provider, "name", "")),
                         "context": str(result.get("text") or ""),
-                        "items": [
-                            dict(it) for it in (result.get("items") or [])
-                        ],
+                        "items": [dict(it) for it in (result.get("items") or [])],
                         "raw": result,
                     }
 

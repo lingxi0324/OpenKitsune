@@ -186,7 +186,8 @@ class MarketplaceInstallManager:
     def _public(job: dict[str, Any]) -> dict[str, Any]:
         hidden = {"token", "download_url", "signature", "verification"}
         result = {
-            key: value for key, value in job.items()
+            key: value
+            for key, value in job.items()
             if key not in hidden and not key.startswith("_installation_")
         }
         if job.get("started_at") and job["status"] in {"downloading", "verifying", "installing"}:
@@ -354,13 +355,21 @@ class MarketplaceInstallManager:
                     other["id"] != job_id
                     and other.get("status") in {"downloading", "verifying", "installing"}
                     and other.get("_installation_scope") == job["_installation_scope"]
-                    and (other.get("resource_id") == job["resource_id"]
-                         or other.get("resource_slug") == job["resource_slug"])
+                    and (
+                        other.get("resource_id") == job["resource_id"]
+                        or other.get("resource_slug") == job["resource_slug"]
+                    )
                 ):
                     raise MarketplaceInstallError("marketplace_install_busy")
             job["status"] = "downloading"
-            job.update(progress=0, stage="downloading", downloaded_bytes=0,
-                       started_at=time.time(), elapsed_seconds=0, current_dependency="")
+            job.update(
+                progress=0,
+                stage="downloading",
+                downloaded_bytes=0,
+                started_at=time.time(),
+                elapsed_seconds=0,
+                current_dependency="",
+            )
             job["failure_code"] = ""
             self._write(job)
             task = asyncio.create_task(self._run(job_id, request))
@@ -416,8 +425,11 @@ class MarketplaceInstallManager:
             token = job.get("token", "")
             job["status"] = "installed"
             job["progress"] = 100
-            job.update(stage="installed", current_dependency="",
-                       elapsed_seconds=max(0, int(time.time() - job["started_at"])))
+            job.update(
+                stage="installed",
+                current_dependency="",
+                elapsed_seconds=max(0, int(time.time() - job["started_at"])),
+            )
             job["failure_code"] = ""
             job["token"] = token
             job["report_pending"] = True
@@ -427,14 +439,20 @@ class MarketplaceInstallManager:
             await self._fail(job, exc.code, detail=exc.detail, reason=exc.reason)
         except Exception as exc:
             logger.exception("Marketplace installation failed for %s", job_id)
-            await self._fail(job, "marketplace_install_failed",
-                             detail=f"{type(exc).__name__}: {exc}")
+            await self._fail(
+                job, "marketplace_install_failed", detail=f"{type(exc).__name__}: {exc}"
+            )
         finally:
             self._tasks.pop(job_id, None)
             package_path.unlink(missing_ok=True)
 
     async def _fail(
-        self, job: dict[str, Any], code: str, *, detail: str = "", reason: str = "",
+        self,
+        job: dict[str, Any],
+        code: str,
+        *,
+        detail: str = "",
+        reason: str = "",
     ) -> None:
         from openkitsune.plugins.installer import safe_install_error
 
@@ -446,8 +464,9 @@ class MarketplaceInstallManager:
         job["failure_detail"] = safe_install_error(detail)
         job["failure_reason"] = reason
         job["failure_stage"] = job.get("stage", "")
-        logger.error("Marketplace install %s failed (%s): %s", job["id"], code,
-                     job["failure_detail"] or code)
+        logger.error(
+            "Marketplace install %s failed (%s): %s", job["id"], code, job["failure_detail"] or code
+        )
         job["report_pending"] = bool(token)
         self._write(job)
         if token:
@@ -563,7 +582,9 @@ class MarketplaceInstallManager:
             elif kind == "skill":
                 job["stage"] = "installing"
                 enabled, restart_required = await self._install_skill(
-                    source, job["resource_slug"], request,
+                    source,
+                    job["resource_slug"],
+                    request,
                     resource_category=job.get("resource_category"),
                     marketplace_manifest=read_json_safe(source / "manifest.json"),
                     resource_name=job.get("resource_name"),
@@ -598,8 +619,9 @@ class MarketplaceInstallManager:
             while True:
                 snapshot = progress.snapshot()
                 if job is not None:
-                    job.update(stage=snapshot["stage"],
-                               current_dependency=snapshot.get("dependency", ""))
+                    job.update(
+                        stage=snapshot["stage"], current_dependency=snapshot.get("dependency", "")
+                    )
                 await asyncio.sleep(0.1)
 
         relay_task = asyncio.create_task(relay())
@@ -616,12 +638,17 @@ class MarketplaceInstallManager:
 
             snapshot = progress.snapshot()
             if job is not None:
-                job.update(stage=snapshot["stage"],
-                           current_dependency=snapshot.get("dependency", ""))
+                job.update(
+                    stage=snapshot["stage"], current_dependency=snapshot.get("dependency", "")
+                )
             reason = exc.reason if isinstance(exc, PluginInstallError) else ""
-            detail = str(exc) if isinstance(exc, PluginInstallError) else f"{type(exc).__name__}: {exc}"
+            detail = (
+                str(exc) if isinstance(exc, PluginInstallError) else f"{type(exc).__name__}: {exc}"
+            )
             raise MarketplaceInstallError(
-                "marketplace_plugin_install_failed", safe_install_error(detail), reason=reason,
+                "marketplace_plugin_install_failed",
+                safe_install_error(detail),
+                reason=reason,
             ) from exc
         finally:
             relay_task.cancel()
@@ -632,7 +659,11 @@ class MarketplaceInstallManager:
 
     @staticmethod
     async def _install_skill(
-        source: Path, resource_slug: str, request: Any, *, resource_category: Any = None,
+        source: Path,
+        resource_slug: str,
+        request: Any,
+        *,
+        resource_category: Any = None,
         marketplace_manifest: dict[str, Any] | None = None,
         resource_name: str | None = None,
         marketplace_endpoint: str | None = None,
@@ -656,16 +687,24 @@ class MarketplaceInstallManager:
             await asyncio.to_thread(shutil.copytree, skill_source, staging)
             if marketplace_manifest is not None:
                 await asyncio.to_thread(
-                    atomic_json_write, staging / "manifest.json", marketplace_manifest,
-                    backup=False, fsync=True,
+                    atomic_json_write,
+                    staging / "manifest.json",
+                    marketplace_manifest,
+                    backup=False,
+                    fsync=True,
                 )
             from openkitsune.skills.marketplace import MARKETPLACE_INSTALL_RECORD
 
             # Receipts belong to this installation, never to the downloaded ZIP.
             (staging / MARKETPLACE_INSTALL_RECORD).unlink(missing_ok=True)
-            if marketplace_manifest is not None and isinstance(resource_name, str) and resource_name.strip():
+            if (
+                marketplace_manifest is not None
+                and isinstance(resource_name, str)
+                and resource_name.strip()
+            ):
                 await asyncio.to_thread(
-                    atomic_json_write, staging / MARKETPLACE_INSTALL_RECORD,
+                    atomic_json_write,
+                    staging / MARKETPLACE_INSTALL_RECORD,
                     {
                         "resource_id": marketplace_manifest.get("resource_id"),
                         "resource_type": "skill",
@@ -675,7 +714,8 @@ class MarketplaceInstallManager:
                         "endpoint": marketplace_endpoint,
                         "resource_category": resource_category,
                     },
-                    backup=False, fsync=True,
+                    backup=False,
+                    fsync=True,
                 )
             if target.exists():
                 target.rename(backup)
@@ -686,10 +726,13 @@ class MarketplaceInstallManager:
             if first_install:
                 await asyncio.to_thread(
                     MarketplaceInstallManager._bind_initial_skill_category,
-                    resource_slug, resource_category, request,
+                    resource_slug,
+                    resource_category,
+                    request,
                 )
                 await asyncio.to_thread(
-                    MarketplaceInstallManager._enable_new_skill, resource_slug,
+                    MarketplaceInstallManager._enable_new_skill,
+                    resource_slug,
                 )
             await _propagate(request, "install")
             shutil.rmtree(backup, ignore_errors=True)
@@ -708,14 +751,17 @@ class MarketplaceInstallManager:
 
         _, allowlist = await asyncio.to_thread(read_allowlist)
         enabled = (
-            resource_slug in allowlist if allowlist is not None
+            resource_slug in allowlist
+            if allowlist is not None
             else resource_slug not in DEFAULT_DISABLED_SKILLS
         )
         agent = _resolve_agent(request)
         registry = getattr(agent, "skill_registry", None)
         entry = registry.get(resource_slug) if registry is not None else None
         hot_loaded = (
-            entry is not None and not entry.disabled and entry.skill_path is not None
+            entry is not None
+            and not entry.disabled
+            and entry.skill_path is not None
             and Path(entry.skill_path).resolve() == (target / "SKILL.md").resolve()
         )
         return enabled, enabled and not hot_loaded
@@ -758,16 +804,18 @@ class MarketplaceInstallManager:
         entry = registry.get(category) if registry is not None else None
         loader = getattr(agent, "skill_loader", None)
         if (entry is not None and entry.system_readonly) or (
-            loader is not None and any(
-                skill.system and skill.category == category
-                for skill in loader.registry.list_all()
+            loader is not None
+            and any(
+                skill.system and skill.category == category for skill in loader.registry.list_all()
             )
         ):
             logger.warning("Skipping Marketplace category that is reserved for system skills")
             return
         store = getattr(registry, "store", None)
         if store is None:
-            store = CategoryStore(settings.project_root / "data" / "skills" / "skill_categories.json")
+            store = CategoryStore(
+                settings.project_root / "data" / "skills" / "skill_categories.json"
+            )
         store.bind_skill_if_unbound(skill_id, category)
 
     @staticmethod

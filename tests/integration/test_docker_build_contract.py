@@ -9,9 +9,7 @@ def test_docker_builder_copies_hatch_build_inputs_before_install() -> None:
     builder_setup = dockerfile[:install_offset]
 
     assert "COPY pyproject.toml README.md VERSION hatch_build.py ./" in builder_setup
-    assert (
-        "COPY scripts/write_build_version.py scripts/write_build_version.py" in builder_setup
-    )
+    assert "COPY scripts/write_build_version.py scripts/write_build_version.py" in builder_setup
     assert "ARG OPENKITSUNE_BUILD_GIT_HASH=dev" in builder_setup
 
 

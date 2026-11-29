@@ -23,9 +23,7 @@ from openkitsune.runtime.stream import StreamBus
 from .test_nodes_base import _StreamCollector
 
 
-def _ctx(
-    *, cancel: CancellationToken | None = None
-) -> tuple[StreamBus, NodeContext]:
+def _ctx(*, cancel: CancellationToken | None = None) -> tuple[StreamBus, NodeContext]:
     stream = StreamBus()
     return stream, NodeContext(
         node_id="hr-1",
@@ -80,7 +78,7 @@ async def test_approve_verdict_returns_success_and_emits_resolution() -> None:
         msg_task = asyncio.create_task(node.on_message(_msg()))
         # Wait for the request to land in the queue.
         for _ in range(50):
-            if (await queue.pending()):
+            if await queue.pending():
                 break
             await asyncio.sleep(0.01)
         await queue.resolve(
@@ -104,7 +102,7 @@ async def test_reject_verdict_returns_failure() -> None:
     await node.on_activate(ctx)
     msg_task = asyncio.create_task(node.on_message(_msg()))
     for _ in range(50):
-        if (await queue.pending()):
+        if await queue.pending():
             break
         await asyncio.sleep(0.01)
     await queue.resolve(
@@ -130,7 +128,7 @@ async def test_edit_verdict_carries_payload() -> None:
     edited = {"title": "Fixed title", "body": "Cleaner body"}
     msg_task = asyncio.create_task(node.on_message(_msg()))
     for _ in range(50):
-        if (await queue.pending()):
+        if await queue.pending():
             break
         await asyncio.sleep(0.01)
     await queue.resolve(
@@ -185,7 +183,7 @@ async def test_message_metadata_can_supply_question_and_payload() -> None:
     msg = _msg(metadata={"question": "Approve this video?", "payload": payload})
     msg_task = asyncio.create_task(node.on_message(msg))
     for _ in range(50):
-        if (await queue.pending()):
+        if await queue.pending():
             break
         await asyncio.sleep(0.01)
     pending = await queue.pending()
@@ -212,7 +210,7 @@ async def test_cancel_while_awaiting_human_returns_failure() -> None:
     await node.on_activate(ctx)
     msg_task = asyncio.create_task(node.on_message(_msg()))
     for _ in range(50):
-        if (await queue.pending()):
+        if await queue.pending():
             break
         await asyncio.sleep(0.01)
     cancel.cancel("user pressed stop")
@@ -230,10 +228,6 @@ async def test_cancel_while_awaiting_human_returns_failure() -> None:
 @pytest.mark.asyncio
 async def test_duplicate_request_with_same_correlation_id_is_rejected() -> None:
     queue = InMemoryReviewQueue()
-    await queue.request(
-        correlation_id="x", question="q", payload={"a": 1}
-    )
+    await queue.request(correlation_id="x", question="q", payload={"a": 1})
     with pytest.raises(ValueError):
-        await queue.request(
-            correlation_id="x", question="q2", payload={"a": 2}
-        )
+        await queue.request(correlation_id="x", question="q2", payload={"a": 2})

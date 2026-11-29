@@ -17,7 +17,6 @@ import pytest
 from openkitsune.plugins.hooks import HookRegistry
 from openkitsune.plugins.sandbox import PluginErrorTracker
 
-
 # ---------- helpers ----------
 
 

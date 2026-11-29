@@ -118,7 +118,11 @@ class ImStreamBridge:
                 return f"任务已完成。{reason}".rstrip("。 ") + "。" if reason else "任务已完成。"
             if type_ == "cancelled":
                 reason = str(payload.get("reason") or "").strip()
-                return f"已应你的请求停止任务。{reason}".rstrip("。 ") + "。" if reason else "已应你的请求停止任务。"
+                return (
+                    f"已应你的请求停止任务。{reason}".rstrip("。 ") + "。"
+                    if reason
+                    else "已应你的请求停止任务。"
+                )
             if type_ == "replan_budget_exhausted" or type_ == "failed":
                 return "任务失败，详情见日志。"
             return None

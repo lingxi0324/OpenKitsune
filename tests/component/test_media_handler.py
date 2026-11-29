@@ -1,10 +1,11 @@
 """L2 Component Tests: Media handling (storage, audio utils)."""
 
-import pytest
 from pathlib import Path
 
-from openkitsune.channels.media.storage import MediaStorage
+import pytest
+
 from openkitsune.channels.media.audio_utils import is_silk_file
+from openkitsune.channels.media.storage import MediaStorage
 
 
 class TestMediaStorage:

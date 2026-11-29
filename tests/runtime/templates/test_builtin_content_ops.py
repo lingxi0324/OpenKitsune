@@ -43,9 +43,7 @@ def test_seven_node_topology() -> None:
 
 def test_planner_owns_writers_and_visual() -> None:
     spec = content_ops()
-    hierarchy = {
-        (e.src, e.dst) for e in spec.edges if e.kind is EdgeKind.HIERARCHY
-    }
+    hierarchy = {(e.src, e.dst) for e in spec.edges if e.kind is EdgeKind.HIERARCHY}
     assert ("planner", "writer_a") in hierarchy
     assert ("planner", "writer_b") in hierarchy
     assert ("planner", "visual") in hierarchy
@@ -53,9 +51,7 @@ def test_planner_owns_writers_and_visual() -> None:
 
 def test_data_loop_uses_collaborate_edge() -> None:
     spec = content_ops()
-    collabs = {
-        (e.src, e.dst) for e in spec.edges if e.kind is EdgeKind.COLLABORATE
-    }
+    collabs = {(e.src, e.dst) for e in spec.edges if e.kind is EdgeKind.COLLABORATE}
     assert ("data_analyst", "planner") in collabs
     assert ("writer_a", "seo_opt") in collabs
     assert ("writer_b", "seo_opt") in collabs

@@ -238,7 +238,9 @@ class ModelTranscript:
             if msg.get("_model_source") == "runtime_context" and msg.get("_model_context"):
                 meta = msg["_model_context"]
                 if "key" not in meta:
-                    logger.debug("Skipping context message with missing 'key' field: %s", meta.get("scope"))
+                    logger.debug(
+                        "Skipping context message with missing 'key' field: %s", meta.get("scope")
+                    )
                     continue
                 result[meta["key"]] = msg
         return result

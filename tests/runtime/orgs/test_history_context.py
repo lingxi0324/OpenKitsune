@@ -94,12 +94,20 @@ def _runtime_with_store(store: _FakeStore, org: _Org | None = None) -> MagicMock
 def _history_events() -> list[dict[str, Any]]:
     """Two prior commands (each user_command + command_done) + current one."""
     return [
-        {"type": "user_command", "command_id": "cmd_a", "content": "策划一份AI沙龙方案", "ts": 100.0},
+        {
+            "type": "user_command",
+            "command_id": "cmd_a",
+            "content": "策划一份AI沙龙方案",
+            "ts": 100.0,
+        },
         {
             "type": "command_done",
             "command_id": "cmd_a",
             "status": "done",
-            "result": {"final_message": "沙龙方案V1：主题、议程、预算5500元、风险预案已完成。", "outcome": "done"},
+            "result": {
+                "final_message": "沙龙方案V1：主题、议程、预算5500元、风险预案已完成。",
+                "outcome": "done",
+            },
             "ts": 150.0,
         },
         {"type": "user_command", "command_id": "cmd_b", "content": "补一版宣传文案", "ts": 200.0},
@@ -107,7 +115,10 @@ def _history_events() -> list[dict[str, Any]]:
             "type": "command_done",
             "command_id": "cmd_b",
             "status": "done",
-            "result": {"final_message": "宣传材料包：标题库+多平台文案+SEO关键词已交付。", "outcome": "done"},
+            "result": {
+                "final_message": "宣传材料包：标题库+多平台文案+SEO关键词已交付。",
+                "outcome": "done",
+            },
             "ts": 250.0,
         },
     ]
@@ -149,7 +160,9 @@ def test_history_context_enforces_budget_caps() -> None:
     # More commands than the cap, each oversized.
     for i in range(ORG_HISTORY_MAX_COMMANDS + 3):
         cid = f"cmd_{i}"
-        events.append({"type": "user_command", "command_id": cid, "content": long_instr, "ts": float(i)})
+        events.append(
+            {"type": "user_command", "command_id": cid, "content": long_instr, "ts": float(i)}
+        )
         events.append(
             {
                 "type": "command_done",
@@ -185,11 +198,22 @@ def test_history_context_never_leaks_deliverable_body_and_mandates_dispatch() ->
         "## 二、议程\n09:00 签到；09:30 主题演讲；11:00 动手实验……\n"
         "## 三、宣传材料\n海报文案：一起用 AIR780 点亮你的第一个物联网项目！……\n"
     )
-    store = _FakeStore([
-        {"type": "user_command", "command_id": "cmd_p", "content": "整理AIR780分享会策划案", "ts": 10.0},
-        {"type": "command_done", "command_id": "cmd_p", "status": "done",
-         "result": {"final_message": body}},
-    ])
+    store = _FakeStore(
+        [
+            {
+                "type": "user_command",
+                "command_id": "cmd_p",
+                "content": "整理AIR780分享会策划案",
+                "ts": 10.0,
+            },
+            {
+                "type": "command_done",
+                "command_id": "cmd_p",
+                "status": "done",
+                "result": {"final_message": body},
+            },
+        ]
+    )
     svc = OrgCommandService(_runtime_with_store(store))
     ctx = svc._build_history_context("o1", "root1", current_command_id="cur")
     # ONLY the title headline survives; the body sections must not leak.

@@ -53,9 +53,7 @@ from openkitsune.orgs.store import (
 
 
 @pytest.fixture
-def wired_app(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> tuple[TestClient, OrgManager]:
+def wired_app(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple[TestClient, OrgManager]:
     """Compose the real FastAPI app at ``tmp_path`` and yield ``(client, manager)``.
 
     Using ``create_app()`` (mirroring ``openkitsune serve`` minus the IM
@@ -132,9 +130,7 @@ def test_spec_patch_visible_via_mint_get(
     assert warmup.status_code == 200, warmup.text
     assert warmup.json()["name"] == "v29_crud1_original"
 
-    patch = client.patch(
-        f"/api/v2/orgs-spec/{org_id}", json={"name": "v29_crud1_renamed"}
-    )
+    patch = client.patch(f"/api/v2/orgs-spec/{org_id}", json={"name": "v29_crud1_renamed"})
     assert patch.status_code == 200, patch.text
     assert patch.json()["name"] == "v29_crud1_renamed"
 

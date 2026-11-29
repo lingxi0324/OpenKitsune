@@ -42,13 +42,16 @@ _TRUE_VALUES = {"1", "true", "yes", "on"}
 _FALSE_VALUES = {"0", "false", "no", "off"}
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "0.0.0.0"}
 
-_BINARY_NAMES = ("kitsune-hands.exe", "kitsune_hands.exe") if os.name == "nt" else (
-    "kitsune-hands",
-    "kitsune_hands",
+_BINARY_NAMES = (
+    ("kitsune-hands.exe", "kitsune_hands.exe")
+    if os.name == "nt"
+    else (
+        "kitsune-hands",
+        "kitsune_hands",
+    )
 )
 _CREATION_FLAGS = (
-    getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     if os.name == "nt"
     else 0
 )
@@ -163,9 +166,7 @@ def build_hands_command(config: HandsConfig, binary: Path) -> list[str]:
     return [str(binary)]
 
 
-def build_hands_env(
-    config: HandsConfig, base: Mapping[str, str] | None = None
-) -> dict[str, str]:
+def build_hands_env(config: HandsConfig, base: Mapping[str, str] | None = None) -> dict[str, str]:
     """构造子进程环境：显式指定配置文件与监听地址。"""
     env = dict(os.environ if base is None else base)
     env["NX_CONFIG"] = str(config.home / "config.yaml")
@@ -206,7 +207,9 @@ class HandsSupervisor:
             if self.config.host not in _LOCAL_HOSTS:
                 self._service.external = True
                 self._service.health = "remote"
-                logger.info("[HandsStack] using remote service %s (no local spawn)", self.config.url)
+                logger.info(
+                    "[HandsStack] using remote service %s (no local spawn)", self.config.url
+                )
                 return self.status()
             if service_reachable(self.config.url):
                 self._service.external = True

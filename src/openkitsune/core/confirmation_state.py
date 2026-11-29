@@ -70,9 +70,8 @@ class RiskGateConfirmationRecord:
         return self.retain_until > 0 and (now or time.time()) >= self.retain_until
 
     def is_pending(self, now: float | None = None) -> bool:
-        return (
-            self.state == RiskGateConfirmationState.PENDING
-            and not self.pending_deadline_passed(now)
+        return self.state == RiskGateConfirmationState.PENDING and not self.pending_deadline_passed(
+            now
         )
 
     def to_pending(self) -> PendingRiskConfirmation:
@@ -289,9 +288,8 @@ class PendingRiskConfirmationStore:
         now = time.time() if now is None else now
         removed = 0
         for confirmation_id, record in list(self._records.items()):
-            if (
-                record.state == RiskGateConfirmationState.PENDING
-                and record.pending_deadline_passed(now)
+            if record.state == RiskGateConfirmationState.PENDING and record.pending_deadline_passed(
+                now
             ):
                 self.transition_record(
                     record,

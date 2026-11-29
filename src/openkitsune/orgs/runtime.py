@@ -68,9 +68,7 @@ _ChainCancelCb = Callable[[str, str, str], Awaitable[None]]
 _EventTap = Callable[[str, dict[str, Any]], Any]
 
 
-def _pick_event_field(
-    ev: dict[str, Any], nested: dict[str, Any], keys: tuple[str, ...]
-) -> Any:
+def _pick_event_field(ev: dict[str, Any], nested: dict[str, Any], keys: tuple[str, ...]) -> Any:
     """First non-empty value across ``ev`` then ``nested`` for any of ``keys``.
 
     Helper for :meth:`OrgRuntime.get_node_thinking`: agent-pipeline events
@@ -126,9 +124,7 @@ def _args_preview_brief(raw: Any, *, limit: int = 60) -> str:
     return s if len(s) <= limit else s[: limit - 1] + "…"
 
 
-def _describe_recent_event(
-    etype: str, ev: dict[str, Any], last_assigned: dict[str, str]
-) -> str:
+def _describe_recent_event(etype: str, ev: dict[str, Any], last_assigned: dict[str, str]) -> str:
     """Build a Chinese, content-bearing description for one activity line.
 
     UI feedback: the canvas activity feed previously showed only an
@@ -844,9 +840,9 @@ class OrgRuntime:
                             data[key if key != "exit_reason" else "reason"] = val
                     out_len = ev.get("output_len", nested.get("output_len"))
                     if isinstance(out_len, int) and out_len > 0:
-                        data["result_preview"] = data.get(
-                            "result_preview", ""
-                        ) or f"（输出 {out_len} 字）"
+                        data["result_preview"] = (
+                            data.get("result_preview", "") or f"（输出 {out_len} 字）"
+                        )
                     artifact = ev.get("artifact_path") or nested.get("artifact_path")
                     if artifact:
                         data["filename"] = str(artifact).replace("\\", "/").rsplit("/", 1)[-1]
@@ -977,9 +973,7 @@ class OrgRuntime:
         except Exception:  # noqa: BLE001
             prior = None
         try:
-            await self._node_lifecycle.set_node_status(
-                org_id, node_id, new_status, reason=reason
-            )
+            await self._node_lifecycle.set_node_status(org_id, node_id, new_status, reason=reason)
         except TypeError:
             # Some lifecycle backends are sync / take no reason kwarg.
             res = self._node_lifecycle.set_node_status(org_id, node_id, new_status)
@@ -991,7 +985,9 @@ class OrgRuntime:
         )
         return prior
 
-    async def freeze_node(self, org_id: str, node_id: str, *, reason: str | None = None) -> str | None:
+    async def freeze_node(
+        self, org_id: str, node_id: str, *, reason: str | None = None
+    ) -> str | None:
         """Freeze a node (status -> ``frozen``)."""
         return await self.set_node_status(org_id, node_id, "frozen", reason=reason or "freeze")
 
@@ -1032,7 +1028,9 @@ class OrgRuntime:
             status = "idle"
             try:
                 live = self._node_lifecycle.get_node_status(org_id, nid)
-                status = str(live).lower() if live else str(_attr(n, "status", "idle") or "idle").lower()
+                status = (
+                    str(live).lower() if live else str(_attr(n, "status", "idle") or "idle").lower()
+                )
             except Exception:  # noqa: BLE001
                 status = str(_attr(n, "status", "idle") or "idle").lower()
             # Normalise lifecycle vocab onto the 5 dashboard buckets.
@@ -1043,9 +1041,7 @@ class OrgRuntime:
             if status not in buckets:
                 status = "idle"
             buckets[status] += 1
-            per_node.append(
-                {"id": nid, "role_title": role, "department": dept, "status": status}
-            )
+            per_node.append({"id": nid, "role_title": role, "department": dept, "status": status})
             slot = dept_wl.setdefault(dept or "—", {"total": 0, "busy": 0})
             slot["total"] += 1
             if status == "busy":
@@ -1336,7 +1332,10 @@ class OrgRuntime:
                         "current_task": preview or "",
                     },
                 )
-            elif event_name in ("agent_run_finished", "agent_run_failed", "agent_run_cancelled") and node_id:
+            elif (
+                event_name in ("agent_run_finished", "agent_run_failed", "agent_run_cancelled")
+                and node_id
+            ):
                 # Root-node completion semantics: the level-0 root/主编 orchestrates
                 # the WHOLE command across multiple supervisor turns (它先派单、下游
                 # 逐级回流、最后整合汇报). Its FIRST agent_run_finished is NOT the end
@@ -1940,9 +1939,7 @@ class OrgRuntime:
                                 tags=["incomplete"],
                             )
                         except Exception:  # noqa: BLE001
-                            _LOGGER.debug(
-                                "contract: incomplete note publish failed", exc_info=True
-                            )
+                            _LOGGER.debug("contract: incomplete note publish failed", exc_info=True)
                     return
                 # Resolve the artifact name/size ONCE so every surface
                 # (task card / blackboard panel / command-center file card)
@@ -1984,10 +1981,7 @@ class OrgRuntime:
                                 # finish several supervisor turns before the
                                 # command converges, so node-based fallback must
                                 # not mistake a stage result for final delivery.
-                                and (
-                                    not command_id
-                                    or str(t.get("chain_id") or "") != command_id
-                                )
+                                and (not command_id or str(t.get("chain_id") or "") != command_id)
                             ]
                         if open_tasks:
                             t = open_tasks[-1]

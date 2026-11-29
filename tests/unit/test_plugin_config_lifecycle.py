@@ -216,9 +216,7 @@ async def test_plugin_llm_catalog_is_sanitized_and_reports_saved_selection(plugi
 
 @pytest.mark.asyncio
 async def test_plugin_config_rejects_unknown_llm_endpoint(plugin_workspace):
-    llm = SimpleNamespace(
-        list_models=lambda **_kwargs: [SimpleNamespace(endpoint="primary")]
-    )
+    llm = SimpleNamespace(list_models=lambda **_kwargs: [SimpleNamespace(endpoint="primary")])
     api = SimpleNamespace(get_llm=lambda: llm)
     manager = SimpleNamespace(
         loaded_plugins={"demo": SimpleNamespace(api=api)},
@@ -227,8 +225,6 @@ async def test_plugin_config_rejects_unknown_llm_endpoint(plugin_workspace):
     request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(agent=agent)))
 
     with pytest.raises(HTTPException) as exc_info:
-        await plugin_routes.update_plugin_config(
-            "demo", {"llm_endpoint": "missing"}, request
-        )
+        await plugin_routes.update_plugin_config("demo", {"llm_endpoint": "missing"}, request)
 
     assert getattr(exc_info.value, "status_code", None) == 400

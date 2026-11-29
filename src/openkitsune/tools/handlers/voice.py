@@ -99,7 +99,9 @@ class VoiceHandler:
         receipts = []
         for path in paths:
             receipts.append(json.loads(self._build_audio_receipt(path, result["provider"])))
-        return json.dumps({"ok": True, "channel": "desktop", "receipts": receipts}, ensure_ascii=False)
+        return json.dumps(
+            {"ok": True, "channel": "desktop", "receipts": receipts}, ensure_ascii=False
+        )
 
     @staticmethod
     def _build_audio_receipt(path: str, provider: str) -> str:

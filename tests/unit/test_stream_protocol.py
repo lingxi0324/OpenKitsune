@@ -3,10 +3,10 @@ from openkitsune.events import StreamEventType, normalize_stream_event
 
 def test_tool_event_normalization_adds_stable_aliases():
     event = normalize_stream_event(
-        {"type": StreamEventType.TOOL_CALL_START.value, "tool": "run_shell", "id": "abc"}
+        {"type": StreamEventType.TOOL_CALL_START.value, "tool": "bash_start", "id": "abc"}
     )
     assert event["protocol_version"] == 1
-    assert event["tool_name"] == "run_shell"
+    assert event["tool_name"] == "bash_start"
     assert event["call_id"] == "abc"
 
 

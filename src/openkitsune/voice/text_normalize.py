@@ -29,18 +29,27 @@ _URL_RE = re.compile(r"https?://\S+")
 
 _DEGREE_UNITS = (("C", "Celsius"), ("F", "Fahrenheit"))
 _UNIT_WORDS = (
-    (r"km\s*/\s*h", "kilometres per hour"), (r"km/h", "kilometres per hour"),
-    (r"mm", "millimetres"), (r"cm", "centimetres"), (r"m", "metres"))
+    (r"km\s*/\s*h", "kilometres per hour"),
+    (r"km/h", "kilometres per hour"),
+    (r"mm", "millimetres"),
+    (r"cm", "centimetres"),
+    (r"m", "metres"),
+)
 _CURRENCY_WORDS = (
-    (r"NZ\$", "New Zealand dollars", re.IGNORECASE), (r"A\$", "Australian dollars", re.IGNORECASE),
-    (r"US\$", "US dollars", re.IGNORECASE), ("€", "euros", 0), ("£", "pounds", 0), (r"\$", "dollars", 0),
+    (r"NZ\$", "New Zealand dollars", re.IGNORECASE),
+    (r"A\$", "Australian dollars", re.IGNORECASE),
+    (r"US\$", "US dollars", re.IGNORECASE),
+    ("€", "euros", 0),
+    ("£", "pounds", 0),
+    (r"\$", "dollars", 0),
 )
 
 _EMOJI_RE = re.compile(
-    "[\U0001F1E6-\U0001F1FF\U0001F300-\U0001F5FF\U0001F600-\U0001F64F\U0001F680-\U0001F6FF"
-    "\U0001F700-\U0001F77F\U0001F780-\U0001F7FF\U0001F800-\U0001F8FF\U0001F900-\U0001F9FF"
-    "\U0001FA00-\U0001FAFF☀-➿]+",
-    flags=re.UNICODE)
+    "[\U0001f1e6-\U0001f1ff\U0001f300-\U0001f5ff\U0001f600-\U0001f64f\U0001f680-\U0001f6ff"
+    "\U0001f700-\U0001f77f\U0001f780-\U0001f7ff\U0001f800-\U0001f8ff\U0001f900-\U0001f9ff"
+    "\U0001fa00-\U0001faff☀-➿]+",
+    flags=re.UNICODE,
+)
 _VARIATION_SELECTOR_RE = re.compile("[\ufe0e\ufe0f]")
 
 
@@ -75,7 +84,9 @@ def _normalize_temperature_ranges(text: str) -> str:
             lambda m, w=word: (
                 f"{m.group(1).replace(chr(0x2212), '-')} to {m.group(2).replace(chr(0x2212), '-')} degrees {w}"
             ),
-            text, flags=re.IGNORECASE)
+            text,
+            flags=re.IGNORECASE,
+        )
     return text
 
 
@@ -88,7 +99,10 @@ def normalize_symbols_for_tts(text: str) -> str:
     text = _normalize_temperature_ranges(text)
     for unit, word in _DEGREE_UNITS:
         text = re.sub(
-            r"(?<!\w)([-+]?\d+(?:\.\d+)?)\s*°\s*" + unit + r"\b", r"\1 degrees " + word, text, flags=re.IGNORECASE,
+            r"(?<!\w)([-+]?\d+(?:\.\d+)?)\s*°\s*" + unit + r"\b",
+            r"\1 degrees " + word,
+            text,
+            flags=re.IGNORECASE,
         )
     for unit, word in _DEGREE_UNITS:
         text = re.sub(r"°\s*" + unit + r"\b", "degrees " + word, text, flags=re.IGNORECASE)
@@ -110,7 +124,9 @@ def smooth_whitespace_for_tts(text: str) -> str:
     if not text:
         return ""
     raw_lines = text.splitlines()
-    add_sentence_pauses = sum(1 for raw_line in raw_lines if raw_line.replace(_HEAD, "").strip()) > 1
+    add_sentence_pauses = (
+        sum(1 for raw_line in raw_lines if raw_line.replace(_HEAD, "").strip()) > 1
+    )
     lines: list[str] = []
     pending_heading: str | None = None
 
@@ -139,15 +155,22 @@ def smooth_whitespace_for_tts(text: str) -> str:
         lines.append(line)
     flush_pending()
     text = "\n".join(lines)
-    for pattern, repl in ((r"\n{3,}", "\n\n"), (r"[ \t]{2,}", " "), (r"\s+([,.;:!?])", r"\1"),
-                          (r"([,.;:!?])([A-Za-z])", r"\1 \2"), (r"\.{4,}", "...")):
+    for pattern, repl in (
+        (r"\n{3,}", "\n\n"),
+        (r"[ \t]{2,}", " "),
+        (r"\s+([,.;:!?])", r"\1"),
+        (r"([,.;:!?])([A-Za-z])", r"\1 \2"),
+        (r"\.{4,}", "..."),
+    ):
         text = re.sub(pattern, repl, text)
     return text.strip()
 
 
 _THINK_BLOCK_RE = re.compile(r"<think[\s>].*?</think>", flags=re.DOTALL | re.IGNORECASE)
 _THINK_BLOCK_OPEN_RE = re.compile(r"<think[\s>].*\Z", flags=re.DOTALL | re.IGNORECASE)
-_VERIFIER_FOOTER_RE = re.compile(r"^\s*⚠️?\s*File-mutation verifier:.*(?:\n[ \t]+•.*)*", flags=re.MULTILINE)
+_VERIFIER_FOOTER_RE = re.compile(
+    r"^\s*⚠️?\s*File-mutation verifier:.*(?:\n[ \t]+•.*)*", flags=re.MULTILINE
+)
 
 
 def strip_nonspoken_blocks(text: str) -> str:
@@ -163,8 +186,13 @@ def flatten_newlines_for_payload(text: str) -> str:
     """把换行折叠为句断，适配对换行敏感的 TTS 后端。"""
     if not text:
         return ""
-    for pattern, repl in ((r"\n{2,}", ". "), (r"(?<=[.!?;:,])\n", " "), (r"\n", ". "), (r"\.\s*\.", "."),
-                          (r"[ \t]{2,}", " ")):
+    for pattern, repl in (
+        (r"\n{2,}", ". "),
+        (r"(?<=[.!?;:,])\n", " "),
+        (r"\n", ". "),
+        (r"\.\s*\.", "."),
+        (r"[ \t]{2,}", " "),
+    ):
         text = re.sub(pattern, repl, text)
     return text.strip()
 
@@ -172,8 +200,13 @@ def flatten_newlines_for_payload(text: str) -> str:
 def prepare_spoken_text(text: str, max_chars: int | None = 4000) -> str:
     """返回适合朗读的语音脚本（确定性清理，非改写）。"""
     spoken = text
-    for step in (strip_nonspoken_blocks, strip_markdown_for_tts, normalize_symbols_for_tts,
-                 smooth_whitespace_for_tts, flatten_newlines_for_payload):
+    for step in (
+        strip_nonspoken_blocks,
+        strip_markdown_for_tts,
+        normalize_symbols_for_tts,
+        smooth_whitespace_for_tts,
+        flatten_newlines_for_payload,
+    ):
         spoken = step(spoken)
     if max_chars is not None and max_chars > 0 and len(spoken) > max_chars:
         spoken = spoken[:max_chars].rstrip()

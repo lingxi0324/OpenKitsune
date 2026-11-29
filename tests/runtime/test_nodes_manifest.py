@@ -91,9 +91,7 @@ def test_full_manifest_parses_and_round_trips_lookup() -> None:
         (lambda d: d.update(version=0), "version"),
         (lambda d: d.update(modes=[]), "modes"),
         (
-            lambda d: d.update(
-                modes=[{"id": "a", "tools": ["x"]}, {"id": "a", "tools": ["y"]}]
-            ),
+            lambda d: d.update(modes=[{"id": "a", "tools": ["x"]}, {"id": "a", "tools": ["y"]}]),
             "duplicate mode id",
         ),
         (

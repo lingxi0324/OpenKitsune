@@ -215,8 +215,11 @@ async def test_cancel_during_sleep_aborts_promptly() -> None:
     take effect inside one poll interval (~100 ms), never the full
     backoff window."""
     p = RetryPolicy(
-        max_attempts=4, initial_interval=2.0, multiplier=1.0,
-        max_interval=2.0, jitter=False,
+        max_attempts=4,
+        initial_interval=2.0,
+        multiplier=1.0,
+        max_interval=2.0,
+        jitter=False,
     )
     token = CancellationToken()
 
@@ -229,9 +232,7 @@ async def test_cancel_during_sleep_aborts_promptly() -> None:
 
     asyncio.create_task(cancel_after())
     with pytest.raises(CancelledByToken):
-        await asyncio.wait_for(
-            p.run(op, cancel_token=token), timeout=1.0
-        )
+        await asyncio.wait_for(p.run(op, cancel_token=token), timeout=1.0)
 
 
 async def test_asyncio_cancelled_propagates_unchanged() -> None:

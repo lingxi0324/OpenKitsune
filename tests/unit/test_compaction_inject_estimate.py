@@ -5,7 +5,6 @@ import json
 from openkitsune.core._context_runtime import ContextManager
 from openkitsune.core.microcompact import microcompact
 
-
 # ----------------------------------------------------------------------
 # 摘要注入（P1-5）
 # ----------------------------------------------------------------------
@@ -36,7 +35,10 @@ def test_inject_merges_into_list_content() -> None:
     recent = [
         {
             "role": "user",
-            "content": [{"type": "text", "text": "追问细节"}, {"type": "image", "source": {"url": "x"}}],
+            "content": [
+                {"type": "text", "text": "追问细节"},
+                {"type": "image", "source": {"url": "x"}},
+            ],
         }
     ]
     result = ContextManager._inject_summary_into_recent("摘要正文", recent)
@@ -69,7 +71,11 @@ def test_estimate_charges_top_level_tool_calls() -> None:
         "role": "assistant",
         "content": "调用中",
         "tool_calls": [
-            {"id": "c1", "type": "function", "function": {"name": "bash", "arguments": json.dumps({"cmd": "cat " + "A" * 800})}}
+            {
+                "id": "c1",
+                "type": "function",
+                "function": {"name": "bash", "arguments": json.dumps({"cmd": "cat " + "A" * 800})},
+            }
         ],
     }
     without = {"role": "assistant", "content": "调用中"}

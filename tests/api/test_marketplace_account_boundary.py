@@ -88,10 +88,13 @@ def test_install_job_routes_require_native_process_secret(monkeypatch):
     assert web.get("/api/marketplace/installs/job").status_code == 403
     assert web.post("/api/marketplace/installs/job/cancel").status_code == 403
     assert web.post("/api/marketplace/installs/job/confirm").status_code == 403
-    assert web.post(
-        "/api/marketplace/installs/prepare",
-        json={"token": "a" * 64, "endpoint": "https://marketplace.openkitsune.cn"},
-    ).status_code == 403
+    assert (
+        web.post(
+            "/api/marketplace/installs/prepare",
+            json={"token": "a" * 64, "endpoint": "https://marketplace.openkitsune.cn"},
+        ).status_code
+        == 403
+    )
 
 
 def test_install_history_accepts_valid_instance_token(monkeypatch):
@@ -121,20 +124,36 @@ def test_mobile_install_requires_valid_explicit_instance_token(monkeypatch):
     for headers in [{}, {"Authorization": "Bearer invalid"}, {"Cookie": "token=instance-access"}]:
         assert web.get("/api/marketplace/installs/job", headers=headers).status_code == 403
     headers = {"Authorization": "Bearer instance-access", "X-Forwarded-For": "192.0.2.1"}
-    assert web.get("/api/marketplace/installs/job", headers=headers).json()["data"]["stage"] == "dependency_installing"
-    result = web.post("/api/marketplace/installs/prepare", headers=headers,
-                      json={"token": "a" * 64, "endpoint": "https://marketplace.openkitsune.cn"})
+    assert (
+        web.get("/api/marketplace/installs/job", headers=headers).json()["data"]["stage"]
+        == "dependency_installing"
+    )
+    result = web.post(
+        "/api/marketplace/installs/prepare",
+        headers=headers,
+        json={"token": "a" * 64, "endpoint": "https://marketplace.openkitsune.cn"},
+    )
     assert result.status_code == 200
-    installs.prepare.assert_awaited_once_with("a" * 64, "https://marketplace.openkitsune.cn", account=account)
+    installs.prepare.assert_awaited_once_with(
+        "a" * 64, "https://marketplace.openkitsune.cn", account=account
+    )
     # The mobile token permits instance installation, never desktop browser SSO.
-    assert web.post("/api/account/marketplace/handoff", headers=headers,
-                    json={"origin": "https://marketplace.openkitsune.cn"}).status_code == 403
+    assert (
+        web.post(
+            "/api/account/marketplace/handoff",
+            headers=headers,
+            json={"origin": "https://marketplace.openkitsune.cn"},
+        ).status_code
+        == 403
+    )
 
 
 def test_standalone_backend_accepts_same_user_native_credential(monkeypatch):
     web, account = client(monkeypatch)
     monkeypatch.delenv("OPENKITSUNE_DESKTOP_SESSION_TOKEN")
-    monkeypatch.setattr("openkitsune.account.desktop.load_native_account_token", lambda: "native-token")
+    monkeypatch.setattr(
+        "openkitsune.account.desktop.load_native_account_token", lambda: "native-token"
+    )
     response = web.post(
         "/api/account/marketplace/handoff",
         json={"origin": "https://marketplace.openkitsune.cn"},
@@ -146,7 +165,9 @@ def test_standalone_backend_accepts_same_user_native_credential(monkeypatch):
 
 def test_reused_backend_accepts_new_desktop_without_matching_launch_token(monkeypatch):
     web, account = client(monkeypatch)
-    monkeypatch.setattr("openkitsune.account.desktop.load_native_account_token", lambda: "native-token")
+    monkeypatch.setattr(
+        "openkitsune.account.desktop.load_native_account_token", lambda: "native-token"
+    )
     response = web.post(
         "/api/account/marketplace/handoff",
         json={"origin": "https://marketplace.openkitsune.cn"},
@@ -158,7 +179,9 @@ def test_reused_backend_accepts_new_desktop_without_matching_launch_token(monkey
 
 def test_native_credential_does_not_authorize_forwarded_web_access(monkeypatch):
     web, account = client(monkeypatch)
-    monkeypatch.setattr("openkitsune.account.desktop.load_native_account_token", lambda: "native-token")
+    monkeypatch.setattr(
+        "openkitsune.account.desktop.load_native_account_token", lambda: "native-token"
+    )
     response = web.post(
         "/api/account/marketplace/handoff",
         json={"origin": "https://marketplace.openkitsune.cn"},

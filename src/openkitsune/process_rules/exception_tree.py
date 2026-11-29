@@ -58,8 +58,8 @@ class FailureTracker:
     """会话级失败统计：同类错误计数、失败次数。"""
 
     def __init__(self) -> None:
-        self._class_counts: dict[tuple[str, str], int] = {}   # (tool, class) → count
-        self._total_fails: dict[str, int] = {}                # tool → fail count
+        self._class_counts: dict[tuple[str, str], int] = {}  # (tool, class) → count
+        self._total_fails: dict[str, int] = {}  # tool → fail count
 
     def record(self, failure: ToolFailure) -> None:
         key = (failure.tool_name, failure.error_class)
@@ -103,28 +103,70 @@ def classify_error_class(
     # C 权限
     if et in ("permission",) or "permission" in et:
         return ErrorClass.PERMISSION
-    if any(kw in msg for kw in ("403", "forbidden", "unauthorized", "access denied", "无权限", "没有权限")):
+    if any(
+        kw in msg
+        for kw in ("403", "forbidden", "unauthorized", "access denied", "无权限", "没有权限")
+    ):
         return ErrorClass.PERMISSION
 
     # A 瞬时
     if et in ("transient", "timeout", "rate_limit"):
         return ErrorClass.TRANSIENT
-    if any(kw in msg for kw in ("timeout", "timed out", "connection reset", "connection refused",
-                                "too many requests", "429", "503", "502", "rate limit", "网络", "超时")):
+    if any(
+        kw in msg
+        for kw in (
+            "timeout",
+            "timed out",
+            "connection reset",
+            "connection refused",
+            "too many requests",
+            "429",
+            "503",
+            "502",
+            "rate limit",
+            "网络",
+            "超时",
+        )
+    ):
         return ErrorClass.TRANSIENT
 
     # D 前置
     if et in ("dependency",):
         return ErrorClass.PREREQ
-    if any(kw in msg for kw in ("command not found", "not recognized", "no such file", "does not exist",
-                                "not found", "未安装", "找不到", "不存在", "服务未启动", "模块缺失")):
+    if any(
+        kw in msg
+        for kw in (
+            "command not found",
+            "not recognized",
+            "no such file",
+            "does not exist",
+            "not found",
+            "未安装",
+            "找不到",
+            "不存在",
+            "服务未启动",
+            "模块缺失",
+        )
+    ):
         # 资源不存在 → 前置类（文件/命令/服务缺失）
         return ErrorClass.PREREQ
 
     # B 参数
     if et in ("validation",):
         return ErrorClass.PARAM
-    if any(kw in msg for kw in ("invalid", "illegal", "schema", "argument", "参数", "格式", "必填", "required field")):
+    if any(
+        kw in msg
+        for kw in (
+            "invalid",
+            "illegal",
+            "schema",
+            "argument",
+            "参数",
+            "格式",
+            "必填",
+            "required field",
+        )
+    ):
         return ErrorClass.PARAM
 
     # 默认：无法归类的异常按 B 参数修正一次，再按换通道处理
@@ -152,8 +194,10 @@ def decide_retry(
     cfg = get_process_rules_config()
     if not engine.is_enabled("exception_tree") or not cfg.exception_tree_enabled:
         return {
-            "retry": False, "backoff_seconds": None,
-            "action": "stop", "hint": "规则未启用，按原路径处理",
+            "retry": False,
+            "backoff_seconds": None,
+            "action": "stop",
+            "hint": "规则未启用，按原路径处理",
         }
 
     tracker = get_tracker(session_id)
@@ -164,12 +208,15 @@ def decide_retry(
     # 共性成因：同类 ≥3 次 → 停止重试（最优先，任何类别都先查共性）
     if same_class >= cfg.common_cause_threshold:
         audit_record(
-            "exception_tree", "common_cause", "applied",
+            "exception_tree",
+            "common_cause",
+            "applied",
             detail=f"{tool_name} 同类错误 {same_class} 次 ≥{cfg.common_cause_threshold}，停止重试查共同成因",
             tool_name=tool_name,
         )
         return {
-            "retry": False, "backoff_seconds": None,
+            "retry": False,
+            "backoff_seconds": None,
             "action": "check_common_cause",
             "hint": f"同类错误已累计 {same_class} 次，停止重试，排查共同成因（warning 即使伴随成功也必须处理）",
         }
@@ -181,25 +228,30 @@ def decide_retry(
         delay = backoffs[step] if backoffs else 1.0
         retry = same_class <= cfg.retry_max_transient
         audit_record(
-            "exception_tree", "retry_transient", "applied" if retry else "blocked",
+            "exception_tree",
+            "retry_transient",
+            "applied" if retry else "blocked",
             detail=f"{tool_name} 瞬时错误第 {same_class} 次，退避 {delay}s",
             tool_name=tool_name,
         )
         if retry:
             return {
-                "retry": True, "backoff_seconds": delay,
+                "retry": True,
+                "backoff_seconds": delay,
                 "action": "retry",
                 "hint": _ERROR_CLASS_HINTS[error_class] + f"（本次退避 {delay}s）",
             }
         return {
-            "retry": False, "backoff_seconds": None,
+            "retry": False,
+            "backoff_seconds": None,
             "action": "switch_channel",
             "hint": _ERROR_CLASS_HINTS[error_class] + "（重试上限已到，换通道）",
         }
 
     if error_class == ErrorClass.PERMISSION:
         return {
-            "retry": False, "backoff_seconds": None,
+            "retry": False,
+            "backoff_seconds": None,
             "action": "ask_user",
             "hint": _ERROR_CLASS_HINTS[error_class] + "（需用户介入，禁止绕过）",
         }
@@ -207,17 +259,21 @@ def decide_retry(
     if error_class == ErrorClass.PREREQ:
         retry = same_class <= cfg.retry_max_preflight
         return {
-            "retry": retry, "backoff_seconds": 0.0 if retry else None,
+            "retry": retry,
+            "backoff_seconds": 0.0 if retry else None,
             "action": "retry" if retry else "switch_channel",
-            "hint": _ERROR_CLASS_HINTS[error_class] + ("（补齐后重试）" if retry else "（重试上限已到，换通道）"),
+            "hint": _ERROR_CLASS_HINTS[error_class]
+            + ("（补齐后重试）" if retry else "（重试上限已到，换通道）"),
         }
 
     # B 参数
     retry = same_class <= cfg.retry_max_param
     return {
-        "retry": retry, "backoff_seconds": 0.0 if retry else None,
+        "retry": retry,
+        "backoff_seconds": 0.0 if retry else None,
         "action": "retry" if retry else "switch_channel",
-        "hint": _ERROR_CLASS_HINTS[error_class] + ("（修正后重试）" if retry else "（重试上限已到，换通道）"),
+        "hint": _ERROR_CLASS_HINTS[error_class]
+        + ("（修正后重试）" if retry else "（重试上限已到，换通道）"),
     }
 
 
@@ -238,16 +294,22 @@ def handle_failure(
     engine = get_rule_engine()
     if not engine.is_enabled("exception_tree"):
         return {
-            "retry": False, "backoff_seconds": None,
-            "action": "stop", "hint": "规则未启用",
+            "retry": False,
+            "backoff_seconds": None,
+            "action": "stop",
+            "hint": "规则未启用",
         }
 
     error_class = classify_error_class(
-        error=error, error_type=error_type, message=message,
+        error=error,
+        error_type=error_type,
+        message=message,
         permission_blocked=permission_blocked,
     )
     tracker = get_tracker(session_id)
-    tracker.record(ToolFailure(tool_name=tool_name, error_class=error_class, message=message or str(error)))
+    tracker.record(
+        ToolFailure(tool_name=tool_name, error_class=error_class, message=message or str(error))
+    )
 
     decision = decide_retry(
         session_id=session_id,
@@ -271,9 +333,7 @@ def deterministic_retry_decision(
 
     对分类明确的错误给高置信；对模糊/未知错误给低置信（交 AI 判断）。
     """
-    error_class = classify_error_class(
-        error=error, error_type=error_type, message=message
-    )
+    error_class = classify_error_class(error=error, error_type=error_type, message=message)
     decision = handle_failure(
         session_id=session_id,
         tool_name=tool_name,
@@ -290,9 +350,20 @@ def deterministic_retry_decision(
     # 分类是否明确：消息含强特征词 → 高置信
     msg = (message or str(error) or "").lower()
     strong_signals = (
-        "timeout", "timed out", "connection", "too many requests", "429", "503",
-        "403", "forbidden", "unauthorized",
-        "command not found", "not recognized", "invalid", "illegal", "schema",
+        "timeout",
+        "timed out",
+        "connection",
+        "too many requests",
+        "429",
+        "503",
+        "403",
+        "forbidden",
+        "unauthorized",
+        "command not found",
+        "not recognized",
+        "invalid",
+        "illegal",
+        "schema",
         "validation",
     )
     has_strong = any(s in msg for s in strong_signals) or bool(error_type)

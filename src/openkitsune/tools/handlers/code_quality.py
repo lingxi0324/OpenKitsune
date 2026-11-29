@@ -77,7 +77,9 @@ class CodeQualityHandler:
                     if text:
                         diagnostics.append(text)
             if not checked_any:
-                notes.append("未检测到 Python/JS 项目指示文件，且 ruff/eslint 均不可用：未执行 lint 检查")
+                notes.append(
+                    "未检测到 Python/JS 项目指示文件，且 ruff/eslint 均不可用：未执行 lint 检查"
+                )
 
         parts = []
         if diagnostics:

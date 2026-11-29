@@ -96,6 +96,7 @@ def _append_delegation_log(record: dict[str, Any]) -> None:
     except Exception:  # noqa: BLE001 -- observability must not poison dispatch
         _LOGGER.debug("delegation log append failed", exc_info=True)
 
+
 # Tracker state constants -- parity with v1 ``OrgRuntime``
 # ``_active_user_cmd`` dict state values.
 TRACKER_RUNNING = "running"

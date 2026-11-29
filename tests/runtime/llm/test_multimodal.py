@@ -45,10 +45,12 @@ def test_text_only_response_round_trips() -> None:
 
 
 def test_native_thinking_block_is_prepended_into_first_text() -> None:
-    r = _resp([
-        ThinkingBlock(thinking="I should respond gently"),
-        TextBlock(text="hi"),
-    ])
+    r = _resp(
+        [
+            ThinkingBlock(thinking="I should respond gently"),
+            TextBlock(text="hi"),
+        ]
+    )
     msg = response_to_anthropic_message(r)
     assert len(msg.content) == 1
     text = msg.content[0].text
@@ -74,14 +76,16 @@ def test_native_thinking_takes_priority_over_reasoning_content() -> None:
 
 
 def test_tool_use_block_is_passed_through() -> None:
-    r = _resp([
-        TextBlock(text="calling tool"),
-        ToolUseBlock(id="tu-1", name="run_shell", input={"command": "ls"}),
-    ])
+    r = _resp(
+        [
+            TextBlock(text="calling tool"),
+            ToolUseBlock(id="tu-1", name="bash_start", input={"command": "ls"}),
+        ]
+    )
     msg = response_to_anthropic_message(r)
     assert len(msg.content) == 2
     assert msg.content[1].type == "tool_use"
-    assert msg.content[1].name == "run_shell"
+    assert msg.content[1].name == "bash_start"
     # Anthropic SDK auto-injects defaults (e.g. block_timeout_ms) so we
     # only assert the keys we explicitly set.
     assert msg.content[1].input["command"] == "ls"

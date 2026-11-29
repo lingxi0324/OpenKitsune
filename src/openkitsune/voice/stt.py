@@ -27,18 +27,27 @@ from .config import DEFAULT_LOCAL_STT_MODEL, config_bool, config_number, get_stt
 logger = logging.getLogger(__name__)
 
 # ---- 反幻觉阈值（hermes 迁移值）----
-_NO_SPEECH_PROB_MAX = 0.6   # >0.6 视为无语音幻觉
-_AVG_LOGPROB_MIN = -1.2     # <-1.2 视为低置信幻觉
-_MIN_SEGMENT_CHARS = 2      # 单段少于 2 字符视为噪音
-_MIN_SPEECH_RATIO = 0.0     # 语音段比例下限（0=不裁剪）
+_NO_SPEECH_PROB_MAX = 0.6  # >0.6 视为无语音幻觉
+_AVG_LOGPROB_MIN = -1.2  # <-1.2 视为低置信幻觉
+_MIN_SEGMENT_CHARS = 2  # 单段少于 2 字符视为噪音
+_MIN_SPEECH_RATIO = 0.0  # 语音段比例下限（0=不裁剪）
 
 # 模型卸载空闲时间（秒）
 MODEL_IDLE_UNLOAD_SECONDS = 300.0
 
 _WHISPER_MODELS = {
-    "tiny": "tiny", "tiny.en": "tiny.en", "base": "base", "base.en": "base.en",
-    "small": "small", "small.en": "small.en", "medium": "medium", "medium.en": "medium.en",
-    "large": "large", "large-v1": "large-v1", "large-v2": "large-v2", "large-v3": "large-v3",
+    "tiny": "tiny",
+    "tiny.en": "tiny.en",
+    "base": "base",
+    "base.en": "base.en",
+    "small": "small",
+    "small.en": "small.en",
+    "medium": "medium",
+    "medium.en": "medium.en",
+    "large": "large",
+    "large-v1": "large-v1",
+    "large-v2": "large-v2",
+    "large-v3": "large-v3",
 }
 
 
@@ -46,6 +55,7 @@ def _model_cache_dir() -> Path:
     """本地模型缓存目录：``<project_root>/data/models/whisper``。"""
     try:
         from openkitsune.config import settings
+
         return Path(settings.project_root) / "data" / "models" / "whisper"
     except Exception:
         return Path.cwd() / "data" / "models" / "whisper"
@@ -71,23 +81,30 @@ class LocalSTT:
 
     def _load_config(self) -> None:
         cfg = get_stt_config()
-        self._model_name = str(cfg.get("model") or DEFAULT_LOCAL_STT_MODEL).strip() or DEFAULT_LOCAL_STT_MODEL
+        self._model_name = (
+            str(cfg.get("model") or DEFAULT_LOCAL_STT_MODEL).strip() or DEFAULT_LOCAL_STT_MODEL
+        )
         device = str(cfg.get("device") or "auto").lower()
         self._device = device if device in ("auto", "cpu", "cuda", "cuda:0", "cuda:1") else "auto"
         compute = str(cfg.get("compute_type") or "int8").lower()
-        self._compute_type = compute if compute in ("int8", "int8_float16", "float16", "float32") else "int8"
+        self._compute_type = (
+            compute if compute in ("int8", "int8_float16", "float16", "float32") else "int8"
+        )
         lang = cfg.get("language")
         self._language = str(lang).strip() if isinstance(lang, str) and lang.strip() else None
         self._vad_filter = config_bool(cfg.get("vad_filter"), default=True)
         self._min_silence_ms = int(config_number(cfg, "min_silence_ms", 500, cast=int))
         self._beam_size = int(config_number(cfg, "beam_size", 5, cast=int))
-        self._condition_on_previous_text = config_bool(cfg.get("condition_on_previous_text"), default=False)
+        self._condition_on_previous_text = config_bool(
+            cfg.get("condition_on_previous_text"), default=False
+        )
 
     @property
     def is_available(self) -> bool:
         """faster-whisper 已安装即视为可用（模型惰性加载）。"""
         try:
             import faster_whisper  # noqa: F401
+
             return True
         except ImportError:
             return False
@@ -106,6 +123,7 @@ class LocalSTT:
             return self._device, self._compute_type
         try:
             import torch  # noqa: F401
+
             if torch.cuda.is_available():
                 return "cuda", self._compute_type
         except ImportError:
@@ -122,8 +140,7 @@ class LocalSTT:
                 from faster_whisper import WhisperModel
             except ImportError as e:
                 raise RuntimeError(
-                    "Local STT requires faster-whisper.\n"
-                    "Install with: pip install faster-whisper"
+                    "Local STT requires faster-whisper.\nInstall with: pip install faster-whisper"
                 ) from e
             device, compute = self._resolve_device()
             cache_dir = str(_model_cache_dir())
@@ -137,18 +154,26 @@ class LocalSTT:
                 os.environ["HF_ENDPOINT"] = hf_endpoint.rstrip("/")
             if hf_endpoint and not os.environ.get("HF_HUB_DISABLE_XET"):
                 os.environ["HF_HUB_DISABLE_XET"] = "1"
-            logger.info("Loading local Whisper model '%s' (device=%s, compute=%s)...",
-                        self._model_name, device, compute)
+            logger.info(
+                "Loading local Whisper model '%s' (device=%s, compute=%s)...",
+                self._model_name,
+                device,
+                compute,
+            )
             started = time.monotonic()
             try:
                 self._model = WhisperModel(
-                    self._model_name, device=device, compute_type=compute, download_root=cache_dir)
+                    self._model_name, device=device, compute_type=compute, download_root=cache_dir
+                )
             except Exception as e:
-                logger.warning("Failed to load %s on %s: %s — retrying on CPU", self._model_name, device, e)
+                logger.warning(
+                    "Failed to load %s on %s: %s — retrying on CPU", self._model_name, device, e
+                )
                 if device == "cpu":
                     raise
-                self._model = WhisperModel(self._model_name, device="cpu", compute_type="int8",
-                                           download_root=cache_dir)
+                self._model = WhisperModel(
+                    self._model_name, device="cpu", compute_type="int8", download_root=cache_dir
+                )
             self._last_use = time.monotonic()
             logger.info("Whisper model loaded in %.1fs", time.monotonic() - started)
             self._ensure_unloader()
@@ -165,12 +190,16 @@ class LocalSTT:
         while True:
             time.sleep(30.0)
             with self._lock:
-                idle = self._model is not None and (time.monotonic() - self._last_use) > MODEL_IDLE_UNLOAD_SECONDS
+                idle = (
+                    self._model is not None
+                    and (time.monotonic() - self._last_use) > MODEL_IDLE_UNLOAD_SECONDS
+                )
                 if idle:
                     model, self._model = self._model, None
             if idle:
                 try:
                     import gc
+
                     if hasattr(model, "model"):
                         with contextlib.suppress(Exception):
                             model.model.to("cpu")
@@ -199,8 +228,12 @@ class LocalSTT:
             text = " ".join(seg.text.strip() for seg in segments if seg.text and seg.text.strip())
             text = self._filter_hallucination(text, info)
             if text:
-                logger.info("Local STT result (%s, lang=%s): %.60s", self._model_name,
-                            info.language if info else lang, text)
+                logger.info(
+                    "Local STT result (%s, lang=%s): %.60s",
+                    self._model_name,
+                    info.language if info else lang,
+                    text,
+                )
             return text or None
         except Exception as e:
             logger.warning("Local STT failed: %s", e)
@@ -218,10 +251,18 @@ class LocalSTT:
         except Exception:
             return text
         if no_speech > _NO_SPEECH_PROB_MAX:
-            logger.info("STT hallucination filtered (no_speech_prob=%.2f > %.2f)", no_speech, _NO_SPEECH_PROB_MAX)
+            logger.info(
+                "STT hallucination filtered (no_speech_prob=%.2f > %.2f)",
+                no_speech,
+                _NO_SPEECH_PROB_MAX,
+            )
             return ""
         if avg_logprob < _AVG_LOGPROB_MIN:
-            logger.info("STT hallucination filtered (avg_logprob=%.2f < %.2f)", avg_logprob, _AVG_LOGPROB_MIN)
+            logger.info(
+                "STT hallucination filtered (avg_logprob=%.2f < %.2f)",
+                avg_logprob,
+                _AVG_LOGPROB_MIN,
+            )
             return ""
         if duration > 0 and len(text) < _MIN_SEGMENT_CHARS:
             logger.info("STT noise filtered (only %d chars in %.1fs)", len(text), duration)
@@ -241,6 +282,7 @@ class OnlineSTT:
     def _ensure_client(self) -> None:
         if self._client is None:
             from ..llm.stt_client import STTClient
+
             self._client = STTClient(self._endpoints)
 
     @classmethod
@@ -248,6 +290,7 @@ class OnlineSTT:
         """从 llm_endpoints.json 的 stt_endpoints 构建。"""
         try:
             from ..llm.config import load_endpoints_config
+
             _, _, stt_endpoints, _ = load_endpoints_config()
             return cls(stt_endpoints)
         except Exception as e:
@@ -271,7 +314,9 @@ class OnlineSTT:
             # 已存在事件循环（如已在 asyncio 上下文）——复用
             try:
                 loop = asyncio.get_event_loop()
-                return loop.run_until_complete(self._client.transcribe(audio_path, language=language))
+                return loop.run_until_complete(
+                    self._client.transcribe(audio_path, language=language)
+                )
             except Exception as e:
                 logger.warning("Online STT failed: %s", e)
                 return None

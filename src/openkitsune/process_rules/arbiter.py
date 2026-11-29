@@ -32,10 +32,10 @@ class AgentResult:
 
     agent_id: str
     text: str
-    evidence: float = 0.0          # 0..1 证据强度（实测=1.0, 推断=0.5, 声称=0.2）
-    goal_alignment: float = 0.5    # 0..1 目标一致性
-    confidence: float = 0.5        # 0..1 自报置信度
-    sources: list[str] = field(default_factory=list)   # 可溯源来源
+    evidence: float = 0.0  # 0..1 证据强度（实测=1.0, 推断=0.5, 声称=0.2）
+    goal_alignment: float = 0.5  # 0..1 目标一致性
+    confidence: float = 0.5  # 0..1 自报置信度
+    sources: list[str] = field(default_factory=list)  # 可溯源来源
     meta: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -136,7 +136,9 @@ def arbitrate(
     # 裁决阈值：分歧 ≥2 或涉核心结论 → 完整流程（不静默取平均）
     if disputes >= cfg.arbiter_dispute_threshold or core_conclusion:
         audit_record(
-            "arbiter", "arbitrate", "applied",
+            "arbiter",
+            "arbitrate",
+            "applied",
             detail=f"disputes={disputes} core={core_conclusion} winner={ranking[0].agent_id if ranking else '-'}",
         )
         return {
@@ -151,7 +153,9 @@ def arbitrate(
     if disputes == 1:
         # 单点分歧且可裁决 → 直接裁决，标注理由
         audit_record(
-            "arbiter", "arbitrate", "applied",
+            "arbiter",
+            "arbitrate",
+            "applied",
             detail=f"disputes=1 直接裁决 winner={ranking[0].agent_id if ranking else '-'}",
         )
         return {

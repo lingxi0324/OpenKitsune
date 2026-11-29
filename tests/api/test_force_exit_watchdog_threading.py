@@ -116,9 +116,7 @@ def test_threading_watchdog_fires_os_exit_after_grace(
     fires; the patch target is ``openkitsune.api.server.os._exit`` because
     ``_do_force_exit`` resolves ``os`` through the module-level import.
     """
-    monkeypatch.setattr(
-        "openkitsune.config.settings.shutdown_force_exit_grace_s", 1, raising=False
-    )
+    monkeypatch.setattr("openkitsune.config.settings.shutdown_force_exit_grace_s", 1, raising=False)
 
     fired = threading.Event()
 
@@ -180,9 +178,7 @@ def test_threading_watchdog_disabled_when_grace_zero(
     want to attach a debugger and inspect a hang without having the
     process os._exit itself out from under their forensics.
     """
-    monkeypatch.setattr(
-        "openkitsune.config.settings.shutdown_force_exit_grace_s", 0, raising=False
-    )
+    monkeypatch.setattr("openkitsune.config.settings.shutdown_force_exit_grace_s", 0, raising=False)
 
     app = _fresh_fake_app()
     _arm_force_exit_watchdog_sync(app)
@@ -301,9 +297,7 @@ def test_async_arm_helper_exposed_for_rollback(
     event loop, which is the no-arm branch shared with the threading
     helper.
     """
-    monkeypatch.setattr(
-        "openkitsune.config.settings.shutdown_force_exit_grace_s", 0, raising=False
-    )
+    monkeypatch.setattr("openkitsune.config.settings.shutdown_force_exit_grace_s", 0, raising=False)
 
     app = _fresh_fake_app()
     _arm_force_exit_watchdog_async(app)

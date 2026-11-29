@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from openkitsune.api.routes.chat import _schedule_background_save
+from openkitsune.api.routes.chat_background_save import _schedule_background_save
 
 
 @pytest.mark.asyncio

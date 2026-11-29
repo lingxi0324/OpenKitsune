@@ -9,7 +9,7 @@
 # registered tool remains discoverable through the textual catalog and
 # ``tool_search`` and can be promoted on a later turn.
 STABLE_MAIN_CHAT_CORE_TOOLS: tuple[str, ...] = (
-    "run_shell",
+    "bash_start",
     "read_file",
     "write_file",
     "edit_file",

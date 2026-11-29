@@ -1248,7 +1248,7 @@ class MemoryManager:
                 r"任务|操作|执行|完成|交付|生成|创建|删除|清理|清掉|搜索|查询|"
                 r"整理|发送|上传|下载|导出|导入|配置|安装|卸载|启动|关闭|访问|"
                 r"截图|录制|提交|推送|拉取|更新|修复|测试|部署|帮[我你他她]|"
-                r"call_mcp_tool|run_shell|run_powershell|write_file|edit_file)"
+                r"call_mcp_tool|bash_start|bash_status|run_powershell|write_file|edit_file)"
             )
         return cls._TASK_MARKER_RE
 
@@ -1412,9 +1412,7 @@ class MemoryManager:
                 self._pending_okmem_user = None
                 sid = self._current_session_id or "openkitsune"
                 loop = asyncio.get_running_loop()
-                loop.create_task(
-                    self._safe_okmem_incremental_save(user_msg, content, sid)
-                )
+                loop.create_task(self._safe_okmem_incremental_save(user_msg, content, sid))
         except RuntimeError:
             # no running event loop (sync context) — skip incremental write
             pass
@@ -2495,11 +2493,15 @@ class MemoryManager:
         def _in_time_range(memory: Memory) -> bool:
             if created_after_dt and (not memory.created_at or memory.created_at < created_after_dt):
                 return False
-            if created_before_dt and (not memory.created_at or memory.created_at > created_before_dt):
+            if created_before_dt and (
+                not memory.created_at or memory.created_at > created_before_dt
+            ):
                 return False
             if updated_after_dt and (not memory.updated_at or memory.updated_at < updated_after_dt):
                 return False
-            if updated_before_dt and (not memory.updated_at or memory.updated_at > updated_before_dt):
+            if updated_before_dt and (
+                not memory.updated_at or memory.updated_at > updated_before_dt
+            ):
                 return False
             return True
 

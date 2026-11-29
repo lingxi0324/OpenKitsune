@@ -132,6 +132,8 @@ def _priority_tool_result_msg(msg: dict) -> bool:
     from ._priority_compaction import _is_tool_result_message
 
     return _is_tool_result_message(msg)
+
+
 CHARS_PER_TOKEN = 2  # JSON 序列化后约 2 字符 = 1 token
 CHUNK_MAX_TOKENS = 30000  # 每次发给 LLM 压缩的单块上限
 CONTEXT_BOUNDARY_MARKER = "[上下文边界]"  # 话题切换边界标记
@@ -204,8 +206,7 @@ class ContextManager:
 
         self._compaction_guard = CompactionGuard(
             failure_cooldown_seconds=float(
-                getattr(_settings, "context_compaction_failure_cooldown_seconds", 600)
-                or 600
+                getattr(_settings, "context_compaction_failure_cooldown_seconds", 600) or 600
             ),
             max_ineffective_strikes=int(
                 getattr(_settings, "context_compaction_max_ineffective_strikes", 2) or 2
@@ -217,12 +218,10 @@ class ContextManager:
                 getattr(_settings, "context_compaction_recovery_seconds", 3600) or 3600
             ),
             structural_backoff_seconds=float(
-                getattr(_settings, "context_compaction_structural_backoff_seconds", 300)
-                or 300
+                getattr(_settings, "context_compaction_structural_backoff_seconds", 300) or 300
             ),
             feasibility_skip_fraction=float(
-                getattr(_settings, "context_compaction_feasibility_skip_fraction", 0.25)
-                or 0.25
+                getattr(_settings, "context_compaction_feasibility_skip_fraction", 0.25) or 0.25
             ),
             store=None,  # 持久化钩子：通过 set_compaction_store() 在运行时注入 memory_manager.store
         )
@@ -255,6 +254,7 @@ class ContextManager:
         # 延迟初始化 CompressionManager（复用已注入的 store）
         if self._compression_manager is None:
             from ._compression_lineage import CompressionManager as _CM
+
             self._compression_manager = _CM(
                 store=store,
                 state_key="compression_manager",
@@ -293,9 +293,7 @@ class ContextManager:
                 self.gap_evict_pending = True  # 引擎忙碌：等下一个间隙
                 logger.info("[KVEvictGap] engine busy, retry at next gap window")
             elif action == "gap_pause_stop":
-                logger.info(
-                    "[KVEvictGap] paused model, KV released; next request auto-resumes"
-                )
+                logger.info("[KVEvictGap] paused model, KV released; next request auto-resumes")
                 self.context_preparation_pending = True
             elif action == "skip_low_coverage":
                 logger.info("[KVEvictGap] coverage too low, skip gap pause")
@@ -463,9 +461,7 @@ class ContextManager:
                 break
             # 删除 level 最大（最低优先级）的最旧轮
             turn_to_drop = max(deletable, key=lambda t: (t.level, -t.index))
-            start = next(
-                i for i, m in enumerate(working) if m is turn_to_drop.msgs[0]
-            )
+            start = next(i for i, m in enumerate(working) if m is turn_to_drop.msgs[0])
             del working[start : start + len(turn_to_drop.msgs)]
         working = self._sanitize_tool_pairs(working)
         final_tokens = self.estimate_messages_tokens(working)
@@ -804,9 +800,7 @@ class ContextManager:
                 keys = [str(s) for s in ctx["sections"] if str(s)]
             else:
                 content = block.get("content")
-                if isinstance(content, str) and content.startswith(
-                    "[OpenKitsune runtime context]"
-                ):
+                if isinstance(content, str) and content.startswith("[OpenKitsune runtime context]"):
                     match = re.search(r"Section:\s*([^;]+)", content)
                     keys = [match.group(1).strip()] if match else []
             for key in keys:
@@ -1113,9 +1107,8 @@ class ContextManager:
         if store is None:
             return None
         # 优先检查原生接口；降级到 meta 接口
-        has_native = (
-            hasattr(store, "get_compression_state")
-            and hasattr(store, "set_compression_state")
+        has_native = hasattr(store, "get_compression_state") and hasattr(
+            store, "set_compression_state"
         )
         has_meta = hasattr(store, "get_meta") and hasattr(store, "set_meta")
         return store if (has_native or has_meta) else None
@@ -1126,6 +1119,7 @@ class ContextManager:
             return
         state_store = self._compression_state_store(memory_manager)
         from ._compression_lineage import CompressionManager as _CM
+
         self._compression_manager = _CM(
             store=state_store,
             state_key="compression_manager",
@@ -1450,9 +1444,7 @@ class ContextManager:
 
         # 反抖动门禁（对标 Hermes should_compress_info）：冷却/结构退避/熔断
         # 未到期时跳过本轮压缩，避免重复 LLM 成本与无效压缩。
-        should_compact, block_reason = self._compaction_guard.should_compress(
-            force=force
-        )
+        should_compact, block_reason = self._compaction_guard.should_compress(force=force)
         if not should_compact:
             logger.info(
                 f"[Compress] Deferred by compaction guard "
@@ -1594,11 +1586,7 @@ class ContextManager:
                 degraded = True
             result_tokens = self.estimate_messages_tokens(result_msgs)
             source_tokens = self.estimate_messages_tokens(source_messages)
-            if (
-                result_msgs != source_messages
-                and result_tokens >= source_tokens
-                and not degraded
-            ):
+            if result_msgs != source_messages and result_tokens >= source_tokens and not degraded:
                 raise CompressionError("Compression did not reduce the projection")
             # 反抖动反馈（对标 Hermes ineffective strike）：投影未减少 → 累计
             # 无效 strike；减少 → 清零。供 guard 的可行性跳过与熔断使用。
@@ -1610,10 +1598,7 @@ class ContextManager:
             # 触发 KV Cache 层驱逐提示（文本层已清理/改写的 token，其注意力
             # 状态同步驱逐，模型不再"记得"被压缩掉的内容；立即执行保证收益
             # 闭环，不依赖后续轮次）。
-            if (
-                _settings.context_priority_kv_evict_hint
-                and result_msgs != source_messages
-            ):
+            if _settings.context_priority_kv_evict_hint and result_msgs != source_messages:
                 spans = compute_compacted_spans(source_messages, result_msgs)
                 self.last_compaction_spans = spans
                 self.last_compaction_source = copy.deepcopy(source_messages)
@@ -1637,10 +1622,7 @@ class ContextManager:
                             logger.warning(f"[KVEvictHint] callback failed: {exc}")
             # 间隙驱逐标记：压缩成功且产出待驱逐区间 → 交给推理间隙窗口
             # （工具执行阶段引擎空闲时）执行「暂停-清理-恢复」。
-            if (
-                self.kv_gap_evict_callback is not None
-                and self.last_compaction_spans
-            ):
+            if self.kv_gap_evict_callback is not None and self.last_compaction_spans:
                 self.gap_evict_pending = True
                 logger.info(
                     f"[KVEvictGap] {len(self.last_compaction_spans)} spans pending "
@@ -1811,9 +1793,7 @@ class ContextManager:
                     f"saved={priority_stats['tokens_saved']} tokens"
                 )
                 if current_tokens <= soft_limit:
-                    logger.info(
-                        f"After priority ops: {current_tokens} tokens, within limit"
-                    )
+                    logger.info(f"After priority ops: {current_tokens} tokens, within limit")
                     return _end_ctx_span(messages)
 
         # Step 1: 对单条过大的 tool_result 独立压缩
@@ -1949,9 +1929,7 @@ class ContextManager:
                 projected_messages=[],
                 tail_start_index=max(
                     0,
-                    watermark
-                    if watermark is not None
-                    else (len(messages) - len(recent_messages)),
+                    watermark if watermark is not None else (len(messages) - len(recent_messages)),
                 ),
                 tokens_before=pressure.messages_tokens,
                 tokens_after=0,
@@ -1984,6 +1962,7 @@ class ContextManager:
                 from ._turn_skeleton_compressor import (
                     compress_with_turn_skeleton as _sk_compress,
                 )
+
                 _sk_result, _sk_stats = _sk_compress(
                     source_messages,
                     keep_last_n=int(
@@ -1991,15 +1970,51 @@ class ContextManager:
                     ),
                     estimate_tokens=self.estimate_messages_tokens,
                 )
+                # 编码白名单策略：没有编码段 → 保留原文；仅当逼近硬上限时启用安全阀
+                if (
+                    not _sk_stats.get("compressed")
+                    and _sk_stats.get("reason") == "no_coding_segment"
+                ):
+                    from ._compression_segment_filter import load_rules as _load_filter_rules
+
+                    _filter_rules = _load_filter_rules()
+                    _force_now = current_tokens >= hard_limit or _filter_rules.should_force(
+                        current_tokens, max_tokens
+                    )
+                    if _force_now:
+                        logger.warning(
+                            "[TurnSkeleton-Primary] no coding segment but context is near the "
+                            "limit (%d >= hard %d / ratio %.2f); forcing compression",
+                            current_tokens,
+                            hard_limit,
+                            _filter_rules.force_above_ratio,
+                        )
+                        _sk_result, _sk_stats = _sk_compress(
+                            source_messages,
+                            keep_last_n=int(
+                                getattr(_settings, "context_turn_skeleton_keep_last_n", 3) or 3
+                            ),
+                            estimate_tokens=self.estimate_messages_tokens,
+                            ignore_routing=True,
+                        )
+                    else:
+                        logger.info(
+                            "[TurnSkeleton-Primary] coding-only filter: no coding segment; "
+                            "keeping history verbatim (%d turns, %dtok)",
+                            _sk_stats.get("turns_total", 0),
+                            current_tokens,
+                        )
+                        return _end_ctx_span(source_messages)
                 if _sk_stats.get("compressed"):
                     _sk_tokens = self.estimate_messages_tokens(_sk_result)
                     logger.info(
                         "[TurnSkeleton-Primary] used skeleton compression: "
-                        "%dtok -> %dtok, turns=%d skeletonized=%d kept=%d",
+                        "%dtok -> %dtok, turns=%d skeletonized=%d preserved=%d kept=%d",
                         current_tokens,
                         _sk_tokens,
                         _sk_stats.get("turns_total", 0),
                         _sk_stats.get("turns_skeletonized", 0),
+                        _sk_stats.get("turns_preserved", 0),
                         _sk_stats.get("turns_kept_full", 0),
                     )
                     # 骨架压缩后仍需硬保底（极长尾部）
@@ -2011,8 +2026,10 @@ class ContextManager:
                     )
                     return _end_ctx_span(_sk_final)
         except Exception as _sk_e:
-            logger.warning("[TurnSkeleton-Primary] skeleton compress failed, "
-                           "falling back to LLM summary: %s", _sk_e)
+            logger.warning(
+                "[TurnSkeleton-Primary] skeleton compress failed, falling back to LLM summary: %s",
+                _sk_e,
+            )
 
         # P0-4 修复：pre-LLM 可行性跳过（对标 Hermes _feasibility_skip）——
         # 已有无效压缩记录且中间区过小时，跳过 LLM 摘要直接走确定性 fallback，
@@ -2061,12 +2078,8 @@ class ContextManager:
                     type(exc).__name__,
                     str(exc)[:200],
                 )
-                self._compaction_guard.record_summary_failure(
-                    str(exc), use_fallback=True
-                )
-                summary = self._build_deterministic_fallback(
-                    early_messages, early_tokens
-                )
+                self._compaction_guard.record_summary_failure(str(exc), use_fallback=True)
+                summary = self._build_deterministic_fallback(early_messages, early_tokens)
         if not summary or not summary.strip():
             raise CompressionError("Summary has no usable body")
         if summary:
@@ -2094,6 +2107,7 @@ class ContextManager:
                 from ._turn_skeleton_compressor import (
                     compress_with_turn_skeleton as _sk_compress,
                 )
+
                 _sk_result, _sk_stats = _sk_compress(
                     source_messages,
                     keep_last_n=int(
@@ -2586,9 +2600,7 @@ class ContextManager:
             combined = f"{url_guard.strip()}\n\n{combined}"
         return combined
 
-    def _build_deterministic_fallback(
-        self, turns: list[dict], total_tokens: int
-    ) -> str:
+    def _build_deterministic_fallback(self, turns: list[dict], total_tokens: int) -> str:
         """摘要模型不可用时的确定性交接摘要（对标 Hermes _build_static_fallback_summary）。
 
         非静态字符串 —— 从将被压缩的窗口中提取可复核内容，保证"残缺"有底线：
@@ -2623,9 +2635,9 @@ class ContextManager:
                 elif block_type == "tool_use":
                     name = str(item.get("name", "?"))
                     try:
-                        args = json.dumps(
-                            item.get("input", {}), ensure_ascii=False, default=str
-                        )[:200]
+                        args = json.dumps(item.get("input", {}), ensure_ascii=False, default=str)[
+                            :200
+                        ]
                     except (TypeError, ValueError):
                         args = "..."
                     tool_lines.append(f"- {name}({args})")
@@ -2633,9 +2645,7 @@ class ContextManager:
                     raw = str(item.get("content", ""))[:300].strip()
                     if raw:
                         tool_lines.append(f"  → {raw}")
-        parts: list[str] = [
-            "[上下文压缩 -- 摘要模型暂不可用，以下为确定性交接摘要]"
-        ]
+        parts: list[str] = ["[上下文压缩 -- 摘要模型暂不可用，以下为确定性交接摘要]"]
         if user_lines:
             body = "\n".join(user_lines)
             parts.append(f"[用户原文]\n{body}")
@@ -2643,7 +2653,7 @@ class ContextManager:
             anchor = "\n".join(tool_lines)
             parts.append(f"[工具执行锚点]\n{anchor}")
         parts.append(
-            "[恢复提示] 细节可在后续提问中回读（如：\"刚才搜索的结果是什么\"）。"
+            '[恢复提示] 细节可在后续提问中回读（如："刚才搜索的结果是什么"）。'
             "已完成且仍有效的目标不要重复执行。"
         )
         combined = "\n\n".join(parts)
@@ -2658,7 +2668,7 @@ class ContextManager:
         """Best-effort plain-text view of a message for URL scanning.
 
         Static and dependency-free so it can be used outside the instance
-        (tests, future helpers) without touching ``_extract_message_text``.        """
+        (tests, future helpers) without touching ``_extract_message_text``."""
         content = msg.get("content")
         if isinstance(content, str):
             return content
@@ -3475,9 +3485,7 @@ class ContextManager:
             role = str(msg.get("role", ""))
             if role and role not in first_seen:
                 first_seen[role] = i
-        protected_idx = {
-            i for i, msg in enumerate(messages) if msg.get("role") == "system"
-        }
+        protected_idx = {i for i, msg in enumerate(messages) if msg.get("role") == "system"}
         protected_idx.update(first_seen.values())
         head_end = max(protected_idx) + 1 if protected_idx else 0
         return min(max(head_end, 3), n)

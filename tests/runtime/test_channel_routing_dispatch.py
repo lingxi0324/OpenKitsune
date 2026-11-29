@@ -29,13 +29,15 @@ from openkitsune.runtime.supervisor import FinalOutcome, SupervisorBrain
 
 
 def _ledger_json(satisfied: bool = True) -> str:
-    return json.dumps({
-        "is_request_satisfied":    {"answer": satisfied, "reason": "r"},
-        "is_progress_being_made":  {"answer": True,      "reason": "r"},
-        "is_in_loop":              {"answer": False,     "reason": "r"},
-        "instruction_or_question": {"answer": "ok",      "reason": "r"},
-        "next_speaker":            {"answer": "supervisor", "reason": "r"},
-    })
+    return json.dumps(
+        {
+            "is_request_satisfied": {"answer": satisfied, "reason": "r"},
+            "is_progress_being_made": {"answer": True, "reason": "r"},
+            "is_in_loop": {"answer": False, "reason": "r"},
+            "instruction_or_question": {"answer": "ok", "reason": "r"},
+            "next_speaker": {"answer": "supervisor", "reason": "r"},
+        }
+    )
 
 
 class _OneShotBrain(SupervisorBrain):
@@ -123,8 +125,11 @@ async def test_dispatch_routes_when_org_is_canary_shaped(_isolated_store: OrgMan
     checkpointer = MemoryCheckpointer()
 
     plan = await dispatch_inbound_message_to_v2(
-        session_key="telegram:chat:user", org_id="org_canary",
-        message="hello world", brain=brain, checkpointer=checkpointer,
+        session_key="telegram:chat:user",
+        org_id="org_canary",
+        message="hello world",
+        brain=brain,
+        checkpointer=checkpointer,
     )
 
     assert isinstance(plan, RoutingPlan)
@@ -139,7 +144,9 @@ async def test_dispatch_routes_when_org_is_canary_shaped(_isolated_store: OrgMan
 
 async def test_dispatch_skips_when_session_has_no_org_binding() -> None:
     plan = await dispatch_inbound_message_to_v2(
-        session_key="telegram:chat:user", org_id=None, message="hi",
+        session_key="telegram:chat:user",
+        org_id=None,
+        message="hi",
     )
     assert plan.status == "skipped" and plan.result is None
     assert "not bound" in plan.reason
@@ -147,7 +154,9 @@ async def test_dispatch_skips_when_session_has_no_org_binding() -> None:
 
 async def test_dispatch_skips_when_org_is_unknown() -> None:
     plan = await dispatch_inbound_message_to_v2(
-        session_key="feishu:chat:user", org_id="org_does_not_exist", message="hi",
+        session_key="feishu:chat:user",
+        org_id="org_does_not_exist",
+        message="hi",
     )
     assert plan.status == "skipped" and "not in v2 store" in plan.reason
 
@@ -155,7 +164,9 @@ async def test_dispatch_skips_when_org_is_unknown() -> None:
 async def test_dispatch_skips_when_org_has_no_nodes(_isolated_store: OrgManager) -> None:
     _seed_org_in_manager(_isolated_store, with_nodes=False)
     plan = await dispatch_inbound_message_to_v2(
-        session_key="wecom:chat:user", org_id="org_canary", message="hi",
+        session_key="wecom:chat:user",
+        org_id="org_canary",
+        message="hi",
     )
     assert plan.status == "skipped" and "no nodes" in plan.reason
 
@@ -169,9 +180,12 @@ async def test_dispatch_returns_cancelled_when_brain_raises_cancel_token(
     checkpointer = MemoryCheckpointer()
 
     plan = await dispatch_inbound_message_to_v2(
-        session_key="telegram:chat:user", org_id="org_canary",
-        message="please stop", brain=_CancellingBrain(),
-        cancel_token=token, checkpointer=checkpointer,
+        session_key="telegram:chat:user",
+        org_id="org_canary",
+        message="please stop",
+        brain=_CancellingBrain(),
+        cancel_token=token,
+        checkpointer=checkpointer,
     )
 
     assert plan.status == "cancelled" and plan.cancelled is True
@@ -186,8 +200,10 @@ async def test_dispatch_swallows_supervisor_exception_and_skips(
 ) -> None:
     _seed_org_in_manager(_isolated_store, with_nodes=True)
     plan = await dispatch_inbound_message_to_v2(
-        session_key="qq:chat:user", org_id="org_canary",
-        message="trigger boom", brain=_ExplodingBrain(),
+        session_key="qq:chat:user",
+        org_id="org_canary",
+        message="trigger boom",
+        brain=_ExplodingBrain(),
     )
     assert plan.status == "skipped" and plan.result is None
     assert "supervisor.run raised" in plan.reason or "dispatch failed" in plan.reason

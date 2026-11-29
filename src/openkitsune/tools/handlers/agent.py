@@ -324,7 +324,9 @@ class AgentToolHandler:
             from openkitsune.config import settings as _arb_settings
             from openkitsune.process_rules.arbiter import AgentResult, arbitrate
 
-            _arb_mode = str(getattr(_arb_settings, "process_rules_arbiter_mode", "observe") or "observe")
+            _arb_mode = str(
+                getattr(_arb_settings, "process_rules_arbiter_mode", "observe") or "observe"
+            )
             if _arb_mode != "off":
                 _arb_results: list[AgentResult] = []
                 for _i, res in enumerate(raw_results):
@@ -364,12 +366,10 @@ class AgentToolHandler:
                             core_conclusion=False,
                         )
                         _arb_conf = float(_arb_det.get("confidence", 1.0))
-                        _arb_auto_cfg = getattr(_arb_settings, "process_rules_autonomy_enabled", True)
-                        if (
-                            _arb_auto_cfg
-                            and _arb.get("disputes", 0) > 0
-                            and _arb_conf < 0.75
-                        ):
+                        _arb_auto_cfg = getattr(
+                            _arb_settings, "process_rules_autonomy_enabled", True
+                        )
+                        if _arb_auto_cfg and _arb.get("disputes", 0) > 0 and _arb_conf < 0.75:
                             _ai = await _arb_autonomy_decide(
                                 "r4_arbiter",
                                 session_id=getattr(session, "id", None),

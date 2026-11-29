@@ -209,9 +209,7 @@ async def test_security_write_uses_request_scoped_runtime_coordinator(monkeypatc
 
     calls: list[str] = []
     coordinator = SimpleNamespace(
-        refresh_policy=lambda scope: (
-            calls.append(scope) or RuntimeApplyResult(refreshed=["policy"])
-        )
+        refresh_policy=lambda scope: calls.append(scope) or RuntimeApplyResult(refreshed=["policy"])
     )
     monkeypatch.setattr(config_routes, "_read_policies_yaml", lambda: {"security": {}})
     monkeypatch.setattr(config_routes, "_write_policies_yaml", lambda _data: True)
@@ -304,14 +302,14 @@ async def test_security_preview_uses_current_yaml_not_stale_global_engine(monkey
     response = await config_routes.preview_security_config({})
 
     assert response["preview_uses_proposed"] is False
-    run_shell = next(
+    bash_start = next(
         item
         for item in response["decisions"]
-        if item["tool"] == "run_shell" and "ls" in item["params_preview"]
+        if item["tool"] == "bash_start" and "ls" in item["params_preview"]
     )
-    assert run_shell["effective_confirmation_mode"] == "trust"
-    assert run_shell["security_profile"] == "trust"
-    assert run_shell["decision"] == "allow"
+    assert bash_start["effective_confirmation_mode"] == "trust"
+    assert bash_start["security_profile"] == "trust"
+    assert bash_start["decision"] == "allow"
 
 
 @pytest.mark.asyncio

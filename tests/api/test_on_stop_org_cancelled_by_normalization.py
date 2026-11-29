@@ -221,9 +221,7 @@ async def test_on_stop_org_handler_emits_stop_org_to_disk_no_compound(
                 root_intent="task",
             )
             dispatch._registry.register(tr)  # type: ignore[attr-defined]
-        return await dispatch.cancel_user_command(
-            org_id, command_id, cancel_reason=cancel_reason
-        )
+        return await dispatch.cancel_user_command(org_id, command_id, cancel_reason=cancel_reason)
 
     rt.cancel_user_command = AsyncMock(side_effect=_cancel_user_command)
 
@@ -237,9 +235,7 @@ async def test_on_stop_org_handler_emits_stop_org_to_disk_no_compound(
     class _SlowSupervisor:
         def __init__(self) -> None:
             self.cancel_token = CancellationToken()
-            self.stall_detector = type(
-                "_SD", (), {"n_turns": 0, "n_stalls": 0}
-            )()
+            self.stall_detector = type("_SD", (), {"n_turns": 0, "n_stalls": 0})()
             self.history: list[Any] = []
             self.n_replans = 0
             self.last_checkpoint_id = "cp-slow"
@@ -264,15 +260,13 @@ async def test_on_stop_org_handler_emits_stop_org_to_disk_no_compound(
                 n_replans=0,
             )
 
-        async def resume_from_checkpoint(self, cp: str) -> "_SlowSupervisor":
+        async def resume_from_checkpoint(self, cp: str) -> _SlowSupervisor:
             return self
 
     def _slow_factory(*, org_id, command_id, root_node_id, task, **_kw):
         return _SlowSupervisor()
 
-    svc = OrgCommandService(
-        rt, event_bus=bus, supervisor_factory=_slow_factory
-    )
+    svc = OrgCommandService(rt, event_bus=bus, supervisor_factory=_slow_factory)
     res = await svc.submit(OrgCommandRequest(org_id="org-int", content="long"))
     cid = res["command_id"]
     await asyncio.sleep(0.02)
@@ -284,9 +278,7 @@ async def test_on_stop_org_handler_emits_stop_org_to_disk_no_compound(
     await handler("org-int", "stop")
 
     events = _read_events(jsonl)
-    user_cancelled = [
-        e for e in events if e.get("type") == "user_command_cancelled"
-    ]
+    user_cancelled = [e for e in events if e.get("type") == "user_command_cancelled"]
     assert user_cancelled, "user_command_cancelled must land on events.jsonl"
     payload = user_cancelled[0]
     assert payload["cancelled_by"] == "stop_org", (

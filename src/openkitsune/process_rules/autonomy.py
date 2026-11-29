@@ -80,7 +80,7 @@ class AutonomyTracker:
 
     def __init__(self) -> None:
         self._used: dict[str, int] = {}
-        self._cache: dict[str, dict[str, Any]] = {}   # (rule, signature) → decision
+        self._cache: dict[str, dict[str, Any]] = {}  # (rule, signature) → decision
 
     def budget_left(self, rule: str, budget: int) -> bool:
         return self._used.get(rule, 0) < budget
@@ -146,7 +146,9 @@ def _sanitize(decision: dict[str, Any]) -> dict[str, Any]:
     return cleaned
 
 
-async def _call_llm(context: dict[str, Any], decision_keys: list[str], max_tokens: int) -> dict[str, Any] | None:
+async def _call_llm(
+    context: dict[str, Any], decision_keys: list[str], max_tokens: int
+) -> dict[str, Any] | None:
     """调用系统 LLM 做自主决策。失败返回 None（上层回退确定性）。"""
     try:
         from openkitsune.llm.client import chat
@@ -254,7 +256,9 @@ async def decide(
     if not llm_dec:
         # L2 兜底：LLM 失败 → 确定性结果
         audit_record(
-            "autonomy", "llm_fallback", "degraded",
+            "autonomy",
+            "llm_fallback",
+            "degraded",
             detail=f"{decision_key} LLM 失败，回退确定性",
         )
         det.setdefault("decided_by", "fallback")
@@ -278,8 +282,10 @@ async def decide(
     }
     tracker.remember(decision_key, sig, result)
     audit_record(
-        "autonomy", f"llm_decision:{decision_key}", "applied",
-        detail=f"decision={decision} reason={llm_dec.get('reason','')[:120]}",
+        "autonomy",
+        f"llm_decision:{decision_key}",
+        "applied",
+        detail=f"decision={decision} reason={llm_dec.get('reason', '')[:120]}",
     )
     return result
 

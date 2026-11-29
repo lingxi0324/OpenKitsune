@@ -94,9 +94,7 @@ class OrgLifecycleManager:
         self._recently_stopped: dict[str, float] = {}
         self._lock = asyncio.Lock()
 
-    def set_on_stop_org(
-        self, callback: Callable[[str, str], Awaitable[None]] | None
-    ) -> None:
+    def set_on_stop_org(self, callback: Callable[[str, str], Awaitable[None]] | None) -> None:
         """Late-bind the stop-org callback after construction.
 
         Sprint-5 P0-2 (audit ``_orgs_business_capability_audit_v5.md``
@@ -193,9 +191,7 @@ class OrgLifecycleManager:
             ok = (
                 True
                 if already_stopped
-                else await self._state.transition_org_state(
-                    org_id, STATE_STOPPED, reason=reason
-                )
+                else await self._state.transition_org_state(org_id, STATE_STOPPED, reason=reason)
             )
             self._recently_stopped[org_id] = time()
         # Emit only on a real transition so an idempotent double-stop stays quiet.

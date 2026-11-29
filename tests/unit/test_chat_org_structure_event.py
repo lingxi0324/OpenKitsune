@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from openkitsune.api.routes.chat import (
+from openkitsune.api.routes.chat_events import (
     _extract_org_structure_change,
     _strip_org_structure_marker,
 )
@@ -33,7 +33,7 @@ def test_strip_org_structure_marker_keeps_user_facing_result_clean():
     event = {
         "type": "tool_call_end",
         "tool": "setup_organization",
-        "result": "完成\n\n[OPENKITSUNE_ORG] {\"action\":\"updated\",\"org_id\":\"org_123\"}",
+        "result": '完成\n\n[OPENKITSUNE_ORG] {"action":"updated","org_id":"org_123"}',
     }
 
     stripped = _strip_org_structure_marker(event)

@@ -295,9 +295,7 @@ class TestPlanGuardHookAdapter:
 
     def test_turn_end_returns_report(self):
         ex = HookExecutor()
-        ex.register(
-            CallbackHook("plan_guard", [HookEvent.PLAN_TURN_END], plan_guard._handle_hook)
-        )
+        ex.register(CallbackHook("plan_guard", [HookEvent.PLAN_TURN_END], plan_guard._handle_hook))
 
         results = asyncio.run(
             ex.execute(HookEvent.PLAN_TURN_END, {"plan": _plan(), "response_text": ""})
@@ -416,4 +414,3 @@ class TestTodoHandlerIntegration:
             )
         )
         assert "状态已更新" in ok
-

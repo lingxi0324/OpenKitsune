@@ -6,6 +6,7 @@
 3. 与灵汐桥接并行：互不共享可变状态，可同时挂载
 4. 注入预算：FULL 议会段体积受控（不显著增加 token 成本）
 """
+
 import json
 import sys
 import tempfile
@@ -43,7 +44,9 @@ class TestInjectionContract(unittest.TestCase):
 
     def test_dispatch_hint_present_for_complex(self):
         c = KitsuneCouncil()
-        ctx = c.prepare_turn("帮我做一份全面的职业规划，分析五个方向，涉及跳槽、创业、深造，影响未来十年")
+        ctx = c.prepare_turn(
+            "帮我做一份全面的职业规划，分析五个方向，涉及跳槽、创业、深造，影响未来十年"
+        )
         self.assertIn(BUILDER_DISPATCH_KEY, ctx)
 
     def test_off_zero_impact(self):
@@ -63,7 +66,9 @@ class TestInjectionContract(unittest.TestCase):
     def test_exception_safe(self):
         """异常必须返回空 ctx（运行时 try/except 兜底的前置防线）"""
         c = KitsuneCouncil()
-        with patch("openkitsune.core.kitsune_council.classify_request", side_effect=RuntimeError("boom")):
+        with patch(
+            "openkitsune.core.kitsune_council.classify_request", side_effect=RuntimeError("boom")
+        ):
             ctx = c.prepare_turn("测试")
             self.assertEqual(ctx, {})
 
@@ -102,8 +107,15 @@ class TestRealReviewPersistence(unittest.TestCase):
         self.assertIn("session_id", rec)
         self.assertIn("retrospect_result", rec)
         rr = rec["retrospect_result"]
-        for key in ("六问复盘", "意图识别", "九维覆盖", "情绪接住", "方案落地",
-                    "人设一致", "用户满意"):
+        for key in (
+            "六问复盘",
+            "意图识别",
+            "九维覆盖",
+            "情绪接住",
+            "方案落地",
+            "人设一致",
+            "用户满意",
+        ):
             self.assertIn(key, rr, f"retrospect_result 缺 {key}")
         self.assertIn("itg-test-session", rec["session_id"])
 
@@ -162,8 +174,20 @@ class TestCommandSurface(unittest.TestCase):
 
     def test_all_tails(self):
         d = parse_directive("/尾 全部")
-        self.assertEqual(d["tails"], {"strategy", "psychic", "creative", "risk",
-                                      "execution", "ethics", "memory", "tools", "review"})
+        self.assertEqual(
+            d["tails"],
+            {
+                "strategy",
+                "psychic",
+                "creative",
+                "risk",
+                "execution",
+                "ethics",
+                "memory",
+                "tools",
+                "review",
+            },
+        )
 
 
 if __name__ == "__main__":

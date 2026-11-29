@@ -169,7 +169,7 @@ def test_parse_legacy_function_does_not_emit_empty_arg_tool_call():
 
 def test_dot_style_positional_args_map_to_schema():
     """Positional args (SOUL.md style write_file("/tmp/a.py", "...")) must not be dropped."""
-    register_tool_names(["write_file", "run_shell"])
+    register_tool_names(["write_file", "bash_start"])
 
     clean_text, tool_calls = parse_text_tool_calls('.write_file("/tmp/a.py", "print(1)") 继续')
 
@@ -180,13 +180,13 @@ def test_dot_style_positional_args_map_to_schema():
 
 
 def test_bracket_style_mixed_positional_and_keyword_args():
-    register_tool_names(["run_shell"])
+    register_tool_names(["bash_start"])
 
-    clean_text, tool_calls = parse_text_tool_calls('[run_shell("ls -la", timeout=5)] 继续')
+    clean_text, tool_calls = parse_text_tool_calls('[bash_start("ls -la", timeout=5)] 继续')
 
     assert clean_text == "继续"
     assert len(tool_calls) == 1
-    assert tool_calls[0].name == "run_shell"
+    assert tool_calls[0].name == "bash_start"
     assert tool_calls[0].input == {"command": "ls -la", "timeout": 5}
 
 

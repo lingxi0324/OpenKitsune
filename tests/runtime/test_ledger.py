@@ -191,7 +191,7 @@ def test_parse_missing_braces_raises() -> None:
 
 
 def test_parse_unterminated_object_raises() -> None:
-    raw = "{\"is_request_satisfied\": {\"answer\": false, \"reason\": \"unterminated"
+    raw = '{"is_request_satisfied": {"answer": false, "reason": "unterminated'
     with pytest.raises(ProgressLedgerParseError):
         parse_progress_ledger_json(raw, turn_id=1)
 
@@ -281,13 +281,14 @@ def test_parse_salvages_flattened_scalar_entry() -> None:
 )
 def test_parse_coerces_boolean_strings(raw_answer: object, expected: bool) -> None:
     payload = {
-        "is_request_satisfied":   {"answer": raw_answer, "reason": "x"},
-        "is_progress_being_made": {"answer": True,        "reason": "x"},
-        "is_in_loop":             {"answer": False,       "reason": "x"},
-        "instruction_or_question":{"answer": "y",         "reason": "z"},
-        "next_speaker":           {"answer": "n",         "reason": "r"},
+        "is_request_satisfied": {"answer": raw_answer, "reason": "x"},
+        "is_progress_being_made": {"answer": True, "reason": "x"},
+        "is_in_loop": {"answer": False, "reason": "x"},
+        "instruction_or_question": {"answer": "y", "reason": "z"},
+        "next_speaker": {"answer": "n", "reason": "r"},
     }
     import json
+
     pl = parse_progress_ledger_json(json.dumps(payload), turn_id=1)
     assert pl.request_satisfied is expected
 

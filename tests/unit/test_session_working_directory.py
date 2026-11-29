@@ -416,9 +416,10 @@ def test_legacy_mock_session_without_real_working_directory_uses_config_workspac
 def test_file_tool_uses_explicit_base_without_policy_context(tmp_path):
     from openkitsune.tools.file import FileTool
 
-    assert FileTool(base_path=str(tmp_path))._resolve_path("result.txt") == (
-        tmp_path / "result.txt"
-    ).resolve()
+    assert (
+        FileTool(base_path=str(tmp_path))._resolve_path("result.txt")
+        == (tmp_path / "result.txt").resolve()
+    )
 
 
 def test_policy_context_overrides_file_tool_base(tmp_path):
@@ -435,9 +436,10 @@ def test_policy_context_overrides_file_tool_base(tmp_path):
     )
     token = set_current_context(ctx)
     try:
-        assert FileTool(base_path=str(explicit_base))._resolve_path("result.txt") == (
-            session_root / "result.txt"
-        ).resolve()
+        assert (
+            FileTool(base_path=str(explicit_base))._resolve_path("result.txt")
+            == (session_root / "result.txt").resolve()
+        )
     finally:
         reset_current_context(token)
 
@@ -487,17 +489,3 @@ def test_conversation_scoped_file_download_does_not_fallback_or_cross_roots(tmp_
     assert own.content == b"first"
     assert cross.status_code == 403
     assert missing.status_code == 404
-
-
-def test_terminal_sessions_are_namespaced_by_conversation(tmp_path):
-    from openkitsune.tools.terminal import TerminalSessionManager
-
-    manager = TerminalSessionManager(default_cwd=str(tmp_path))
-
-    first = manager.get_or_create(1, namespace="conversation-a")
-    second = manager.get_or_create(1, namespace="conversation-b")
-
-    assert first is not second
-    assert first.namespace == "conversation-a"
-    assert second.namespace == "conversation-b"
-    assert first.output_file != second.output_file

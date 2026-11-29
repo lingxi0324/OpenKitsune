@@ -29,7 +29,7 @@ class ParityCase:
     kind: str
     inputs: dict[str, Any] = field(default_factory=dict)
     ignore: frozenset[str] = field(default_factory=frozenset)
-    label: str = ''
+    label: str = ""
 
     def display(self) -> str:
         return self.label or self.id
@@ -41,14 +41,14 @@ class ParityCase:
 #: ``v2`` has imported its module), so including them in the comparison makes
 #: parity order-dependent. They stay available to ``assert_parity`` for the
 #: facade-self-equivalence check.
-FILE_METADATA_KEYS: frozenset[str] = frozenset({'v1_file', 'v2_file'})
+FILE_METADATA_KEYS: frozenset[str] = frozenset({"v1_file", "v2_file"})
 
 
 @dataclass
 class ParityResult:
     """Normalised execution output that can be compared verbatim."""
 
-    final_message: str = ''
+    final_message: str = ""
     success: bool = True
     tool_sequence: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     extras: dict[str, Any] = field(default_factory=dict)
@@ -57,16 +57,16 @@ class ParityResult:
         # `v1_file` / `v2_file` are harness diagnostics, never behaviour.
         ignored = set(ignore) | set(FILE_METADATA_KEYS)
         data: dict[str, Any] = {
-            'final_message': self.final_message,
-            'success': self.success,
-            'tool_sequence': list(self.tool_sequence),
-            'extras': dict(self.extras),
+            "final_message": self.final_message,
+            "success": self.success,
+            "tool_sequence": list(self.tool_sequence),
+            "extras": dict(self.extras),
         }
         for key in list(data):
             if key in ignored:
                 data.pop(key)
         for key in ignored:
-            data.get('extras', {}).pop(key, None)
+            data.get("extras", {}).pop(key, None)
         return data
 
 
@@ -98,28 +98,26 @@ def assert_parity(v1: ParityResult, v2: ParityResult, *, case: ParityCase) -> No
     extras_v1 = v1.extras or {}
     extras_v2 = v2.extras or {}
     have_files = (
-        'v1_file' in extras_v1
-        and 'v2_file' in extras_v1
-        and 'v1_file' in extras_v2
-        and 'v2_file' in extras_v2
+        "v1_file" in extras_v1
+        and "v2_file" in extras_v1
+        and "v1_file" in extras_v2
+        and "v2_file" in extras_v2
     )
-    if have_files and extras_v1['v1_file'] == extras_v1['v2_file']:
+    if have_files and extras_v1["v1_file"] == extras_v1["v2_file"]:
         # Same on-disk source -> parity is tautological. Pytest
         # converts the xfail call into an XFAIL outcome, which is
         # not a test failure but is loudly visible in the report.
         import pytest
 
         pytest.xfail(
-            'facade-self-equivalence (v1_file == v2_file); '
-            'real rewrite scheduled for P-RC-4/5/6'
+            "facade-self-equivalence (v1_file == v2_file); real rewrite scheduled for P-RC-4/5/6"
         )
     a = v1.to_compare(case.ignore)
     b = v2.to_compare(case.ignore)
     if a != b:
         raise AssertionError(
-            'Parity mismatch for case '
-            f'{case.display()!r}:\n  v1={a!r}\n  v2={b!r}'
+            f"Parity mismatch for case {case.display()!r}:\n  v1={a!r}\n  v2={b!r}"
         )
 
 
-__all__ = ['ParityCase', 'ParityResult', 'assert_parity']
+__all__ = ["ParityCase", "ParityResult", "assert_parity"]

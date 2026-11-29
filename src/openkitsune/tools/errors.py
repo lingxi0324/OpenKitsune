@@ -12,7 +12,7 @@ Usage:
     except TimeoutError:
         raise ToolError(
             error_type=ErrorType.TIMEOUT,
-            tool_name="run_shell",
+            tool_name="bash_start",
             message="命令执行超时",
             retry_suggestion="请增加 timeout 参数后重试",
         )

@@ -135,9 +135,7 @@ def _format_result(raw_json: str) -> str:
         parts.append(f"full stdout saved to: {spill}")
     tool_errors = r.get("tool_errors")
     if tool_errors:
-        summary = ", ".join(
-            f"{e.get('tool')}: {str(e.get('error'))[:100]}" for e in tool_errors
-        )
+        summary = ", ".join(f"{e.get('tool')}: {str(e.get('error'))[:100]}" for e in tool_errors)
         parts.append(f"script tool errors: {summary}")
     return "\n".join(parts)
 
@@ -244,6 +242,7 @@ class CodeExecutionHandler:
             result = await registry.execute_by_tool(tool_name, tool_args)
         except Exception as exc:
             from ..code_kernel import tool_error
+
             return tool_error(str(exc))
         return result if isinstance(result, str) else str(result)
 

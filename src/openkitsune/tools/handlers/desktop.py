@@ -174,8 +174,9 @@ class DesktopHandler:
 
         # 批量执行
         if result.get("results") is not None and tool_name == "desktop_batch":
-            lines = [f"批量执行: {result.get('steps_completed', 0)} 步, "
-                     f"success={result.get('success')}"]
+            lines = [
+                f"批量执行: {result.get('steps_completed', 0)} 步, success={result.get('success')}"
+            ]
             for item in result.get("results", []):
                 step = item.get("step")
                 inner = item.get("result") or {}
@@ -255,7 +256,8 @@ class DesktopHandler:
         capabilities = result.get("capabilities") or {}
         if capabilities:
             lines.append(
-                "能力: " + " ".join(f"{k}={'ok' if v else 'missing'}" for k, v in capabilities.items())
+                "能力: "
+                + " ".join(f"{k}={'ok' if v else 'missing'}" for k, v in capabilities.items())
             )
 
         screenshot = result.get("screenshot") or {}
@@ -288,8 +290,7 @@ class DesktopHandler:
                 location = item.get("location") or ""
                 detail = f" | {location}" if location and location != label else ""
                 lines.append(
-                    f"  - [{item.get('kind', 'activity')}] {label}{detail} "
-                    f"@ {item.get('ts', '')}"
+                    f"  - [{item.get('kind', 'activity')}] {label}{detail} @ {item.get('ts', '')}"
                 )
 
         errors = result.get("errors") or []
@@ -301,8 +302,7 @@ class DesktopHandler:
     def _format_screenshot(self, result: dict) -> str:
         """把截图结果渲染成模型可消费的文本（文字 + 画面 + 坐标空间）"""
         lines = [
-            f"截图已保存: {result.get('file_path')} "
-            f"({result.get('width')}x{result.get('height')})"
+            f"截图已保存: {result.get('file_path')} ({result.get('width')}x{result.get('height')})"
         ]
 
         screen_size = result.get("screen_size")
@@ -328,15 +328,17 @@ class DesktopHandler:
 
         vision_analysis = result.get("vision_analysis")
         if vision_analysis:
-            lines.append("画面理解:\n" + "\n".join(
-                f"  {ln}" for ln in str(vision_analysis).splitlines() if ln.strip()
-            ))
+            lines.append(
+                "画面理解:\n"
+                + "\n".join(f"  {ln}" for ln in str(vision_analysis).splitlines() if ln.strip())
+            )
 
         analysis = result.get("analysis")
         if isinstance(analysis, dict) and analysis.get("answer"):
-            lines.append("定向分析:\n" + "\n".join(
-                f"  {ln}" for ln in str(analysis["answer"]).splitlines() if ln.strip()
-            ))
+            lines.append(
+                "定向分析:\n"
+                + "\n".join(f"  {ln}" for ln in str(analysis["answer"]).splitlines() if ln.strip())
+            )
 
         if ocr_text or vision_analysis:
             lines.append(

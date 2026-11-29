@@ -8,28 +8,28 @@
     uv run pytest tests/regression/test_memory_system.py -v -k "vector"  # 只运行向量相关测试
 """
 
-import pytest
 import json
-import tempfile
 import shutil
-from pathlib import Path
-from datetime import datetime, timedelta
-from unittest.mock import Mock, AsyncMock
-
 import sys
+import tempfile
+from datetime import datetime, timedelta
+from pathlib import Path
+from unittest.mock import AsyncMock, Mock
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from openkitsune.memory.types import Memory, MemoryType, MemoryPriority, ConversationTurn
-from openkitsune.memory.vector_store import VectorStore
-from openkitsune.memory.extractor import MemoryExtractor
-from openkitsune.memory.manager import MemoryManager
 from openkitsune.memory.consolidator import MemoryConsolidator
 from openkitsune.memory.daily_consolidator import DailyConsolidator
+from openkitsune.memory.extractor import MemoryExtractor
+from openkitsune.memory.manager import MemoryManager
+from openkitsune.memory.types import ConversationTurn, Memory, MemoryPriority, MemoryType
+from openkitsune.memory.vector_store import VectorStore
 
 try:
-    import sentence_transformers  # noqa: F401
     import chromadb  # noqa: F401
+    import sentence_transformers  # noqa: F401
 
     _VECTOR_DEPS_AVAILABLE = True
 except ImportError:
@@ -156,9 +156,9 @@ class TestVectorStore:
         """测试 enabled 属性"""
         vs = VectorStore(data_dir=temp_data_dir)
         # 首次访问触发初始化
-        assert vs.enabled == True
+        assert vs.enabled is True
         # 再次访问应该返回缓存值
-        assert vs.enabled == True
+        assert vs.enabled is True
 
     # --- 添加记忆测试 ---
 
@@ -173,7 +173,7 @@ class TestVectorStore:
             importance=sample_memory.importance_score,
             tags=sample_memory.tags,
         )
-        assert result == True
+        assert result is True
         assert vs.get_stats()["count"] == 1
 
     def test_05_add_memory_with_empty_content(self, temp_data_dir):
@@ -187,7 +187,7 @@ class TestVectorStore:
             importance=0.5,
         )
         # 空内容也应该能添加（ChromaDB 会处理）
-        assert result == True
+        assert result is True
 
     def test_06_add_memory_with_special_chars(self, temp_data_dir):
         """测试添加包含特殊字符的记忆"""
@@ -199,7 +199,7 @@ class TestVectorStore:
             priority="long_term",
             importance=0.7,
         )
-        assert result == True
+        assert result is True
 
     # --- 搜索测试 ---
 
@@ -225,7 +225,7 @@ class TestVectorStore:
 
         results = vs.search("用户", limit=10, filter_type="preference")
         # 所有结果应该是 preference 类型
-        for mid, _ in results:
+        for _mid, _ in results:
             # 验证通过 - 只要有结果返回即可
             pass
         assert isinstance(results, list)
@@ -270,7 +270,7 @@ class TestVectorStore:
 
         assert vs.get_stats()["count"] == 1
         result = vs.delete_memory(sample_memory.id)
-        assert result == True
+        assert result is True
         assert vs.get_stats()["count"] == 0
 
     def test_12_update_memory(self, temp_data_dir, sample_memory):
@@ -292,7 +292,7 @@ class TestVectorStore:
             priority="permanent",
             importance=0.95,
         )
-        assert result == True
+        assert result is True
 
     # --- 批量操作测试 ---
 
@@ -325,7 +325,7 @@ class TestVectorStore:
 
         assert vs.get_stats()["count"] > 0
         result = vs.clear()
-        assert result == True
+        assert result is True
         assert vs.get_stats()["count"] == 0
 
     def test_15_get_stats(self, temp_data_dir, sample_memories):
@@ -544,7 +544,7 @@ class TestMemoryManager:
         memory_id = mm.add_memory(sample_memory)
 
         result = mm.delete_memory(memory_id)
-        assert result == True
+        assert result is True
         assert memory_id not in mm._memories
         assert mm.vector_store.get_stats()["count"] == 0
 
@@ -552,7 +552,7 @@ class TestMemoryManager:
         """测试删除不存在的记忆"""
         mm = MemoryManager(data_dir=temp_data_dir, memory_md_path=temp_memory_md)
         result = mm.delete_memory("nonexistent_id")
-        assert result == False
+        assert result is False
 
     # --- 记忆注入测试 ---
 
@@ -771,7 +771,7 @@ class TestDailyConsolidator:
         )
 
         result = await dc.refresh_memory_md()
-        assert result == True
+        assert result is True
         assert temp_memory_md.exists()
         content = temp_memory_md.read_text(encoding="utf-8")
         assert "Core Memory" in content
@@ -863,13 +863,13 @@ class TestSessionTaskManagement:
 
         session = Session.create(channel="test", chat_id="123", user_id="user1")
 
-        assert session.has_active_task() == False
+        assert session.has_active_task() is False
 
         session.set_task("task_001", "测试")
-        assert session.has_active_task() == True
+        assert session.has_active_task() is True
 
         session.complete_task()
-        assert session.has_active_task() == False
+        assert session.has_active_task() is False
 
 
 # ============================================================
@@ -900,7 +900,7 @@ class TestIntegration:
 
         # 5. 删除记忆
         result = mm.delete_memory(memory_id)
-        assert result == True
+        assert result is True
 
     def test_59_conversation_history_flow(self, temp_data_dir, temp_memory_md):
         """测试对话历史流程"""

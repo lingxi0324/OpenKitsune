@@ -55,9 +55,7 @@ def _restore_main_globals():
 async def test_stop_im_channels_bounded_under_3s(_restore_main_globals, monkeypatch):
     """All four stages combined must finish within 3 s for the v34 SLO."""
     # Tighten per-stage timeout so the test doesn't actually wait 8 s.
-    monkeypatch.setattr(
-        "openkitsune.config.settings.lifespan_stage_timeout_s", 1, raising=False
-    )
+    monkeypatch.setattr("openkitsune.config.settings.lifespan_stage_timeout_s", 1, raising=False)
 
     # ── Mock gateway: drain takes ~0.8 s (≈ wework_ws force-close bound) ──
     gateway = AsyncMock()
@@ -104,9 +102,7 @@ async def test_stop_im_channels_bounded_under_3s(_restore_main_globals, monkeypa
     # gateway.drain (0.8) ∥ desktop_pool.stop (0.5)  → ~0.8 s
     # + orchestrator.shutdown (0.05) + session_manager.stop (0.05)
     # ≈ 0.9 s ideal; allow generous CI jitter.
-    assert elapsed < 2.0, (
-        f"stop_im_channels exceeded 2 s budget: elapsed={elapsed:.2f}s"
-    )
+    assert elapsed < 2.0, f"stop_im_channels exceeded 2 s budget: elapsed={elapsed:.2f}s"
     # And of course this must beat the 3 s envelope used by the v34 smoke target.
     assert elapsed < 3.0
 
@@ -120,9 +116,7 @@ async def test_stop_im_channels_gateway_and_desktop_pool_run_in_parallel(
     If both sleep 0.6 s in parallel the total is ~0.6 s; if serial the
     total is ~1.2 s. We assert <1.0 s to cleanly distinguish.
     """
-    monkeypatch.setattr(
-        "openkitsune.config.settings.lifespan_stage_timeout_s", 5, raising=False
-    )
+    monkeypatch.setattr("openkitsune.config.settings.lifespan_stage_timeout_s", 5, raising=False)
 
     gateway = AsyncMock()
 
@@ -158,9 +152,7 @@ async def test_stop_im_channels_stage_timeout_does_not_kill_others(
     _restore_main_globals, monkeypatch
 ):
     """A hung stage must NOT prevent later stages from running."""
-    monkeypatch.setattr(
-        "openkitsune.config.settings.lifespan_stage_timeout_s", 0.4, raising=False
-    )
+    monkeypatch.setattr("openkitsune.config.settings.lifespan_stage_timeout_s", 0.4, raising=False)
 
     # gateway.drain hangs forever — the wait_for must cut it off.
     gateway = AsyncMock()

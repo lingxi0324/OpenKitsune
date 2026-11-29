@@ -127,16 +127,11 @@ def _drive(bb, MemoryType, MemoryScope, case: ParityCase) -> ParityResult:  # no
         def worker(prefix: str) -> None:
             try:
                 for i in range(5):
-                    bb.write_org(
-                        f"{prefix}_{i}", "worker", MemoryType.FACT, importance=0.5
-                    )
+                    bb.write_org(f"{prefix}_{i}", "worker", MemoryType.FACT, importance=0.5)
             except BaseException as exc:  # noqa: BLE001
                 errors.append(exc)
 
-        threads = [
-            threading.Thread(target=worker, args=(chr(ord("a") + i),))
-            for i in range(4)
-        ]
+        threads = [threading.Thread(target=worker, args=(chr(ord("a") + i),)) for i in range(4)]
         for th in threads:
             th.start()
         for th in threads:

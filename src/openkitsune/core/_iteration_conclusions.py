@@ -24,7 +24,14 @@ _MAX_LINE_CHARS = 220
 # 单条工具结果提取的最大字符数
 _MAX_RESULT_CHARS = 100
 # 错误标记（与 _reasoning_runtime / tool_result 的错误口径一致）
-_ERROR_MARKERS = ("❌", "⚠️ 工具执行错误", "错误类型:", "⚠️ 策略拒绝:", "Tool not found", "未找到该工具")
+_ERROR_MARKERS = (
+    "❌",
+    "⚠️ 工具执行错误",
+    "错误类型:",
+    "⚠️ 策略拒绝:",
+    "Tool not found",
+    "未找到该工具",
+)
 
 # 明显无信息量的结果（提炼时跳过，避免结论行被"成功"刷屏）
 _EMPTY_RESULTS = frozenset(
@@ -54,7 +61,7 @@ def _clean(text: str) -> str:
     text = (text or "").strip()
     text = _NOISE_RE.sub(" ", text)
     text = _WS_RE.sub(" ", text).strip()
-    return text[: _MAX_RESULT_CHARS]
+    return text[:_MAX_RESULT_CHARS]
 
 
 def _is_error(text: str) -> bool:

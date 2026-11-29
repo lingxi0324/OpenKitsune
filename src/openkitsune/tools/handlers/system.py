@@ -244,7 +244,7 @@ class SystemHandler:
 
     _GENERATE_IMAGE_FAIL_HINT = (
         "\n[行为指引] 图片生成接口暂时不可用，请直接将上述失败原因告知用户。"
-        "不要尝试用 run_shell、pip install 或任何其他方式替代生成图片。"
+        "不要尝试用 bash_start、pip install 或任何其他方式替代生成图片。"
     )
 
     async def _generate_image(self, params: dict) -> str:

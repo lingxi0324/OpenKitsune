@@ -373,9 +373,7 @@ def test_parity_node_on_inbound_queued_when_busy() -> None:
 def test_node_control_text_is_delivered_as_regular_content() -> None:
     """Text cannot cancel work; callers must use the explicit command cancel API."""
     router, status, calls = _make_router()
-    first = asyncio.run(
-        router.on_inbound(org_id="o1", node_id="n1", source="im", content="/stop")
-    )
+    first = asyncio.run(router.on_inbound(org_id="o1", node_id="n1", source="im", content="/stop"))
     second = asyncio.run(
         router.on_inbound(org_id="o1", node_id="n2", source="im", content="请停止当前任务")
     )

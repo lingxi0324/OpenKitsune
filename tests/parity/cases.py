@@ -18,7 +18,7 @@ BASELINE_CASES: list[ParityCase] = [
         label="plan mode denies shell exec",
         inputs={
             "mode": "plan",
-            "tool_name": "run_shell",
+            "tool_name": "bash_start",
             "tool_input": {"command": "ls"},
         },
     ),
@@ -161,7 +161,7 @@ BASELINE_CASES: list[ParityCase] = [
         label="agent mode passes through shell",
         inputs={
             "mode": "agent",
-            "tool_name": "run_shell",
+            "tool_name": "bash_start",
             "tool_input": {"command": "echo hi"},
         },
     ),

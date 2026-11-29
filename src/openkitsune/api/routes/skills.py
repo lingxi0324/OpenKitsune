@@ -1237,14 +1237,18 @@ async def list_skill_conflicts(request: Request):
     for record in registry.get_conflicts():
         entry = registry.get(record.get("skill_id") or record.get("name", ""))
         origin = getattr(entry, "origin", None)
-        conflicts.append({
-            **record,
-            "active": {
-                "origin": str(getattr(origin, "value", origin) or "unknown"),
-                "plugin_source": entry.plugin_source or "",
-                "path": str(entry.skill_path or ""),
-            } if entry else None,
-        })
+        conflicts.append(
+            {
+                **record,
+                "active": {
+                    "origin": str(getattr(origin, "value", origin) or "unknown"),
+                    "plugin_source": entry.plugin_source or "",
+                    "path": str(entry.skill_path or ""),
+                }
+                if entry
+                else None,
+            }
+        )
     return {"conflicts": conflicts}
 
 

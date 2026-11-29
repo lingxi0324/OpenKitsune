@@ -54,14 +54,11 @@ def current_phase(path: Path | None = None) -> str:
     try:
         text = target.read_text(encoding="utf-8")
     except FileNotFoundError as exc:
-        raise LedgerError(
-            f"PROGRESS_LEDGER.md not found at {target}"
-        ) from exc
+        raise LedgerError(f"PROGRESS_LEDGER.md not found at {target}") from exc
     match = _PHASE_LINE_RE.search(text)
     if not match:
         raise LedgerError(
-            f"PROGRESS_LEDGER.md at {target} is missing a "
-            "\"current_phase: P-RC-N\" header line"
+            f'PROGRESS_LEDGER.md at {target} is missing a "current_phase: P-RC-N" header line'
         )
     return match.group("phase")
 

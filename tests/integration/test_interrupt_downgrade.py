@@ -341,13 +341,13 @@ class TestPreemptDowngradeWhenBlockToolInFlight:
         assert not any(s["name"] == "preempt" for s in snap)
 
     @pytest.mark.asyncio
-    async def test_run_shell_in_flight_also_downgrades(
+    async def test_bash_start_in_flight_also_downgrades(
         self, _interrupt_channel, _short_settle_timeout
     ) -> None:
         a = _make_stub_agent()
         prev = a.agent_state.begin_task(session_id="s2")
         prev.transition(TaskStatus.REASONING)
-        prev.begin_tool("run_shell")
+        prev.begin_tool("bash_start")
 
         sess = MagicMock(channel=_interrupt_channel)
 
@@ -568,8 +568,8 @@ class TestOtherPoliciesUnaffected:
 
 class TestRegistryRuntime:
     def test_partition_by_behavior(self) -> None:
-        b, c = partition_by_behavior(["write_file", "read_file", "run_shell"])
-        assert b == ["write_file", "run_shell"]
+        b, c = partition_by_behavior(["write_file", "read_file", "bash_start"])
+        assert b == ["write_file", "bash_start"]
         assert c == ["read_file"]
 
     def test_has_any_block_tool(self) -> None:

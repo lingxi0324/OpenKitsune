@@ -828,9 +828,7 @@ class UnifiedStore:
         if dates:
             try:
                 parsed = sorted(datetime.fromisoformat(d) for d in dates)
-                date_frame = (
-                    f"{parsed[0].date().isoformat()} ~ {parsed[-1].date().isoformat()}"
-                )
+                date_frame = f"{parsed[0].date().isoformat()} ~ {parsed[-1].date().isoformat()}"
             except Exception:
                 date_frame = ""
         return {
@@ -1070,7 +1068,11 @@ class UnifiedStore:
         duplicates: list[dict] = []
         try:
             rows = self.db.query(active_only=True, limit=30)
-            texts = [(r.get("id", ""), (r.get("content") or "").strip()) for r in rows if r.get("content")]
+            texts = [
+                (r.get("id", ""), (r.get("content") or "").strip())
+                for r in rows
+                if r.get("content")
+            ]
             for i in range(len(texts)):
                 for j in range(i + 1, len(texts)):
                     id_a, ta = texts[i]
@@ -1079,7 +1081,9 @@ class UnifiedStore:
                         continue
                     fp_a = self.db.get_memory(id_a) or {}
                     fp_b = self.db.get_memory(id_b) or {}
-                    if (fp_a.get("fingerprint") or "") and (fp_a.get("fingerprint") == fp_b.get("fingerprint")):
+                    if (fp_a.get("fingerprint") or "") and (
+                        fp_a.get("fingerprint") == fp_b.get("fingerprint")
+                    ):
                         duplicates.append({"a": id_a, "b": id_b, "reason": "exact_fingerprint"})
         except Exception:
             pass

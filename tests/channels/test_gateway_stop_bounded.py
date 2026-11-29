@@ -108,8 +108,7 @@ async def test_gateway_stop_runs_adapters_concurrently(monkeypatch):
     # 3 × 1.0 s serial would be ~3 s. Concurrent should land close to 1 s;
     # we allow up to 2.0 s to absorb scheduler jitter on slow CI.
     assert elapsed < 2.0, (
-        f"adapters stopped serially? elapsed={elapsed:.2f}s "
-        "(expected <2.0s with concurrent gather)"
+        f"adapters stopped serially? elapsed={elapsed:.2f}s (expected <2.0s with concurrent gather)"
     )
 
 
@@ -139,9 +138,7 @@ async def test_gateway_stop_timeout_per_adapter(monkeypatch):
     assert wedged.stopped is False
     # ≤ 1.0 s cap + small slack. If this regresses to no-timeout we'd see
     # ~30 s and the test would visibly hang past the asyncio default.
-    assert elapsed < 3.0, (
-        f"stop() did not honor per-adapter timeout: elapsed={elapsed:.2f}s"
-    )
+    assert elapsed < 3.0, f"stop() did not honor per-adapter timeout: elapsed={elapsed:.2f}s"
 
 
 @pytest.mark.asyncio

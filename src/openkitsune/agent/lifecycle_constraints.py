@@ -81,9 +81,7 @@ __all__ = [
 # 枚举定义序（StrEnum 无 int 序数，取定义列表索引）
 _LIFECYCLE_ORDER: list[TaskLifecycleState] = list(TaskLifecycleState)
 _PHASE_ORDER: list[ReasoningPhase] = list(ReasoningPhase)
-_LIFECYCLE_IDX: dict[TaskLifecycleState, int] = {
-    m: i for i, m in enumerate(_LIFECYCLE_ORDER)
-}
+_LIFECYCLE_IDX: dict[TaskLifecycleState, int] = {m: i for i, m in enumerate(_LIFECYCLE_ORDER)}
 _PHASE_IDX: dict[ReasoningPhase, int] = {m: i for i, m in enumerate(_PHASE_ORDER)}
 
 
@@ -136,8 +134,7 @@ def assert_valid(lifecycle: TaskLifecycleState, phase: ReasoningPhase) -> None:
     """非法组合即拒绝；系统永不进入未定义状态组合。"""
     if not is_valid(lifecycle, phase):
         raise StateConstraintError(
-            f"非法状态组合: lifecycle[{lifecycle.value}] × phase[{phase.value}] "
-            f"奇偶不一致"
+            f"非法状态组合: lifecycle[{lifecycle.value}] × phase[{phase.value}] 奇偶不一致"
         )
 
 
@@ -172,9 +169,7 @@ def validate_closure(graph: object) -> tuple[set[str], set[str]]:
     nodes: set[str] = set(getattr(graph, "nodes", set()))
     unreachable = nodes - reachable
     dead_ends = {
-        n
-        for n in nodes
-        if not graph.successors(n) and n not in getattr(graph, "static_edges", {})
+        n for n in nodes if not graph.successors(n) and n not in getattr(graph, "static_edges", {})
     }
     return unreachable, dead_ends
 
@@ -226,9 +221,9 @@ def feedforward_guard(produced: dict, required: list[str], *, stage: str) -> Non
 
 
 class TriadPhase(Enum):
-    PRODUCE = "produce"       # 产出
-    VERIFY = "verify"         # 验证
-    CHALLENGE = "challenge"   # 质询
+    PRODUCE = "produce"  # 产出
+    VERIFY = "verify"  # 验证
+    CHALLENGE = "challenge"  # 质询
 
 
 class TriadValidator:
@@ -256,9 +251,7 @@ class TriadValidator:
             if not producers or not verifiers:
                 raise GuardViolation("质询前置缺失：必须先有产出与验证")
             if len({producers[-1], verifiers[-1], source}) < 3:
-                raise GuardViolation(
-                    "三角同源：产出/验证/质询必须来自三个不同主体"
-                )
+                raise GuardViolation("三角同源：产出/验证/质询必须来自三个不同主体")
         self._history.append((phase, source))
 
 
@@ -270,18 +263,18 @@ class TriadValidator:
 
 
 class Gate(StrEnum):
-    WHY = "why"              # G0 入口：意图动机确认
-    READY = "ready"          # G1 素材就绪（transition → COMPILING）
-    START = "start"          # G2 方案确立（transition → THINK）
-    FLOW = "flow"            # G3 链路无阻（transition → ACT）
+    WHY = "why"  # G0 入口：意图动机确认
+    READY = "ready"  # G1 素材就绪（transition → COMPILING）
+    START = "start"  # G2 方案确立（transition → THINK）
+    FLOW = "flow"  # G3 链路无阻（transition → ACT）
     AGGREGATE = "aggregate"  # G4 信息汇拢（transition → OBSERVE）
-    REFINE = "refine"        # G5 结论提炼（internal）
-    EVIDENCE = "evidence"    # G6 证据昭明（transition → VERIFY）
-    GAP = "gap"              # G7 缺口补足（rollback 门）
-    TRIM = "trim"            # G8 肃正取舍（internal）
-    FINALIZE = "finalize"    # G9 产物定型（transition → DONE）
-    ARCHIVE = "archive"      # G10 收束归档（internal）
-    CLOSE = "close"          # G11 复盘闭环（closure）
+    REFINE = "refine"  # G5 结论提炼（internal）
+    EVIDENCE = "evidence"  # G6 证据昭明（transition → VERIFY）
+    GAP = "gap"  # G7 缺口补足（rollback 门）
+    TRIM = "trim"  # G8 肃正取舍（internal）
+    FINALIZE = "finalize"  # G9 产物定型（transition → DONE）
+    ARCHIVE = "archive"  # G10 收束归档（internal）
+    CLOSE = "close"  # G11 复盘闭环（closure）
 
 
 GATE_ORDER: list[Gate] = list(Gate)
@@ -388,15 +381,15 @@ def assert_gate(gate: Gate, ctx: dict | None = None) -> None:
 
 
 class AgentRole(StrEnum):
-    SECURITY = "security"            # 安全闸门
-    PERCEPTION = "perception"        # 输入感知 / 来源登记
-    CONTEXT = "context"              # 上下文承载
-    EXECUTION = "execution"          # 动作执行
-    REASONING = "reasoning"          # 推理生成
-    VALIDATION = "validation"        # 结果验证
-    ORCHESTRATOR = "orchestrator"    # 编排 / 唯一状态源
-    DELIVERY = "delivery"            # 呈现交付
-    MEMORY = "memory"                # 长期记忆
+    SECURITY = "security"  # 安全闸门
+    PERCEPTION = "perception"  # 输入感知 / 来源登记
+    CONTEXT = "context"  # 上下文承载
+    EXECUTION = "execution"  # 动作执行
+    REASONING = "reasoning"  # 推理生成
+    VALIDATION = "validation"  # 结果验证
+    ORCHESTRATOR = "orchestrator"  # 编排 / 唯一状态源
+    DELIVERY = "delivery"  # 呈现交付
+    MEMORY = "memory"  # 长期记忆
 
 
 ALL_ROLES: frozenset[AgentRole] = frozenset(AgentRole)
@@ -433,9 +426,7 @@ class TopologyViolation(ValueError):
 def assert_star_topology(caller: AgentRole, callee: AgentRole) -> None:
     """星型拓扑：仅 ORCHESTRATOR 可调度其他角色，其余角色禁止直接调用。"""
     if caller is not AgentRole.ORCHESTRATOR and caller is not callee:
-        raise TopologyViolation(
-            f"{caller.value} 不得直接调度 {callee.value}（须经 orchestrator）"
-        )
+        raise TopologyViolation(f"{caller.value} 不得直接调度 {callee.value}（须经 orchestrator）")
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -444,11 +435,11 @@ def assert_star_topology(caller: AgentRole, callee: AgentRole) -> None:
 
 
 class StrategyTag(StrEnum):
-    GROWTH = "growth"        # 意图导向主动推进
-    CLARITY = "clarity"      # 明证可解释
+    GROWTH = "growth"  # 意图导向主动推进
+    CLARITY = "clarity"  # 明证可解释
     STABILITY = "stability"  # 完整落盘
-    RIGOR = "rigor"          # 验证取舍去伪
-    LEARNING = "learning"    # 反思沉淀
+    RIGOR = "rigor"  # 验证取舍去伪
+    LEARNING = "learning"  # 反思沉淀
 
 
 STRATEGY_STAGES: dict[StrategyTag, frozenset[TaskLifecycleState]] = {
@@ -460,12 +451,8 @@ STRATEGY_STAGES: dict[StrategyTag, frozenset[TaskLifecycleState]] = {
         }
     ),
     StrategyTag.CLARITY: frozenset({TaskLifecycleState.VERIFYING}),
-    StrategyTag.STABILITY: frozenset(
-        {TaskLifecycleState.WAITING_DEPS, TaskLifecycleState.STALLED}
-    ),
-    StrategyTag.RIGOR: frozenset(
-        {TaskLifecycleState.VERIFYING, TaskLifecycleState.REPLANNING}
-    ),
+    StrategyTag.STABILITY: frozenset({TaskLifecycleState.WAITING_DEPS, TaskLifecycleState.STALLED}),
+    StrategyTag.RIGOR: frozenset({TaskLifecycleState.VERIFYING, TaskLifecycleState.REPLANNING}),
     StrategyTag.LEARNING: frozenset(
         {
             TaskLifecycleState.DONE,
@@ -640,9 +627,7 @@ def apply_rollback_to(task: TaskState, rule_id: str) -> ReasoningPhase:
     return target
 
 
-def advance_guarded(
-    task: TaskState, target: ReasoningPhase, ctx: dict | None = None
-) -> None:
+def advance_guarded(task: TaskState, target: ReasoningPhase, ctx: dict | None = None) -> None:
     """守卫推进一体化入口：推进门守卫 → 合法迁移（含生命周期同步）→ 语义校验。
 
     供推理循环在真实推进点选用；ctx 仅携带门守卫所需上下文

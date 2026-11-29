@@ -127,9 +127,18 @@ def _make_runtime(*, org: _Org | None = None) -> MagicMock:
 
 
 def _make_service(*, supervisor: _SleepForeverSupervisor) -> OrgCommandService:
-    def _factory(*, org_id: str, command_id: str, root_node_id: str, task: str,
-                 executor: Any = None, brain: Any = None, stream: Any = None,
-                 checkpointer: Any = None, cancel_token: Any = None) -> Any:
+    def _factory(
+        *,
+        org_id: str,
+        command_id: str,
+        root_node_id: str,
+        task: str,
+        executor: Any = None,
+        brain: Any = None,
+        stream: Any = None,
+        checkpointer: Any = None,
+        cancel_token: Any = None,
+    ) -> Any:
         return supervisor
 
     return OrgCommandService(_make_runtime(), supervisor_factory=_factory)

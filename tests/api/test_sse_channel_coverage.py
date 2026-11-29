@@ -178,9 +178,7 @@ async def test_event_stream_does_not_emit_synthetic_event_before_bus(
             async for chunk in gen:
                 # Any non-ping yield before the bus emits is a
                 # contract violation.
-                assert chunk.lstrip().startswith(":"), (
-                    "Unexpected pre-bus chunk: " f"{chunk!r}"
-                )
+                assert chunk.lstrip().startswith(":"), f"Unexpected pre-bus chunk: {chunk!r}"
         finally:
             disc_task.cancel()
             try:
@@ -227,12 +225,8 @@ async def test_event_stream_forwards_every_non_debug_standard_channel(
             chunk = await asyncio.wait_for(gen.__anext__(), timeout=1.0)
             # Each chunk is a complete SSE event ending with "\n\n".
             lines = chunk.split("\n")
-            event_line = next(
-                (line for line in lines if line.startswith("event:")), ""
-            )
-            data_line = next(
-                (line for line in lines if line.startswith("data:")), ""
-            )
+            event_line = next((line for line in lines if line.startswith("event:")), "")
+            data_line = next((line for line in lines if line.startswith("data:")), "")
             assert event_line, f"missing event: line in {chunk!r}"
             assert data_line, f"missing data: line in {chunk!r}"
             channel = event_line[len("event:") :].strip()

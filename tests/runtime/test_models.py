@@ -183,8 +183,9 @@ def test_defaults_spec_default_channels_match_adr_0006() -> None:
 
 
 def test_defaults_spec_round_trip() -> None:
-    d = DefaultsSpec(max_turns=42, max_stalls=5, suspect_secs=120,
-                     stream_channels=("values", "updates"))
+    d = DefaultsSpec(
+        max_turns=42, max_stalls=5, suspect_secs=120, stream_channels=("values", "updates")
+    )
     rebuilt = DefaultsSpec.from_jsonable(d.to_jsonable())
     assert rebuilt == d
 
@@ -292,7 +293,5 @@ def test_node_v2_rejects_unknown_type() -> None:
 
 
 def test_edge_kind_defaults_when_absent() -> None:
-    edge = EdgeV2.from_jsonable(
-        {"id": "edge_x", "org_id": "org_y", "src": "a", "dst": "b"}
-    )
+    edge = EdgeV2.from_jsonable({"id": "edge_x", "org_id": "org_y", "src": "a", "dst": "b"})
     assert edge.kind == EdgeKind.HIERARCHY

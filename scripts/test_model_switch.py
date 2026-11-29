@@ -10,8 +10,8 @@
 
 import asyncio
 import sys
-from pathlib import Path
 from datetime import datetime, timedelta
+from pathlib import Path
 
 # 确保项目在 path 中
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
@@ -56,7 +56,7 @@ def test_llm_client():
     print("LLMClient Override 机制测试")
     print("=" * 60)
 
-    from openkitsune.llm.client import LLMClient, EndpointOverride, ModelInfo
+    from openkitsune.llm.client import EndpointOverride, LLMClient
     from openkitsune.llm.types import EndpointConfig
 
     result = TestResult()
@@ -189,8 +189,8 @@ def test_tool_context_detection():
         EndpointConfig,
         Message,
         TextBlock,
-        ToolUseBlock,
         ToolResultBlock,
+        ToolUseBlock,
     )
 
     result = TestResult()
@@ -477,7 +477,6 @@ async def test_brain():
 
         # 单独导入 Brain（避免循环导入问题）
         from openkitsune.llm.client import LLMClient
-        from openkitsune.config import settings
 
         # 使用 LLMClient 直接测试，不经过 Brain（避免 agent.py 导入问题）
         client = LLMClient(config_path=config_path)

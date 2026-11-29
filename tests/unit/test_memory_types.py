@@ -150,13 +150,13 @@ class TestActionNode:
 
     def test_to_dict(self):
         n = ActionNode(
-            tool_name="run_shell",
+            tool_name="bash_start",
             key_params={"command": "ls -la"},
             success=False,
             error_message="permission denied",
         )
         d = n.to_dict()
-        assert d["tool_name"] == "run_shell"
+        assert d["tool_name"] == "bash_start"
         assert d["success"] is False
         assert d["error_message"] == "permission denied"
 

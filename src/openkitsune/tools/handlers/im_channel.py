@@ -638,10 +638,7 @@ class IMChannelHandler:
                 conversation_id = ""
             file_url = f"/api/files?path={urllib.parse.quote(abs_path, safe='')}"
             if conversation_id:
-                file_url += (
-                    "&conversation_id="
-                    + urllib.parse.quote(conversation_id, safe="")
-                )
+                file_url += "&conversation_id=" + urllib.parse.quote(conversation_id, safe="")
             size = resolved.stat().st_size
 
             receipts.append(

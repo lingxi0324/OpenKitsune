@@ -569,11 +569,13 @@ class TestThinkingIndicator:
             },
         }
 
-        with patch.object(adapter, "_emit_message", new_callable=AsyncMock):
-            with patch("openkitsune.config.settings") as mock_settings:
-                mock_settings.wework_ws_thinking_indicator = True
-                await adapter._route_frame(frame)
-                await asyncio.sleep(0.1)
+        with (
+            patch.object(adapter, "_emit_message", new_callable=AsyncMock),
+            patch("openkitsune.config.settings") as mock_settings,
+        ):
+            mock_settings.wework_ws_thinking_indicator = True
+            await adapter._route_frame(frame)
+            await asyncio.sleep(0.1)
 
         await ack_task
 
@@ -611,11 +613,13 @@ class TestThinkingIndicator:
             },
         }
 
-        with patch.object(adapter, "_emit_message", new_callable=AsyncMock):
-            with patch("openkitsune.config.settings") as mock_settings:
-                mock_settings.wework_ws_thinking_indicator = False
-                await adapter._route_frame(frame)
-                await asyncio.sleep(0.1)
+        with (
+            patch.object(adapter, "_emit_message", new_callable=AsyncMock),
+            patch("openkitsune.config.settings") as mock_settings,
+        ):
+            mock_settings.wework_ws_thinking_indicator = False
+            await adapter._route_frame(frame)
+            await asyncio.sleep(0.1)
 
         assert len(sent_frames) == 0
         assert "req_think_2" not in adapter._pre_streams
@@ -644,11 +648,13 @@ class TestThinkingIndicator:
             },
         }
 
-        with patch.object(adapter, "_emit_message", new_callable=AsyncMock) as emit_message:
-            with patch("openkitsune.config.settings") as mock_settings:
-                mock_settings.wework_ws_thinking_indicator = True
-                await adapter._route_frame(frame)
-                await asyncio.sleep(0.1)
+        with (
+            patch.object(adapter, "_emit_message", new_callable=AsyncMock) as emit_message,
+            patch("openkitsune.config.settings") as mock_settings,
+        ):
+            mock_settings.wework_ws_thinking_indicator = True
+            await adapter._route_frame(frame)
+            await asyncio.sleep(0.1)
 
         emit_message.assert_awaited_once()
         assert len(sent_frames) == 0

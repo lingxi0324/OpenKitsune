@@ -23,9 +23,7 @@ from openkitsune.runtime.stream import StreamBus
 from .test_nodes_base import _StreamCollector
 
 
-def _make_ctx(
-    *, cancel: CancellationToken | None = None
-) -> tuple[StreamBus, NodeContext]:
+def _make_ctx(*, cancel: CancellationToken | None = None) -> tuple[StreamBus, NodeContext]:
     stream = StreamBus()
     return stream, NodeContext(
         node_id="llm-1",
@@ -214,9 +212,7 @@ async def test_brain_requesting_tool_without_runner_gets_clean_rejection() -> No
 @pytest.mark.asyncio
 async def test_brain_loop_terminated_when_max_tool_calls_exceeded() -> None:
     async def brain(prompt: BrainPrompt) -> BrainResponse:
-        return BrainResponse(
-            tool_call=ToolCallRequest(tool_name="loop", arguments={})
-        )
+        return BrainResponse(tool_call=ToolCallRequest(tool_name="loop", arguments={}))
 
     async def runner(inv: ToolInvocation) -> ToolResult:
         return ToolResult(success=True, output="more")
@@ -251,9 +247,7 @@ async def test_cancel_between_brain_calls_returns_failure() -> None:
         nonlocal calls
         calls += 1
         if calls == 1:
-            return BrainResponse(
-                tool_call=ToolCallRequest(tool_name="t", arguments={})
-            )
+            return BrainResponse(tool_call=ToolCallRequest(tool_name="t", arguments={}))
         raise AssertionError("should have been cancelled")
 
     async def runner(inv: ToolInvocation) -> ToolResult:

@@ -481,8 +481,10 @@ def _extract_owned_sections(content: str, target: str) -> list[str]:
     in_code_block = False
 
     def _is_table_header(cells: list[str]) -> bool:
-        return not cells or cells[0] in ("尾", "序号", "#") or any(
-            c.startswith("-") or c.startswith(":") for c in cells[:2]
+        return (
+            not cells
+            or cells[0] in ("尾", "序号", "#")
+            or any(c.startswith("-") or c.startswith(":") for c in cells[:2])
         )
 
     for raw in content.splitlines():
@@ -594,7 +596,6 @@ def _normalize_compiled_lines(content: str, target: str) -> list[str]:
             seen.add(key)
             normalized.append(line)
     return normalized
-
 
 
 def _enforce_token_limit(text: str, max_tokens: int) -> str:

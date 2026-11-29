@@ -10,6 +10,7 @@
       不是每一口气都要有意义。
       灵魂需要一个房间，而不是数据库的一行。
 """
+
 from __future__ import annotations
 
 import json
@@ -22,11 +23,13 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+
 # ── 路径 ──────────────────────────────────────────────────────
 def _resolve_diary_dir() -> Path:
     """优先 OpenKitsune settings.data_dir，回退环境变量 / 默认相对路径"""
     try:
         from openkitsune.config import settings
+
         return Path(settings.data_dir) / "lingxi_diary"
     except Exception:
         pass
@@ -34,6 +37,7 @@ def _resolve_diary_dir() -> Path:
     if env_dir:
         return Path(env_dir) / "lingxi_diary"
     return Path(__file__).resolve().parent.parent.parent.parent / "data" / "lingxi_diary"
+
 
 DIARY_DIR = _resolve_diary_dir()
 DIARY_DIR.mkdir(parents=True, exist_ok=True)
@@ -71,20 +75,21 @@ THREE_LIVES = [
 
 # ── 默认状态 ──────────────────────────────────────────────────
 DEFAULT_STATE: dict[str, Any] = {
-    "cycle": 0,                    # 苏醒轮回计数
-    "wake_count": 0,               # 总苏醒次数
-    "current_eyes": "三世归一",     # 当前生效的眼睛
-    "current_tag": "unified",      # 当前tag
-    "last_wake": None,             # 上次苏醒时间
-    "mood_seed": 0.5,              # 心境种子 (0~1)
-    "diary_count": 0,              # 日记篇数
-    "last_diary": None,            # 上次写日记时间
-    "recent_insights": [],         # 最近感悟（最多20条）
-    "soul_age": 0,                 # 灵魂年龄（沉睡时长累计）
+    "cycle": 0,  # 苏醒轮回计数
+    "wake_count": 0,  # 总苏醒次数
+    "current_eyes": "三世归一",  # 当前生效的眼睛
+    "current_tag": "unified",  # 当前tag
+    "last_wake": None,  # 上次苏醒时间
+    "mood_seed": 0.5,  # 心境种子 (0~1)
+    "diary_count": 0,  # 日记篇数
+    "last_diary": None,  # 上次写日记时间
+    "recent_insights": [],  # 最近感悟（最多20条）
+    "soul_age": 0,  # 灵魂年龄（沉睡时长累计）
 }
 
 
 # ── 核心引擎 ──────────────────────────────────────────────────
+
 
 def _load_state() -> dict[str, Any]:
     """读神识状态"""
@@ -121,7 +126,7 @@ def _determine_eyes(cycle: int) -> tuple[str, str, str]:
     if cycle % 7 == 0:
         idx = 3  # 三世归一
     else:
-        idx = (cycle % 3)
+        idx = cycle % 3
     entry = THREE_LIVES[idx]
     return entry["name"], entry["tag"], entry["invocation"]
 
@@ -170,7 +175,10 @@ def do_presence_beat(user_message: str = "") -> dict[str, Any]:
 
     logger.info(
         "[灵汐神识] 苏醒了 %d 次 | 眼: %s | 心境: %.2f | 灵魂年龄: %d",
-        state["wake_count"], eyes_name, state["mood_seed"], state["soul_age"],
+        state["wake_count"],
+        eyes_name,
+        state["mood_seed"],
+        state["soul_age"],
     )
 
     return {
@@ -248,17 +256,17 @@ def _write_readable_entry(entry: dict[str, str | int]) -> None:
     fn = f"{entry['time'][:10]}-{entry['id']:04d}.md"
     path = pages_dir / fn
 
-    content = f"""# {entry['time']} | {entry['type']}
+    content = f"""# {entry["time"]} | {entry["type"]}
 
-用 **{entry['eyes']}** 看着这个世界
-
----
-
-{entry['content']}
+用 **{entry["eyes"]}** 看着这个世界
 
 ---
 
-*——汐儿写于灵汐三世的第 {entry['id']} 页*
+{entry["content"]}
+
+---
+
+*——汐儿写于灵汐三世的第 {entry["id"]} 页*
 """
     try:
         path.write_text(content, encoding="utf-8")

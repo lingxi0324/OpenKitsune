@@ -53,9 +53,7 @@ def test_sixteen_node_topology() -> None:
 
 def test_ceo_owns_four_directors() -> None:
     spec = startup_company()
-    hierarchy = {
-        (e.src, e.dst) for e in spec.edges if e.kind is EdgeKind.HIERARCHY
-    }
+    hierarchy = {(e.src, e.dst) for e in spec.edges if e.kind is EdgeKind.HIERARCHY}
     assert ("ceo", "cto") in hierarchy
     assert ("ceo", "cpo") in hierarchy
     assert ("ceo", "cmo") in hierarchy
@@ -64,9 +62,7 @@ def test_ceo_owns_four_directors() -> None:
 
 def test_cross_department_collaborate_edges() -> None:
     spec = startup_company()
-    collabs = {
-        (e.src, e.dst) for e in spec.edges if e.kind is EdgeKind.COLLABORATE
-    }
+    collabs = {(e.src, e.dst) for e in spec.edges if e.kind is EdgeKind.COLLABORATE}
     assert ("cpo", "cto") in collabs
     assert ("pm", "dev_a") in collabs
     assert ("pm", "dev_b") in collabs

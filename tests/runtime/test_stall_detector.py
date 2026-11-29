@@ -130,8 +130,8 @@ def test_real_progress_regens_stall_counter() -> None:
 def test_regen_clamps_to_zero() -> None:
     d = StallDetector(max_stalls=3)
     d.evaluate(_ledger(progress=False))  # n_stalls=1
-    d.evaluate(_ledger(progress=True))   # regen back to 0
-    d.evaluate(_ledger(progress=True))   # already 0
+    d.evaluate(_ledger(progress=True))  # regen back to 0
+    d.evaluate(_ledger(progress=True))  # already 0
     assert d.n_stalls == 0
 
 

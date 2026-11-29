@@ -202,11 +202,16 @@ class TestProtectedAPIAuth:
 
 class TestLoginFlow:
     async def test_login_with_wrong_password(self, remote_client):
-        resp = await remote_client.post(
-            "/api/auth/login",
-            json={"password": "wrong-password"},
-        )
+        # A failed login is intentionally logged at WARNING level for audit
+        # purposes. Intercept the logger here so the expected security log
+        # does not leak into the test console, and assert it was emitted.
+        with patch("openkitsune.api.routes.auth.logger.warning") as warning:
+            resp = await remote_client.post(
+                "/api/auth/login",
+                json={"password": "wrong-password"},
+            )
         assert resp.status_code == 401
+        warning.assert_called_once_with("Failed login attempt from %s", "203.0.113.1")
 
     async def test_login_and_access_protected_api(self, remote_client):
         login_resp = await remote_client.post(

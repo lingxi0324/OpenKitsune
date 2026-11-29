@@ -182,9 +182,7 @@ def query_activity(request: Request, org_id: str) -> dict[str, Any]:
         return {"items": [], "count": 0}
     qp = request.query_params
     limit = max(1, min(_safe_int(qp.get("limit"), 100), 500))
-    events = es.query(
-        since=qp.get("since"), command_id=qp.get("command_id"), limit=limit
-    ) or []
+    events = es.query(since=qp.get("since"), command_id=qp.get("command_id"), limit=limit) or []
     return {"items": events, "count": len(events)}
 
 

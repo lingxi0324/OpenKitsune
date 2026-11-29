@@ -155,6 +155,7 @@ def tokenize_mixed(text: str) -> list[str]:
 # 声明指纹（Rust fact_fingerprint）
 # ---------------------------------------------------------------------------
 
+
 def normalize_claim(text: str) -> str:
     """归一化声明文本：去首尾空白、折叠内部空白、转小写（保留标点）。"""
     out: list[str] = []
@@ -183,6 +184,7 @@ def claim_fingerprint(text: str) -> str:
 # ---------------------------------------------------------------------------
 # TTL 解析
 # ---------------------------------------------------------------------------
+
 
 def parse_ttl(ttl: str | None, now: int | None = None) -> int | None:
     """解析 TTL：时长简写（``45m``/``12h``/``30d``/``7w``/``1y``，也支持裸秒数）。
@@ -236,6 +238,7 @@ def _epoch_now() -> int:
 # 问题相关性（Rust scoreFactCandidates）
 # ---------------------------------------------------------------------------
 
+
 def term_share(question: str, fact: str) -> float:
     """问题与事实的整词共享比。
 
@@ -260,7 +263,9 @@ def is_dated_fact(valid_from: int | None, created_at: int) -> bool:
     return abs(valid_from - created_at) > DATED_MIN_SECS
 
 
-def score_question(cosine: float, share: float, dated: bool, dated_bonus: float = DATED_BONUS) -> float:
+def score_question(
+    cosine: float, share: float, dated: bool, dated_bonus: float = DATED_BONUS
+) -> float:
     """问题相关性总分：cosine + term_share + （dated ? 0.1 : 0）。"""
     return cosine + share + (dated_bonus if dated else 0.0)
 
@@ -279,6 +284,7 @@ def admitted_facts_arm(
 # ---------------------------------------------------------------------------
 # 去重/接替决策（Rust remember 状态机）
 # ---------------------------------------------------------------------------
+
 
 class DedupDecision(Enum):
     """去重/接替决策结果。"""
@@ -352,9 +358,11 @@ def dedup_decision(
         return SupersedeTarget(best_supersede[0].id)
     return DedupDecision.INSERT
 
+
 # ---------------------------------------------------------------------------
 # 核心记忆预算（Rust memory.core.max_chars）
 # ---------------------------------------------------------------------------
+
 
 @dataclass(frozen=True)
 class CoreRow:
@@ -419,6 +427,7 @@ def looks_like_instruction(text: str) -> bool:
 # ---------------------------------------------------------------------------
 # 事实层 / 信任层级
 # ---------------------------------------------------------------------------
+
 
 def is_fact_kind(kind: str) -> bool:
     """记忆条目是否属于事实层（kind 白名单）。"""

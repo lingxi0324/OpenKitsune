@@ -59,15 +59,15 @@ class TestKnownErrorEarlyTerminate:
         assert intervention.level == InterventionLevel.TERMINATE
         assert intervention.should_inject_prompt is True
 
-    def test_run_shell_missing_command_pattern_recognized(self):
+    def test_bash_start_missing_command_pattern_recognized(self):
         sup = RuntimeSupervisor()
         for i in range(3):
             sup.record_tool_call(
-                tool_name="run_shell",
+                tool_name="bash_start",
                 params={},
                 success=False,
                 iteration=i,
-                result_text="❌ run_shell 缺少必要参数 'command'。",
+                result_text="❌ bash_start 缺少必要参数 'command'。",
             )
         intervention = sup._check_tool_thrashing(0)
         assert intervention is not None

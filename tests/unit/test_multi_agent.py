@@ -1034,7 +1034,7 @@ class TestAgentOrchestrator:
 
         confirm_event = {
             "type": "security_confirm",
-            "tool": "run_shell",
+            "tool": "bash_start",
             "id": "confirm-feishu-1",
             "reason": "test",
             "options": ["allow_once", "deny"],
@@ -1094,7 +1094,7 @@ class TestAgentOrchestrator:
             yield {
                 "type": "security_confirm",
                 "source": "policy_v2",
-                "tool": "run_shell",
+                "tool": "bash_start",
                 "args": {"command": "echo ok"},
                 "id": "confirm-1",
                 "confirm_id": "confirm-1",

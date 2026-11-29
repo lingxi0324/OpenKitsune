@@ -117,7 +117,9 @@ metadata:
 
 
 def test_skill_runtime_registry_tracks_loaded_and_pending_update(monkeypatch, tmp_path):
-    monkeypatch.setattr("openkitsune.skills.runtime_registry._get_openkitsune_root", lambda: tmp_path)
+    monkeypatch.setattr(
+        "openkitsune.skills.runtime_registry._get_openkitsune_root", lambda: tmp_path
+    )
 
     mark_skill_loaded(
         "data-skill",
@@ -136,7 +138,9 @@ def test_skill_runtime_registry_tracks_loaded_and_pending_update(monkeypatch, tm
 
 
 def test_skill_runtime_registry_batches_loaded_records(monkeypatch, tmp_path):
-    monkeypatch.setattr("openkitsune.skills.runtime_registry._get_openkitsune_root", lambda: tmp_path)
+    monkeypatch.setattr(
+        "openkitsune.skills.runtime_registry._get_openkitsune_root", lambda: tmp_path
+    )
 
     mark_skill_loaded(
         "existing-skill",
@@ -180,7 +184,7 @@ def test_tool_experience_redacts_secrets(tmp_path):
     tracker = ToolExperienceTracker(tmp_path / "tool_experience.jsonl")
 
     tracker.record(
-        tool_name="run_shell",
+        tool_name="bash_start",
         agent_profile_id="writer",
         env_scope="agent",
         success=False,

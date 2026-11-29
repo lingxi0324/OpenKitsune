@@ -71,7 +71,7 @@ def test_zh_acknowledgement_permission_passthrough():
 
 def test_zh_acknowledgement_error_passthrough():
     out = _check_tool_failure_acknowledgement(
-        "调用过程中出现错误", [_tr("run_shell", is_error=True)]
+        "调用过程中出现错误", [_tr("bash_start", is_error=True)]
     )
     assert out is None
 
@@ -88,7 +88,7 @@ def test_en_acknowledgement_failed_passthrough():
 
 def test_en_acknowledgement_error_passthrough():
     out = _check_tool_failure_acknowledgement(
-        "Encountered an error during execution.", [_tr("run_shell", is_error=True)]
+        "Encountered an error during execution.", [_tr("bash_start", is_error=True)]
     )
     assert out is None
 
@@ -124,14 +124,14 @@ def test_optimistic_prose_with_multiple_failures_triggers_banner():
     results = [
         _tr("write_file", is_error=True),
         _tr("write_file", is_error=True),  # 同名再失败一次
-        _tr("run_shell", is_error=True),
+        _tr("bash_start", is_error=True),
     ]
     out = _check_tool_failure_acknowledgement(text, results)
     assert out is not None
     # 同名工具最终态汇总为 1 个，与 _successful_tool_names 对偶
     assert "2 个工具调用以失败告终" in out
     assert out.count("write_file") == 1
-    assert "run_shell" in out
+    assert "bash_start" in out
 
 
 def test_banner_truncates_summary_to_5_tools():
@@ -213,13 +213,13 @@ def test_two_tools_one_recovers_one_remains_failed():
     results = [
         _tr("write_file", is_error=True),
         _tr("write_file", is_error=False),  # 重试成功
-        _tr("run_shell", is_error=True),
-        _tr("run_shell", is_error=True),  # 仍失败
+        _tr("bash_start", is_error=True),
+        _tr("bash_start", is_error=True),  # 仍失败
     ]
     out = _check_tool_failure_acknowledgement(text, results)
     assert out is not None
     assert "1 个工具调用以失败告终" in out
-    assert "run_shell" in out
+    assert "bash_start" in out
     assert "write_file" not in out
 
 

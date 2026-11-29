@@ -77,7 +77,13 @@ async def test_installation_proof_never_exports_account_tokens(monkeypatch):
 
 async def test_prepare_and_confirm_get_fresh_proofs_and_start_only_once(tmp_path, monkeypatch):
     manager = MarketplaceInstallManager(tmp_path)
-    manager._inspect = AsyncMock(return_value={"install_action": "install", "_installation_snapshot": "unchanged", "_installation_scope": "test"})
+    manager._inspect = AsyncMock(
+        return_value={
+            "install_action": "install",
+            "_installation_snapshot": "unchanged",
+            "_installation_scope": "test",
+        }
+    )
     request = request_with_account()
     actions = []
 
@@ -94,7 +100,9 @@ async def test_prepare_and_confirm_get_fresh_proofs_and_start_only_once(tmp_path
     transport(monkeypatch, handle)
     manager._run = AsyncMock()
     first = await manager.prepare(TOKEN, ENDPOINT, account=request.app.state.account_oidc_manager)
-    assert first == await manager.prepare(TOKEN, ENDPOINT, account=request.app.state.account_oidc_manager)
+    assert first == await manager.prepare(
+        TOKEN, ENDPOINT, account=request.app.state.account_oidc_manager
+    )
     assert "token" not in first and "download_url" not in first
     assert "scoped-proof" not in (manager.jobs_dir / "job-one.json").read_text()
     await manager.confirm(first["id"], request, account=request.app.state.account_oidc_manager)
@@ -108,7 +116,13 @@ async def test_prepare_and_confirm_get_fresh_proofs_and_start_only_once(tmp_path
 
 async def test_account_switch_after_preview_cannot_start_installation(tmp_path, monkeypatch):
     manager = MarketplaceInstallManager(tmp_path)
-    manager._inspect = AsyncMock(return_value={"install_action": "install", "_installation_snapshot": "unchanged", "_installation_scope": "test"})
+    manager._inspect = AsyncMock(
+        return_value={
+            "install_action": "install",
+            "_installation_snapshot": "unchanged",
+            "_installation_scope": "test",
+        }
+    )
     request = request_with_account()
 
     def handle(req):
@@ -135,19 +149,35 @@ async def test_account_switch_after_preview_cannot_start_installation(tmp_path, 
 )
 async def test_authorization_errors_remain_actionable(tmp_path, monkeypatch, status, code):
     manager = MarketplaceInstallManager(tmp_path)
-    manager._inspect = AsyncMock(return_value={"install_action": "install", "_installation_snapshot": "unchanged", "_installation_scope": "test"})
+    manager._inspect = AsyncMock(
+        return_value={
+            "install_action": "install",
+            "_installation_snapshot": "unchanged",
+            "_installation_scope": "test",
+        }
+    )
     transport(monkeypatch, lambda req: httpx.Response(status, json={"error": "denied"}))
     with pytest.raises(MarketplaceInstallError, match=code):
-        await manager.prepare(TOKEN, ENDPOINT, account=request_with_account().app.state.account_oidc_manager)
+        await manager.prepare(
+            TOKEN, ENDPOINT, account=request_with_account().app.state.account_oidc_manager
+        )
     assert not manager._jobs
 
 
 async def test_no_account_and_untrusted_source_never_receive_proof(tmp_path, monkeypatch):
     manager = MarketplaceInstallManager(tmp_path)
-    manager._inspect = AsyncMock(return_value={"install_action": "install", "_installation_snapshot": "unchanged", "_installation_scope": "test"})
+    manager._inspect = AsyncMock(
+        return_value={
+            "install_action": "install",
+            "_installation_snapshot": "unchanged",
+            "_installation_scope": "test",
+        }
+    )
     request = request_with_account()
     with pytest.raises(MarketplaceInstallError, match="marketplace_endpoint_invalid"):
-        await manager.prepare(TOKEN, "https://untrusted.example", account=request.app.state.account_oidc_manager)
+        await manager.prepare(
+            TOKEN, "https://untrusted.example", account=request.app.state.account_oidc_manager
+        )
     request.app.state.account_oidc_manager.marketplace_install_proof.assert_not_called()
     request.app.state.account_oidc_manager = None
     with pytest.raises(MarketplaceInstallError, match="marketplace_account_required"):

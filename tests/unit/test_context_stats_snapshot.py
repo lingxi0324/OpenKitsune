@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from openkitsune.api.routes.chat import _should_replace_context_usage
+from openkitsune.api.routes.chat_session_context import _should_replace_context_usage
 from openkitsune.core.context_stats import (
     get_context_snapshot,
     merge_context_snapshot_into_usage,

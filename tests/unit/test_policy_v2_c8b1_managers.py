@@ -110,7 +110,7 @@ class TestUserAllowlistManager:
             commands=[{"pattern": "npm install*", "needs_sandbox": False}]
         )
         m = UserAllowlistManager(cfg)
-        entry = m.match("run_shell", {"command": "npm install react"})
+        entry = m.match("bash_start", {"command": "npm install react"})
         assert entry is not None
         assert entry["pattern"] == "npm install*"
 
@@ -118,7 +118,7 @@ class TestUserAllowlistManager:
         cfg.user_allowlist = UserAllowlistConfig(commands=[{"pattern": "pip install*"}])
         m = UserAllowlistManager(cfg)
         entry = m.match(
-            "run_shell",
+            "bash_start",
             {"command": '"C:/Python/python.exe" -m pip install requests'},
         )
         assert entry is not None  # semantic match via _command_to_pattern
@@ -133,26 +133,26 @@ class TestUserAllowlistManager:
     def test_match_no_hit_returns_none(self, cfg: PolicyConfigV2) -> None:
         m = UserAllowlistManager(cfg)
         assert m.match("write_file", {"path": "/x"}) is None
-        assert m.match("run_shell", {"command": "ls"}) is None
+        assert m.match("bash_start", {"command": "ls"}) is None
 
     def test_match_empty_pattern_skipped(self, cfg: PolicyConfigV2) -> None:
         cfg.user_allowlist = UserAllowlistConfig(commands=[{"pattern": "", "needs_sandbox": False}])
         m = UserAllowlistManager(cfg)
-        assert m.match("run_shell", {"command": "ls"}) is None
+        assert m.match("bash_start", {"command": "ls"}) is None
 
     def test_match_command_field_missing(self, cfg: PolicyConfigV2) -> None:
         cfg.user_allowlist = UserAllowlistConfig(commands=[{"pattern": "npm*"}])
         m = UserAllowlistManager(cfg)
         # No command in params → falls through to tools branch (also empty).
-        assert m.match("run_shell", {}) is None
+        assert m.match("bash_start", {}) is None
 
     def test_add_entry_command_persists_pattern(self, cfg: PolicyConfigV2) -> None:
         m = UserAllowlistManager(cfg)
-        entry = m.add_entry("run_shell", {"command": "git push"}, needs_sandbox=False)
+        entry = m.add_entry("bash_start", {"command": "git push"}, needs_sandbox=False)
         assert entry["pattern"] == "git push*"
         assert entry["needs_sandbox"] is False
         assert "added_at" in entry
-        assert m.match("run_shell", {"command": "git push origin"}) is not None
+        assert m.match("bash_start", {"command": "git push origin"}) is not None
 
     def test_add_entry_tool_persists_name(self, cfg: PolicyConfigV2) -> None:
         m = UserAllowlistManager(cfg)
@@ -166,7 +166,7 @@ class TestUserAllowlistManager:
         entry = m.add_raw_entry("command", {"pattern": "custom*", "added_at": "2025-01-01"})
         # added_at preserved (not overridden with current time)
         assert entry["added_at"] == "2025-01-01"
-        assert m.match("run_shell", {"command": "custom thing"}) is not None
+        assert m.match("bash_start", {"command": "custom thing"}) is not None
 
     def test_remove_entry(self, cfg: PolicyConfigV2) -> None:
         m = UserAllowlistManager(cfg)
@@ -189,7 +189,7 @@ class TestUserAllowlistManager:
         yaml_path = tmp_path / "POLICIES.yaml"
         yaml_path.write_text("security: {}\n", encoding="utf-8")
         m = UserAllowlistManager(cfg)
-        m.add_entry("run_shell", {"command": "git status"})
+        m.add_entry("bash_start", {"command": "git status"})
         ok = m.save_to_yaml(yaml_path)
         assert ok is True
         loaded = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
@@ -212,7 +212,7 @@ class TestUserAllowlistManager:
         m = UserAllowlistManager(cfg)
         new_ua = UserAllowlistConfig(commands=[{"pattern": "after_replace*"}])
         m.replace_config(new_ua)
-        assert m.match("run_shell", {"command": "after_replace foo"}) is not None
+        assert m.match("bash_start", {"command": "after_replace foo"}) is not None
 
 
 # =============================================================================
@@ -419,11 +419,11 @@ class TestEngineStep9UserAllowlist:
     def test_persistent_command_allowlist_relaxes_confirm(
         self, engine: PolicyEngineV2, ctx: PolicyContext
     ) -> None:
-        engine.user_allowlist.add_entry("run_shell", {"command": "git status"})
-        # run_shell with risky-ish command would normally CONFIRM under DEFAULT mode;
+        engine.user_allowlist.add_entry("bash_start", {"command": "git status"})
+        # bash_start with risky-ish command would normally CONFIRM under DEFAULT mode;
         # allowlist should relax to ALLOW.
         d = engine.evaluate_tool_call(
-            ToolCallEvent(tool="run_shell", params={"command": "git status -sb"}),
+            ToolCallEvent(tool="bash_start", params={"command": "git status -sb"}),
             ctx,
         )
         assert d.action == DecisionAction.ALLOW

@@ -307,7 +307,7 @@ class TestMessageGatewayBroadcast:
 
         await gateway._handle_im_security_confirm(
             session,
-            {"tool": "run_shell", "id": "confirm-1", "reason": "needs confirmation"},
+            {"tool": "bash_start", "id": "confirm-1", "reason": "needs confirmation"},
             adapter=MagicMock(),
             message=message,
         )
@@ -380,7 +380,7 @@ class TestMessageGatewayBroadcast:
             session,
             {
                 "type": "security_confirm",
-                "tool": "run_shell",
+                "tool": "bash_start",
                 "id": "confirm-feishu-1",
                 "reason": "needs confirmation",
                 "options": ["allow_once", "deny"],
@@ -606,9 +606,7 @@ class TestMessageGatewayDesktopMirror:
         )
 
         assert len(mirror.context.messages) == 2
-        assert mirror.context.messages[-1]["artifacts"][0]["path"] == str(
-            second_image.resolve()
-        )
+        assert mirror.context.messages[-1]["artifacts"][0]["path"] == str(second_image.resolve())
 
     def test_desktop_mirror_splits_same_chat_by_bot_instance(self, tmp_path):
         session_manager = SessionManager(storage_path=tmp_path / "sessions")

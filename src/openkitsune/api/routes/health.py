@@ -658,8 +658,10 @@ async def cache_targets(request: Request):
                     titles[conversation_id] = ""
                     if session_manager is not None:
                         session = session_manager.get_session(
-                            channel="desktop", chat_id=conversation_id,
-                            user_id="desktop_user", create_if_missing=False,
+                            channel="desktop",
+                            chat_id=conversation_id,
+                            user_id="desktop_user",
+                            create_if_missing=False,
                         ) or session_manager.get_session_by_id(conversation_id)
                         if session is not None:
                             titles[conversation_id] = _session_list_item(session)["title"]

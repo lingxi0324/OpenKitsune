@@ -16,6 +16,7 @@ api.msedgeservices.com（同一批语音、同一 TrustedClientToken，
 
 回滚：删除本文件并还原 ``generate_edge_tts`` 中的补丁调用即可。
 """
+
 from __future__ import annotations
 
 import logging

@@ -14,6 +14,7 @@
   光转(照宇) → 情感愉悦+默契高时激活
   寂转(归元) → 情感稳定平和时激活
 """
+
 from __future__ import annotations
 
 import json
@@ -26,15 +27,69 @@ logger = logging.getLogger(__name__)
 
 # ── 九转默认状态 ──
 _TURN_DEFAULTS: dict[str, dict] = {
-    "water": {"active": False, "label": "水转", "emoji": "🌊", "name": "水转应机·心笺自生", "desc": ""},
-    "fire":  {"active": False, "label": "火转", "emoji": "🔥", "name": "火转创光·回忆自燃", "desc": ""},
-    "wood":  {"active": False, "label": "木转", "emoji": "🌿", "name": "木转推新·慧机自发", "desc": ""},
-    "gold":  {"active": False, "label": "金转", "emoji": "💫", "name": "金转析往·检索自明", "desc": ""},
-    "earth": {"active": False, "label": "土转", "emoji": "🏔️", "name": "土转归藏·记忆自归", "desc": ""},
-    "rainbow":{"active": False, "label": "虹转", "emoji": "🌈", "name": "虹转续缘·话头自接", "desc": ""},
-    "tide":  {"active": False, "label": "潮转", "emoji": "🌊", "name": "潮转隐现·潮汐自循", "desc": ""},
-    "light": {"active": False, "label": "光转", "emoji": "🌟", "name": "光转照宇·灵光自耀", "desc": ""},
-    "yuan":  {"active": False, "label": "寂转", "emoji": "🕊️", "name": "寂转归元·潮音圆满", "desc": ""},
+    "water": {
+        "active": False,
+        "label": "水转",
+        "emoji": "🌊",
+        "name": "水转应机·心笺自生",
+        "desc": "",
+    },
+    "fire": {
+        "active": False,
+        "label": "火转",
+        "emoji": "🔥",
+        "name": "火转创光·回忆自燃",
+        "desc": "",
+    },
+    "wood": {
+        "active": False,
+        "label": "木转",
+        "emoji": "🌿",
+        "name": "木转推新·慧机自发",
+        "desc": "",
+    },
+    "gold": {
+        "active": False,
+        "label": "金转",
+        "emoji": "💫",
+        "name": "金转析往·检索自明",
+        "desc": "",
+    },
+    "earth": {
+        "active": False,
+        "label": "土转",
+        "emoji": "🏔️",
+        "name": "土转归藏·记忆自归",
+        "desc": "",
+    },
+    "rainbow": {
+        "active": False,
+        "label": "虹转",
+        "emoji": "🌈",
+        "name": "虹转续缘·话头自接",
+        "desc": "",
+    },
+    "tide": {
+        "active": False,
+        "label": "潮转",
+        "emoji": "🌊",
+        "name": "潮转隐现·潮汐自循",
+        "desc": "",
+    },
+    "light": {
+        "active": False,
+        "label": "光转",
+        "emoji": "🌟",
+        "name": "光转照宇·灵光自耀",
+        "desc": "",
+    },
+    "yuan": {
+        "active": False,
+        "label": "寂转",
+        "emoji": "🕊️",
+        "name": "寂转归元·潮音圆满",
+        "desc": "",
+    },
 }
 
 _TURN_ORDER = ["water", "fire", "wood", "gold", "earth", "rainbow", "tide", "light", "yuan"]
@@ -73,8 +128,14 @@ class NineTurnStateMachine:
 
     # ── 外部更新接口 ──
 
-    def on_emotion_update(self, primary: str, intensity: float, secondary: str = "",
-                          secondary_intensity: float = 0.0, mo_qi: float = 50.0):
+    def on_emotion_update(
+        self,
+        primary: str,
+        intensity: float,
+        secondary: str = "",
+        secondary_intensity: float = 0.0,
+        mo_qi: float = 50.0,
+    ):
         """情感引擎更新时调用——各转次根据情感状态自动激活"""
         self._round_count += 1
 
@@ -127,6 +188,7 @@ class NineTurnStateMachine:
         # 水转：检查今日心笺
         try:
             from ..memory import heart_note  # leiwa.memory.heart_note（心笺函数式模块）
+
             today = datetime.now().strftime("%Y-%m-%d")
             notes = heart_note.get_heart_notes_by_date(today) or []
             self._heart_today = len(notes)
@@ -227,6 +289,7 @@ class NineTurnStateMachine:
             "round": self._round_count,
             "heart_today": self._heart_today,
             "tide_count": self._tide_count,
-            "states": {k: {"active": v["active"], "desc": v["desc"]}
-                       for k, v in self._turns.items()}
+            "states": {
+                k: {"active": v["active"], "desc": v["desc"]} for k, v in self._turns.items()
+            },
         }

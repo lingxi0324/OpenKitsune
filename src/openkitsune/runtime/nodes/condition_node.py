@@ -91,19 +91,13 @@ class ConditionNode(BaseNode):
             raise ValueError("ConditionNode requires at least one branch")
         for label, target in branches.items():
             if not isinstance(label, str) or not label:
-                raise ValueError(
-                    f"branch label must be a non-empty string, got {label!r}"
-                )
+                raise ValueError(f"branch label must be a non-empty string, got {label!r}")
             if not isinstance(target, str) or not target:
-                raise ValueError(
-                    f"branch target for {label!r} must be a non-empty string"
-                )
+                raise ValueError(f"branch target for {label!r} must be a non-empty string")
         self._predicate = predicate
         self._branches: dict[str, str] = dict(branches)
 
-    async def handle_message(
-        self, ctx: NodeContext, msg: NodeMessage
-    ) -> DelegationResult:
+    async def handle_message(self, ctx: NodeContext, msg: NodeMessage) -> DelegationResult:
         ctx.cancel_token.raise_if_cancelled()
         inputs = self._build_inputs(msg)
         outcome = self._predicate(inputs)
@@ -162,17 +156,13 @@ class ConditionNode(BaseNode):
                 if isinstance(parsed, dict):
                     inputs.update(parsed)
             except json.JSONDecodeError:
-                logger.debug(
-                    "ConditionNode: instruction looked like JSON but failed to parse"
-                )
+                logger.debug("ConditionNode: instruction looked like JSON but failed to parse")
         inputs["text"] = text
         if msg.metadata:
             inputs.update(msg.metadata)
         return inputs
 
-    def _fail(
-        self, msg: NodeMessage, reason: str, extra: Mapping[str, Any]
-    ) -> DelegationResult:
+    def _fail(self, msg: NodeMessage, reason: str, extra: Mapping[str, Any]) -> DelegationResult:
         return DelegationResult(
             success=False,
             speaker=self.node_id,

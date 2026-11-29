@@ -497,9 +497,7 @@ def _coerce_tool_policies(raw: Any) -> dict[str, ToolPolicy]:
             riskgate_scope_raw_params=_coerce_string_tuple(
                 policy.get("riskgate_scope_raw_params"), default=("raw",)
             ),
-            commit_step_name=str(
-                policy.get("commit_step_name") or "tool_commit_requires_riskgate"
-            ),
+            commit_step_name=str(policy.get("commit_step_name") or "tool_commit_requires_riskgate"),
             preview_step_name=str(policy.get("preview_step_name") or "tool_preview"),
             preview_reason=str(policy.get("preview_reason") or "tool preview only"),
             commit_reason=str(

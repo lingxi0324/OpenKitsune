@@ -256,9 +256,7 @@ async def desktop_window_elements(
     try:
         return await asyncio.to_thread(_run)
     except Exception as exc:  # noqa: BLE001
-        logger.error(
-            "[DesktopState] /api/desktop/window/elements failed: %s", exc, exc_info=True
-        )
+        logger.error("[DesktopState] /api/desktop/window/elements failed: %s", exc, exc_info=True)
         return {"ok": False, "errors": [str(exc)]}
 
 
@@ -281,6 +279,103 @@ async def desktop_open(body: OpenTargetBody):
         return await asyncio.to_thread(_run)
     except Exception as exc:  # noqa: BLE001
         logger.error("[DesktopState] /api/desktop/open failed: %s", exc, exc_info=True)
+        return {"ok": False, "errors": [str(exc)]}
+
+
+@router.post("/api/desktop/keyboard")
+async def desktop_keyboard(body: dict):
+    """键盘操作：type_text, hotkey, press, key_down, key_up, release_all, select_all, paste.
+
+    Body fields:
+        action: str - keyboard action type (type_text/hotkey/press/key_down/key_up/release_all/select_all/paste)
+        keys: list[str] - for hotkey (e.g. ["ctrl", "c"])
+        key: str - for press/key_down/key_up (e.g. "enter", "tab")
+        times: int - for press, repeat count (default 1)
+        text: str - for type_text/paste
+    """
+    if not _desktop_available():
+        return {"ok": False, "errors": ["desktop_keyboard is Windows-only"]}
+
+    action = str(body.get("action", "")).strip().lower()
+
+    def _run() -> dict:
+        from openkitsune.tools.desktop.controller import get_controller
+
+        controller = get_controller()
+
+        if action == "hotkey":
+            keys = body.get("keys", [])
+            result = controller.keyboard.hotkey(*[str(k) for k in keys])
+            return {
+                "ok": result.success,
+                "action": "hotkey",
+                "keys": keys,
+                "message": result.message,
+            }
+
+        elif action == "press":
+            key = str(body.get("key", "")).strip().lower()
+            times = int(body.get("times", 1))
+            result = controller.keyboard.press_multiple(key, presses=times)
+            return {
+                "ok": result.success,
+                "action": "press",
+                "key": key,
+                "times": times,
+                "message": result.message,
+            }
+
+        elif action == "key_down":
+            key = str(body.get("key", "")).strip().lower()
+            result = controller.keyboard.key_down(key)
+            return {
+                "ok": result.success,
+                "action": "key_down",
+                "key": key,
+                "message": result.message,
+            }
+
+        elif action == "key_up":
+            key = str(body.get("key", "")).strip().lower()
+            result = controller.keyboard.key_up(key)
+            return {"ok": result.success, "action": "key_up", "key": key, "message": result.message}
+
+        elif action == "release_all":
+            result = controller.keyboard.release_all()
+            return {"ok": result.success, "action": "release_all", "message": result.message}
+
+        elif action == "select_all":
+            result = controller.keyboard.select_all()
+            return {"ok": result.success, "action": "select_all", "message": result.message}
+
+        elif action == "type_text":
+            text = str(body.get("text", "")).strip()
+            result = controller.keyboard.type_text(text)
+            return {
+                "ok": result.success,
+                "action": "type_text",
+                "text_preview": text[:30],
+                "message": result.message,
+            }
+
+        elif action == "paste":
+            text = str(body.get("text", "")).strip()
+            # paste() uses pyautogui.hotkey + clipboard
+            result = controller.keyboard.paste()
+            return {
+                "ok": result.success,
+                "action": "paste",
+                "text_preview": text[:20],
+                "message": result.message,
+            }
+
+        else:
+            return {"ok": False, "error": f"Unsupported action: {action}"}
+
+    try:
+        return await asyncio.to_thread(_run)
+    except Exception as exc:
+        logger.error("[DesktopState] /api/desktop/keyboard failed: %s", exc, exc_info=True)
         return {"ok": False, "errors": [str(exc)]}
 
 
@@ -361,9 +456,7 @@ async def desktop_click(body: DesktopClickBody):
                             "y": y,
                         }
 
-        result = controller.mouse.click(
-            x, y, button=button, clicks=2 if body.double else 1
-        )
+        result = controller.mouse.click(x, y, button=button, clicks=2 if body.double else 1)
         _time.sleep(0.5)
 
         from openkitsune.tools.desktop.state import collect_active_context

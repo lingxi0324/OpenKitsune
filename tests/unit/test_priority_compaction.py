@@ -1,8 +1,6 @@
 """确定性压缩算子 / 结构重构 / 优先级完整性校验测试（含 V2/V3 优化用例）。"""
 
 from openkitsune.core._priority_compaction import (
-    CompressionGrade,
-    PriorityLevel,
     _tail_start_index,
     apply_deterministic_ops,
     compute_compacted_spans,
@@ -59,7 +57,8 @@ def _estimate_realistic(messages) -> int:
                     try:
                         total += max(
                             1,
-                            len(_json.dumps(item.get("input", {}), ensure_ascii=False, default=str)) // 2,
+                            len(_json.dumps(item.get("input", {}), ensure_ascii=False, default=str))
+                            // 2,
                         )
                     except (TypeError, ValueError):
                         total += 5
@@ -103,7 +102,9 @@ def test_drop_p6_protects_recent_tail() -> None:
         _m("assistant", "最近轮噪声2"),
         _m("user", "最近轮噪声3"),
     ]
-    out, stats = apply_deterministic_ops(messages, "light", estimate_tokens=_estimate, recent_protect=3)
+    out, stats = apply_deterministic_ops(
+        messages, "light", estimate_tokens=_estimate, recent_protect=3
+    )
     # 早期噪声被删，最后 3 条保留（recent_protect 保护）
     assert stats["dropped_p6"] == 1
     assert len(out) == 4
@@ -120,7 +121,10 @@ def test_dedup_identical_tool_results() -> None:
     ]
     # tail_protect_fraction=0 时仅 recent_protect 决定保护区
     out, stats = apply_deterministic_ops(
-        messages, "moderate", estimate_tokens=_estimate, recent_protect=1,
+        messages,
+        "moderate",
+        estimate_tokens=_estimate,
+        recent_protect=1,
         tail_protect_fraction=0.0,
     )
     assert stats["deduped"] == 1
@@ -130,8 +134,14 @@ def test_dedup_identical_tool_results() -> None:
 
 def test_version_fold_repeated_writes() -> None:
     messages = [
-        _m("assistant", [{"type": "tool_use", "id": "w1", "name": "write_file", "input": {"path": "a.py"}}]),
-        _m("assistant", [{"type": "tool_use", "id": "w2", "name": "write_file", "input": {"path": "a.py"}}]),
+        _m(
+            "assistant",
+            [{"type": "tool_use", "id": "w1", "name": "write_file", "input": {"path": "a.py"}}],
+        ),
+        _m(
+            "assistant",
+            [{"type": "tool_use", "id": "w2", "name": "write_file", "input": {"path": "a.py"}}],
+        ),
         _m("user", "结尾"),
     ]
     out, stats = apply_deterministic_ops(
@@ -144,7 +154,10 @@ def test_version_fold_repeated_writes() -> None:
 
 def test_externalize_long_process_log() -> None:
     messages = [
-        _m("assistant", [{"type": "tool_use", "id": "t1", "name": "bash", "input": {"cmd": "D" * 800}}]),
+        _m(
+            "assistant",
+            [{"type": "tool_use", "id": "t1", "name": "bash", "input": {"cmd": "D" * 800}}],
+        ),
         _m("user", [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]),
         _m("user", "结尾"),
     ]
@@ -178,8 +191,28 @@ def test_purge_p6_unconditional() -> None:
 def test_version_fold_same_path_different_content() -> None:
     # V2: 同路径写入覆盖即折叠旧版（不依赖内容是否相同）
     messages = [
-        _m("assistant", [{"type": "tool_use", "id": "w1", "name": "write_file", "input": {"path": "a.py", "content": "v1 内容"}}]),
-        _m("assistant", [{"type": "tool_use", "id": "w2", "name": "write_file", "input": {"path": "a.py", "content": "v2 内容完全不同"}}]),
+        _m(
+            "assistant",
+            [
+                {
+                    "type": "tool_use",
+                    "id": "w1",
+                    "name": "write_file",
+                    "input": {"path": "a.py", "content": "v1 内容"},
+                }
+            ],
+        ),
+        _m(
+            "assistant",
+            [
+                {
+                    "type": "tool_use",
+                    "id": "w2",
+                    "name": "write_file",
+                    "input": {"path": "a.py", "content": "v2 内容完全不同"},
+                }
+            ],
+        ),
         _m("user", "结尾"),
     ]
     out, stats = apply_deterministic_ops(
@@ -193,8 +226,14 @@ def test_version_fold_same_path_different_content() -> None:
 
 def test_version_fold_different_paths_kept() -> None:
     messages = [
-        _m("assistant", [{"type": "tool_use", "id": "w1", "name": "write_file", "input": {"path": "a.py"}}]),
-        _m("assistant", [{"type": "tool_use", "id": "w2", "name": "write_file", "input": {"path": "b.py"}}]),
+        _m(
+            "assistant",
+            [{"type": "tool_use", "id": "w1", "name": "write_file", "input": {"path": "a.py"}}],
+        ),
+        _m(
+            "assistant",
+            [{"type": "tool_use", "id": "w2", "name": "write_file", "input": {"path": "b.py"}}],
+        ),
         _m("user", "结尾"),
     ]
     out, stats = apply_deterministic_ops(
@@ -222,7 +261,17 @@ def test_compacted_spans_recorded() -> None:
 def test_low_confidence_blocks_externalize() -> None:
     # 未知工具名（低置信 0.4）→ EXTERNALIZE 跳过（宁可少压，不可误压）
     messages = [
-        _m("assistant", [{"type": "tool_use", "id": "t1", "name": "custom_plugin_call", "input": {"q": "X" * 800}}]),
+        _m(
+            "assistant",
+            [
+                {
+                    "type": "tool_use",
+                    "id": "t1",
+                    "name": "custom_plugin_call",
+                    "input": {"q": "X" * 800},
+                }
+            ],
+        ),
         _m("user", [{"type": "tool_result", "tool_use_id": "t1", "content": "证据"}]),
         _m("user", "结尾"),
     ]
@@ -279,21 +328,23 @@ def test_compute_compacted_spans_multiset_dedup() -> None:
 def test_tail_start_index_by_token_budget() -> None:
     # 6 条消息，估算 token：每条按字符/2，最后 3 条大消息构成 ~30% tokens
     messages = [
-        _m("user", "A" * 40),       # 20t
+        _m("user", "A" * 40),  # 20t
         _m("assistant", "B" * 40),  # 20t
-        _m("user", "C" * 40),       # 20t
+        _m("user", "C" * 40),  # 20t
         _m("assistant", "D" * 60),  # 30t
-        _m("user", "E" * 60),       # 30t
+        _m("user", "E" * 60),  # 30t
         _m("assistant", "F" * 60),  # 30t
     ]
-    total = 150
     start = _tail_start_index(messages, _estimate, tail_protect_fraction=0.15, recent_protect=1)
     # 尾部 15% ≈ 22.5t：从末尾累计 F(30) ≥ 22.5 → 起点 index 5；
     # 与 recent_protect=1（起点 5）取 min → 5。尾部 1 条（F）受保护
     assert start == 5
     out, stats = apply_deterministic_ops(
-        messages, "light", estimate_tokens=_estimate,
-        tail_protect_fraction=0.15, recent_protect=1,
+        messages,
+        "light",
+        estimate_tokens=_estimate,
+        tail_protect_fraction=0.15,
+        recent_protect=1,
     )
     # 尾部受保护消息不被清理
     assert out == messages
@@ -304,15 +355,17 @@ def test_tail_protect_keeps_recent_process() -> None:
     # 精确 15% 预算已由 test_tail_start_index_by_token_budget 覆盖，此处用
     # 较大比例验证"尾部进程整体保留"的机制语义。
     messages = [
-        _m("user", "目标" * 40),      # 40t 早期
-        _m("assistant", "loading"),   # 噪声（早期，应清）
+        _m("user", "目标" * 40),  # 40t 早期
+        _m("assistant", "loading"),  # 噪声（早期，应清）
         _m("assistant", "阶段结论"),
-        _m("user", "继续" * 20),      # 20t
-        _m("assistant", "心跳"),      # 噪声：位于尾部保护区内 → 保留
-        _m("user", "结尾" * 20),      # 20t
+        _m("user", "继续" * 20),  # 20t
+        _m("assistant", "心跳"),  # 噪声：位于尾部保护区内 → 保留
+        _m("user", "结尾" * 20),  # 20t
     ]
     out, stats = purge_p6_noise(
-        messages, estimate_tokens=_estimate, recent_protect=1,
+        messages,
+        estimate_tokens=_estimate,
+        recent_protect=1,
         tail_protect_fraction=0.4,
     )
     # 早期 loading 被清（index 1），尾部"心跳"（index 4）受保护保留
@@ -323,20 +376,29 @@ def test_tail_protect_keeps_recent_process() -> None:
 
 def test_externalize_respects_tail_fraction() -> None:
     messages = [
-        _m("assistant", [{"type": "tool_use", "id": "t1", "name": "bash", "input": {"cmd": "D" * 800}}]),
+        _m(
+            "assistant",
+            [{"type": "tool_use", "id": "t1", "name": "bash", "input": {"cmd": "D" * 800}}],
+        ),
         _m("user", "中间" * 4),
-        _m("assistant", [{"type": "tool_use", "id": "t2", "name": "bash", "input": {"cmd": "E" * 800}}]),
+        _m(
+            "assistant",
+            [{"type": "tool_use", "id": "t2", "name": "bash", "input": {"cmd": "E" * 800}}],
+        ),
         _m("user", "结尾" * 2),
     ]
     out, stats = apply_deterministic_ops(
-        messages, "moderate", estimate_tokens=_estimate_realistic,
-        recent_protect=1, tail_protect_fraction=0.15,
+        messages,
+        "moderate",
+        estimate_tokens=_estimate_realistic,
+        recent_protect=1,
+        tail_protect_fraction=0.15,
     )
     # 尾部 15% 预算（累计自末尾）：结尾 1t → E bash ~400t ≥ 预算 → t2 受保护；
     # 早期 t1 长文本被精简
     assert stats["externalized"] == 1
     assert "过程日志已精简" in str(out[0]["content"])
-    assert "E" * 800 in str(out[2]["content"])   # 尾部保留原文
+    assert "E" * 800 in str(out[2]["content"])  # 尾部保留原文
 
 
 # ----------------------------------------------------------------------
@@ -420,7 +482,11 @@ def test_verify_flags_missing_final_conclusion() -> None:
 
 
 def test_verify_flags_lost_summary_marker() -> None:
-    before = [_m("user", "旧摘要", _compaction_summary=True), _m("user", "目标"), _m("assistant", "结论")]
+    before = [
+        _m("user", "旧摘要", _compaction_summary=True),
+        _m("user", "目标"),
+        _m("assistant", "结论"),
+    ]
     after = [_m("user", "目标"), _m("assistant", "结论")]
     issues = verify_priority_integrity(before, after)
     assert any(i.startswith("P2:") for i in issues)

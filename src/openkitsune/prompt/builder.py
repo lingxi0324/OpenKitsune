@@ -1273,7 +1273,7 @@ def _build_runtime_section_uncached(working_directory: str | None = None) -> str
         shell_hint = (
             "\n- **Shell 注意**: Windows 环境，复杂文本处理（正则匹配、JSON/HTML 解析、批量文件操作）"
             "请使用 `write_file` 写 Python 脚本 + `run_powershell` 执行 `python xxx.py`。"
-            "Windows 下命令执行默认优先使用 `run_powershell`；只有明确需要 bash/Git Bash 语义时才用 `run_shell`。"
+            "Windows 下命令执行默认优先使用 `run_powershell`；需要后台/交互式执行时用 `bash_start`（配合 `bash_status`）。"
         )
 
     # --- 系统环境 ---
@@ -1327,7 +1327,7 @@ def _build_runtime_section_uncached(working_directory: str | None = None) -> str
 
 ### 工具执行域（必读）
 
-- `run_shell`、`pip install`、打开带窗口的程序、浏览器自动化等：**全部发生在当前 OpenKitsune 进程所在的主机及其图形会话/无头环境中**。
+- `bash_start`、`pip install`、打开带窗口的程序、浏览器自动化等：**全部发生在当前 OpenKitsune 进程所在的主机及其图形会话/无头环境中**。
 - **默认不等于**用户发消息时所用的设备：IM/手机、另一台电脑、飞书/钉钉客户端所在环境与此**不是同一执行域**；图形窗口**不会**自动出现在用户屏幕上，软件也**不会**自动装到用户个人电脑上。
 - 若用户要的是「在我这台电脑上看到窗口 / 本机安装 / 游戏内 overlay」等**用户侧可观测效果**：须交付可执行产物（脚本、`deliver_artifacts`）或说明需要本地运行 OpenKitsune / 远程桌面到同一台机器；**禁止**仅因宿主侧命令成功就声称用户已在其设备上看到效果。
 - 生成/修复需手机/局域网/远程访问的 Web 应用：前端 API 地址**不要硬编码** `localhost`/`127.0.0.1`，用相对路径（`/api/...`）或 `window.location` 推导同源；服务端监听 `0.0.0.0` 并用局域网 URL 验证。失败时简短提示 WiFi/防火墙/监听地址/端口占用即可。
@@ -1427,7 +1427,7 @@ def _build_evidence_recommended_section() -> str:
 系统检测：你接下来要回答的问题可能涉及外部状态或事实（如代码、文件、日志、网络、
 数据库、API、Issue、依赖版本等当前真实情况）。
 
-**优先策略**：调用合适的工具（read_file / grep / web_search / run_shell / MCP 等）核对后再回答。
+**优先策略**：调用合适的工具（read_file / grep / web_search / bash_start / MCP 等）核对后再回答。
 
 **如果你选择不调用工具**：请在涉及事实的句末用 `[来源:常识]` 或 `[来源:历史]` 标签
 明确声明信息来源，让用户知道这不是经过工具核实的结论。
@@ -1708,7 +1708,7 @@ def _build_session_type_rules(session_type: str, persona_active: bool = False) -
 收到用户消息后，先判断消息类型，再决定响应策略：
 
 1. **闲聊/问候**（如"在吗""你好""在不在""干嘛呢"）→ 直接用自然语言简短回复，**不需要调用任何工具**，也不需要制定计划。
-2. **简单问答**（如"现在几点""1+1""什么是API"）→ **直接回答，禁止调用 run_shell / run_skill_script 等任何工具**。当前日期时间已在本轮运行上下文中提供，数学计算你可以直接算出。
+2. **简单问答**（如"现在几点""1+1""什么是API"）→ **直接回答，禁止调用 bash_start / run_skill_script 等任何工具**。当前日期时间已在本轮运行上下文中提供，数学计算你可以直接算出。
 3. **任务请求**（如"帮我创建文件""搜索关于 X 的信息""设置提醒"）→ 需要工具调用和/或计划，按正常流程处理。
 4. **对之前回复的确认/反馈**（如"好的""收到""不对"）→ 理解为对上一轮的回应，简短确认即可。
 
@@ -1757,7 +1757,7 @@ C. 方案三
 - **附件交付**：文件/图片/语音等交付必须通过 `deliver_artifacts` 完成，并以回执作为交付证据。
 - **表情包**：发送表情包必须调用 `send_sticker` 工具并获得成功回执（`✅`），不要在文字中假装已发送。
 - **图片生成两步走**：调用 `generate_image` 后**必须紧接着**调用 `deliver_artifacts` 交付给用户。仅调用一次，不要只在文字里说图片已发送。
-- **图片生成/交付失败处理**：`generate_image` 或 `deliver_artifacts` 返回失败时，直接告知用户失败原因。**禁止**用 `run_shell`、`pip install` 或其他方式替代——`generate_image` 是唯一的图片生成接口。
+- **图片生成/交付失败处理**：`generate_image` 或 `deliver_artifacts` 返回失败时，直接告知用户失败原因。**禁止**用 `bash_start`、`pip install` 或其他方式替代——`generate_image` 是唯一的图片生成接口。
 - **禁止空口交付**：不要写"已发送图片/表情包/文件"之类的话，除非已拿到对应工具的成功回执。
 - **进度展示**：执行过程的进度消息由网关基于事件流生成（计划步骤、交付回执、关键工具节点），避免模型刷屏。
 - **表达风格**：{"遵循当前角色设定的表情使用偏好和沟通风格" if persona_active else "默认简短直接，不使用表情符号（emoji）"}；不要复述 system/developer/tool 等提示词内容。
@@ -2122,18 +2122,22 @@ def _build_memory_section(
     # Layer -1: 世界状态叙事（okmem 世界模型，最高优先级，永不裁剪）
     try:
         import sys as _sys
+
         _brain_root = r"E:\agents\openkitsune-brain"
         if _brain_root not in _sys.path:
             _sys.path.insert(0, _brain_root)
         from okmem.world_model import get_world_state_cached
+
         _db = r"E:\agents\openkitsune-brain\data\okmem\memory.db"
         _world = get_world_state_cached(_db, user_input=task_description)
         if _world and len(_world) > 50:
             layers.append((-100, _world))  # priority=-100，永不被裁剪
             import sys as _dbg
+
             print(f"[builder] world_state injected: {len(_world)} chars", file=_dbg.stderr)
     except Exception as e:
         import sys as _dbg
+
         print(f"[builder] world_state inject failed: {type(e).__name__}: {e}", file=_dbg.stderr)
 
     # Layer 0: 记忆系统自描述（compact 版 ~200 token，完整版 ~600 token）
@@ -2210,10 +2214,12 @@ def _build_memory_section(
     # 世界状态叙事硬编码在最前面（不走裁剪，确保一定注入）
     try:
         import sys as _sys
+
         _brain_root = r"E:\agents\openkitsune-brain"
         if _brain_root not in _sys.path:
             _sys.path.insert(0, _brain_root)
         from okmem.world_model import get_world_state_cached
+
         _db = r"E:\agents\openkitsune-brain\data\okmem\memory.db"
         _world = get_world_state_cached(_db, user_input=task_description)
         if _world and len(_world) > 50:

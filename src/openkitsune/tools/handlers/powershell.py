@@ -210,7 +210,7 @@ class PowerShellHandler:
         if not ps_info["available"]:
             return (
                 "PowerShell is not available on this system.\n"
-                "Use run_shell for regular shell commands."
+                "Use bash_start for background or interactive shell commands."
             )
 
         working_dir = params.get("working_directory")

@@ -103,7 +103,9 @@ def memory_event(
     action = "update" if event_type == "conflict" else "save"
 
     audit_record(
-        "memory_events", f"event:{event_type}", "applied",
+        "memory_events",
+        f"event:{event_type}",
+        "applied",
         detail=f"action={action} content={truncated}",
     )
     return {
@@ -156,7 +158,9 @@ def end_of_turn_scan(
             }
         )
         audit_record(
-            "memory_events", "end_of_turn_scan", "applied",
+            "memory_events",
+            "end_of_turn_scan",
+            "applied",
             detail=f"捕获遗漏候选 {event_type}: {truncated}",
         )
     return candidates

@@ -48,9 +48,7 @@ def _msg(*, instruction: str = "", metadata: dict[str, Any] | None = None) -> No
 
 def test_branches_must_be_non_empty() -> None:
     with pytest.raises(ValueError):
-        ConditionNode(
-            node_id="c", org_id="o", predicate=lambda _i: "x", branches={}
-        )
+        ConditionNode(node_id="c", org_id="o", predicate=lambda _i: "x", branches={})
 
 
 def test_branch_label_and_target_must_be_non_empty_strings() -> None:
@@ -146,9 +144,7 @@ async def test_json_instruction_is_merged_into_predicate_inputs() -> None:
         branches={"yes": "n-yes"},
     )
     await node.on_activate(ctx)
-    await node.on_message(
-        _msg(instruction='{"category": "video", "duration": 30}')
-    )
+    await node.on_message(_msg(instruction='{"category": "video", "duration": 30}'))
     inputs = seen[0]
     assert inputs["category"] == "video"
     assert inputs["duration"] == 30

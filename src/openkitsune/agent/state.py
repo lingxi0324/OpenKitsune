@@ -118,7 +118,12 @@ def _derive_phase_transitions() -> dict[ReasoningPhase, frozenset[ReasoningPhase
         elif role is _PhaseRole.COMPILE:
             targets |= {ReasoningPhase.THINK, ReasoningPhase.DONE}
         elif role is _PhaseRole.DECIDE:
-            targets |= {ReasoningPhase.ACT, ReasoningPhase.VERIFY, ReasoningPhase.AWAITING_USER, ReasoningPhase.DONE}
+            targets |= {
+                ReasoningPhase.ACT,
+                ReasoningPhase.VERIFY,
+                ReasoningPhase.AWAITING_USER,
+                ReasoningPhase.DONE,
+            }
         elif role is _PhaseRole.ACT:
             targets |= {ReasoningPhase.OBSERVE, ReasoningPhase.AWAITING_USER, ReasoningPhase.DONE}
         elif role is _PhaseRole.OBSERVE:

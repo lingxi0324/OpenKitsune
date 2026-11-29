@@ -44,9 +44,7 @@ def _write_plugin(
     }
     if manifest_extra:
         manifest.update(manifest_extra)
-    (d / "plugin.json").write_text(
-        json.dumps(manifest, indent=2), encoding="utf-8"
-    )
+    (d / "plugin.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     (d / "plugin.py").write_text(textwrap.dedent(plugin_body), encoding="utf-8")
     return d
 

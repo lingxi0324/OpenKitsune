@@ -1,7 +1,5 @@
 """P0—P6 分层识别与动态评分测试。"""
 
-import pytest
-
 from openkitsune.core._priority_compaction import (
     PriorityLevel,
     classify_message,
@@ -27,9 +25,7 @@ def test_system_is_p0() -> None:
 def test_first_user_text_is_p0() -> None:
     # 首条非工具 user 文本（first_user_text_index）→ P0（用户原始目标）
     assert (
-        classify_message(
-            _m("user", "完成核心任务"), msg_index=1, total=5, first_user_text_index=1
-        )
+        classify_message(_m("user", "完成核心任务"), msg_index=1, total=5, first_user_text_index=1)
         == PriorityLevel.P0
     )
 
@@ -105,7 +101,9 @@ def test_p0_scores_higher_than_p6() -> None:
 
 def test_redundancy_penalty() -> None:
     base = score_block(_m("user", "内容"), PriorityLevel.P3, tokens=100, msg_index=2, total=4)
-    dup = score_block(_m("user", "内容"), PriorityLevel.P3, tokens=100, msg_index=2, total=4, redundant=True)
+    dup = score_block(
+        _m("user", "内容"), PriorityLevel.P3, tokens=100, msg_index=2, total=4, redundant=True
+    )
     assert dup < base
 
 
@@ -140,9 +138,15 @@ def test_segment_turns_keeps_tool_pairs_together() -> None:
     # 轮 = 从 user 输入（或 system）到下一个 user 输入之前：sys / 目标回合
     # （含 tool_use+tool_result+结论） / 新任务回合（含回答） → 3 轮
     assert len(turns) == 3
-    tool_turn = [t for t in turns if any(
-        isinstance(b, dict) and b.get("type") == "tool_use" for m in t.msgs for b in (m.get("content", []) if isinstance(m.get("content"), list) else [])
-    )]
+    tool_turn = [
+        t
+        for t in turns
+        if any(
+            isinstance(b, dict) and b.get("type") == "tool_use"
+            for m in t.msgs
+            for b in (m.get("content", []) if isinstance(m.get("content"), list) else [])
+        )
+    ]
     assert len(tool_turn) == 1
     assert len(tool_turn[0].msgs) == 4  # 目标 + tool_use + tool_result + 结论 同轮
 
@@ -159,7 +163,10 @@ def test_segment_turns_empty() -> None:
 def test_confidence_structural_signals_are_high() -> None:
     from openkitsune.core._priority_compaction import classify_with_confidence
 
-    assert classify_with_confidence(_m("system", "s"), msg_index=0, total=3) == (PriorityLevel.P0, 1.0)
+    assert classify_with_confidence(_m("system", "s"), msg_index=0, total=3) == (
+        PriorityLevel.P0,
+        1.0,
+    )
     first_user = classify_with_confidence(
         _m("user", "目标"), msg_index=1, total=3, first_user_text_index=1
     )
@@ -191,7 +198,10 @@ def test_confidence_unknown_tool_is_low() -> None:
     from openkitsune.core._priority_compaction import classify_with_confidence
 
     unknown = classify_with_confidence(
-        _m("assistant", [{"type": "tool_use", "id": "t1", "name": "custom_plugin_call", "input": {}}]),
+        _m(
+            "assistant",
+            [{"type": "tool_use", "id": "t1", "name": "custom_plugin_call", "input": {}}],
+        ),
         msg_index=1,
         total=3,
     )

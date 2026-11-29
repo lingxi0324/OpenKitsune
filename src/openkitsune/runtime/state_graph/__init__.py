@@ -94,9 +94,7 @@ START = "__start__"
 END = "__end__"
 
 
-ConditionalRouter = Callable[
-    [DelegationResult], "str | Awaitable[str]"
-]
+ConditionalRouter = Callable[[DelegationResult], "str | Awaitable[str]"]
 """Router signature: ``router(result) -> branch_label`` (sync or async)."""
 
 
@@ -132,13 +130,9 @@ class StateGraph:
     def add_node(self, node_id: str) -> None:
         """Declare that ``node_id`` is a valid edge endpoint."""
         if not isinstance(node_id, str) or not node_id:
-            raise StateGraphError(
-                f"node id must be a non-empty string, got {node_id!r}"
-            )
+            raise StateGraphError(f"node id must be a non-empty string, got {node_id!r}")
         if node_id in (START, END):
-            raise StateGraphError(
-                f"{node_id!r} is reserved; cannot register as a node"
-            )
+            raise StateGraphError(f"{node_id!r} is reserved; cannot register as a node")
         self.nodes.add(node_id)
 
     def set_entry_point(self, node_id: str) -> None:
@@ -166,8 +160,7 @@ class StateGraph:
         existing = self.static_edges.get(src)
         if existing is not None and existing != dst:
             raise StateGraphError(
-                f"{src!r} already has a static edge to {existing!r}; "
-                f"cannot also point at {dst!r}"
+                f"{src!r} already has a static edge to {existing!r}; cannot also point at {dst!r}"
             )
         self.static_edges[src] = dst
 
@@ -187,23 +180,17 @@ class StateGraph:
         if not callable(router):
             raise StateGraphError("router must be callable")
         if not mapping:
-            raise StateGraphError(
-                f"conditional edges from {src!r} need at least one mapping"
-            )
+            raise StateGraphError(f"conditional edges from {src!r} need at least one mapping")
         for label, target in mapping.items():
             if not isinstance(label, str) or not label:
-                raise StateGraphError(
-                    f"branch label must be a non-empty string, got {label!r}"
-                )
+                raise StateGraphError(f"branch label must be a non-empty string, got {label!r}")
             self._validate_target(target, allow_end=True)
         if src in self.static_edges:
             raise StateGraphError(
                 f"{src!r} already has a static edge; "
                 "static and conditional edges are mutually exclusive"
             )
-        self.conditional_edges[src] = _ConditionalEdge(
-            router=router, mapping=dict(mapping)
-        )
+        self.conditional_edges[src] = _ConditionalEdge(router=router, mapping=dict(mapping))
 
     # ------------------------------------------------------------------
     # Topology accessors
@@ -238,9 +225,7 @@ class StateGraph:
     # Routing
     # ------------------------------------------------------------------
 
-    async def route(
-        self, src: str, result: DelegationResult
-    ) -> str | None:
+    async def route(self, src: str, result: DelegationResult) -> str | None:
         """Decide where to go after ``src`` produced ``result``.
 
         Resolution order:
@@ -271,8 +256,7 @@ class StateGraph:
                 label = outcome  # type: ignore[assignment]
             if not isinstance(label, str):
                 raise StateGraphError(
-                    f"conditional router for {src!r} must return str, "
-                    f"got {type(label).__name__}"
+                    f"conditional router for {src!r} must return str, got {type(label).__name__}"
                 )
             if label not in cond.mapping:
                 raise StateGraphError(
@@ -307,32 +291,22 @@ class StateGraph:
         """
         if self.entry_point is None:
             raise StateGraphError(
-                "graph has no entry point; call add_edge(START, <node>) "
-                "or set_entry_point(<node>)"
+                "graph has no entry point; call add_edge(START, <node>) or set_entry_point(<node>)"
             )
         if self.entry_point not in self.nodes:
-            raise StateGraphError(
-                f"entry point {self.entry_point!r} is not a registered node"
-            )
+            raise StateGraphError(f"entry point {self.entry_point!r} is not a registered node")
         for src, dst in self.static_edges.items():
             if src not in self.nodes:
-                raise StateGraphError(
-                    f"static edge src {src!r} is not a registered node"
-                )
+                raise StateGraphError(f"static edge src {src!r} is not a registered node")
             if dst != END and dst not in self.nodes:
-                raise StateGraphError(
-                    f"static edge dst {dst!r} from {src!r} is not registered"
-                )
+                raise StateGraphError(f"static edge dst {dst!r} from {src!r} is not registered")
         for src, edge in self.conditional_edges.items():
             if src not in self.nodes:
-                raise StateGraphError(
-                    f"conditional edge src {src!r} is not a registered node"
-                )
+                raise StateGraphError(f"conditional edge src {src!r} is not a registered node")
             for label, dst in edge.mapping.items():
                 if dst != END and dst not in self.nodes:
                     raise StateGraphError(
-                        f"conditional edge mapping {src!r}/{label!r} "
-                        f"-> {dst!r} is not registered"
+                        f"conditional edge mapping {src!r}/{label!r} -> {dst!r} is not registered"
                     )
 
     # ------------------------------------------------------------------
@@ -341,19 +315,13 @@ class StateGraph:
 
     def _validate_source(self, src: str) -> None:
         if src in (START, END):
-            raise StateGraphError(
-                f"{src!r} cannot be the source of an edge"
-            )
+            raise StateGraphError(f"{src!r} cannot be the source of an edge")
         if src not in self.nodes:
-            raise StateGraphError(
-                f"{src!r} is not a registered node; call add_node first"
-            )
+            raise StateGraphError(f"{src!r} is not a registered node; call add_node first")
 
     def _validate_target(self, dst: str, *, allow_end: bool = True) -> None:
         if not isinstance(dst, str) or not dst:
-            raise StateGraphError(
-                f"edge target must be a non-empty string, got {dst!r}"
-            )
+            raise StateGraphError(f"edge target must be a non-empty string, got {dst!r}")
         if dst == END:
             if not allow_end:
                 raise StateGraphError(f"{dst!r} not allowed here")
@@ -363,9 +331,7 @@ class StateGraph:
                 f"{dst!r} cannot be an edge target; it is reserved as the source-only sentinel"
             )
         if dst not in self.nodes:
-            raise StateGraphError(
-                f"target {dst!r} is not a registered node"
-            )
+            raise StateGraphError(f"target {dst!r} is not a registered node")
 
 
 # ---------------------------------------------------------------------------
@@ -377,8 +343,7 @@ def compile_from_org(
     org: OrgV2,
     *,
     entry_point: str | None = None,
-    conditional_routers: Mapping[str, tuple[ConditionalRouter, Mapping[str, str]]]
-    | None = None,
+    conditional_routers: Mapping[str, tuple[ConditionalRouter, Mapping[str, str]]] | None = None,
 ) -> StateGraph:
     """Project an :class:`OrgV2` topology into a :class:`StateGraph`.
 

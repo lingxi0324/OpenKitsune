@@ -49,7 +49,7 @@ def action_claim_re() -> re.Pattern[str]:
         rf"(?:已[经]?|成功|顺利|我已经|我已)(?:帮你?|为你|给你)?(?:{verbs})"
         rf"|已通过.{{0,30}}(?:验证|读取|检查)"
         rf"|工具已.{{0,10}}(?:调用|执行)"
-        rf"|(?:write_file|edit_file|read_file|run_shell|run_powershell)"
+        rf"|(?:write_file|edit_file|read_file|bash_start|run_powershell)"
         rf".{{0,30}}(?:已调用|已执行|已验证|验证完成)"
         rf")"
     )

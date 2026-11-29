@@ -1058,9 +1058,7 @@ class TaskExecutor:
                         logger.warning(f"TaskExecutor: {result_msg}")
                         return True, result_msg
                     if action == "system:memory_nudge_review":
-                        result_msg = (
-                            "记忆回顾超过保护时长，已停止本轮（下次周期自动重试）。"
-                        )
+                        result_msg = "记忆回顾超过保护时长，已停止本轮（下次周期自动重试）。"
                         logger.warning(f"TaskExecutor: {result_msg}")
                         return True, result_msg
                     error_msg = f"System task {action} timed out after {timeout}s"
@@ -1225,9 +1223,7 @@ class TaskExecutor:
 
             # [fix 2026-10-17] 输入轮次封顶 20 轮、文本封顶 8000 字符，
             # 避免 interval 配大或单轮很长时 prefill 过久导致超时。
-            recent_turns = store.get_global_recent_turns(
-                limit=min(max(nudge_interval, 1), 20)
-            )
+            recent_turns = store.get_global_recent_turns(limit=min(max(nudge_interval, 1), 20))
             if not recent_turns:
                 return True, "No recent conversation turns to review"
 

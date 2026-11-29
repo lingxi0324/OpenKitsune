@@ -1,6 +1,5 @@
 """L1 Unit Tests: UnifiedStore CRUD."""
 
-
 import pytest
 
 from openkitsune.memory.types import Episode, MemoryType, Scratchpad, SemanticMemory

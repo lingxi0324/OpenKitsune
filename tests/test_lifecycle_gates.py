@@ -30,7 +30,6 @@ from openkitsune.agent.lifecycle_constraints import (
     Gate,
     GateCode,
     GuardViolation,
-    StateConstraintError,
     StrategyTag,
     TopologyViolation,
     advance_guarded,
@@ -47,7 +46,6 @@ from openkitsune.agent.lifecycle_constraints import (
 )
 from openkitsune.agent.state import ReasoningPhase, TaskState
 from openkitsune.runtime.models import TaskLifecycleState
-
 
 # ═══════════════════════════════════════════════════════════════
 # 1. 门序维度
@@ -96,9 +94,9 @@ class TestGateSequence:
 
     def test_lifecycle_to_gate_full(self) -> None:
         """全部 10 个任务级生命周期均有主门归属。"""
-        assert len(PHASE_TO_GATE) + len(
-            set(GATE_ORDER) - set(PHASE_TO_GATE.values())
-        ) == len(GATE_ORDER)
+        assert len(PHASE_TO_GATE) + len(set(GATE_ORDER) - set(PHASE_TO_GATE.values())) == len(
+            GATE_ORDER
+        )
         # 10 生命周期 → 10 门（WHY/GAP/CLOSE 等辅助门也在进程性归属内）
         from openkitsune.agent.lifecycle_constraints import LIFECYCLE_TO_GATE
 
@@ -123,9 +121,7 @@ class TestGateUniqueness:
         """GateCode.parity_consistent 与奇偶规则一致。"""
         for lc in TaskLifecycleState:
             for g in GATE_ORDER:
-                expected = (list(TaskLifecycleState).index(lc) & 1) == (
-                    GATE_ORDER.index(g) & 1
-                )
+                expected = (list(TaskLifecycleState).index(lc) & 1) == (GATE_ORDER.index(g) & 1)
                 assert GateCode(lc, g).parity_consistent is expected
 
     def test_gate_codes_cover_all_members(self) -> None:
@@ -226,9 +222,7 @@ class TestStrategies:
         assert strategy_for(TaskLifecycleState.EXECUTING, AgentRole.EXECUTION) is (
             StrategyTag.GROWTH
         )
-        assert strategy_for(TaskLifecycleState.DONE, AgentRole.MEMORY) is (
-            StrategyTag.LEARNING
-        )
+        assert strategy_for(TaskLifecycleState.DONE, AgentRole.MEMORY) is (StrategyTag.LEARNING)
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -364,7 +358,7 @@ class TestSemanticEdgeCases:
         assert len(progressing) == 6
         mapped = [derive_lifecycle_for(p) for p in progressing]
         assert None not in mapped
-        assert len({lc for lc in mapped}) == 6  # 6 段推得 6 个不同生命周期
+        assert len(set(mapped)) == 6  # 6 段推得 6 个不同生命周期
 
 
 # ═══════════════════════════════════════════════════════════════

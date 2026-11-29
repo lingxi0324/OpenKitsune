@@ -63,11 +63,11 @@ def _ledger_json(
     """Build a strict-schema progress-ledger JSON string (what the LLM emits)."""
     return json.dumps(
         {
-            "is_request_satisfied":    {"answer": satisfied, "reason": "scripted"},
-            "is_progress_being_made":  {"answer": progress, "reason": "scripted"},
-            "is_in_loop":              {"answer": loop, "reason": "scripted"},
+            "is_request_satisfied": {"answer": satisfied, "reason": "scripted"},
+            "is_progress_being_made": {"answer": progress, "reason": "scripted"},
+            "is_in_loop": {"answer": loop, "reason": "scripted"},
             "instruction_or_question": {"answer": instruction, "reason": "scripted"},
-            "next_speaker":            {"answer": speaker, "reason": "scripted"},
+            "next_speaker": {"answer": speaker, "reason": "scripted"},
         }
     )
 
@@ -129,13 +129,9 @@ class RecordingStreamBus(StreamBus):
 def _make_deliver() -> tuple[Callable[..., Awaitable[DelegationResult]], list[dict]]:
     log: list[dict] = []
 
-    async def deliver(
-        speaker: str, instruction: str, progress: ProgressLedger
-    ) -> DelegationResult:
+    async def deliver(speaker: str, instruction: str, progress: ProgressLedger) -> DelegationResult:
         log.append({"speaker": speaker, "instruction": instruction})
-        return DelegationResult(
-            success=True, speaker=speaker, message=f"{speaker} delivered"
-        )
+        return DelegationResult(success=True, speaker=speaker, message=f"{speaker} delivered")
 
     return deliver, log
 

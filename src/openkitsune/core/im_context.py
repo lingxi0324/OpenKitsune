@@ -34,9 +34,7 @@ def set_im_context(*, session: Any | None, gateway: Any | None) -> tuple[Any, An
     return tok1, tok2
 
 
-def ensure_im_context(
-    *, session: Any | None, gateway: Any | None
-) -> tuple[Any, Any] | None:
+def ensure_im_context(*, session: Any | None, gateway: Any | None) -> tuple[Any, Any] | None:
     """Install an IM context unless this task already carries the same one."""
     if current_im_session.get() is session and current_im_gateway.get() is gateway:
         return None

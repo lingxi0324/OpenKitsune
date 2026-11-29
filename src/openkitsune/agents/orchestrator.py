@@ -1804,7 +1804,7 @@ def _extract_output_files(record: dict) -> list[str]:
     Checks multiple sources in priority order:
     1. deliver_artifacts tool inputs (most reliable — explicit deliverables)
     2. write_file tool inputs (explicit file writes)
-    3. run_shell outputs that mention file paths
+    3. bash_start/bash_status outputs that mention file paths
     4. result_full text (fallback regex scan)
     """
     seen: set[str] = set()

@@ -36,6 +36,7 @@ def _clean_lookup() -> None:
 
 def test_returns_org_id_when_lookup_resolves_session() -> None:
     """Bound case: lookup returns a real org id."""
+
     def lookup(session_key: str) -> str | None:
         return "org_abc" if session_key == "telegram:chat:user" else None
 
@@ -45,6 +46,7 @@ def test_returns_org_id_when_lookup_resolves_session() -> None:
 
 def test_returns_none_when_session_is_unbound() -> None:
     """Unbound case: session exists but no org binding."""
+
     def lookup(session_key: str) -> str | None:
         return None
 
@@ -54,6 +56,7 @@ def test_returns_none_when_session_is_unbound() -> None:
 
 def test_returns_none_when_lookup_raises() -> None:
     """Unknown-session case: lookup raises (e.g. store crashed) -> None."""
+
     def lookup(session_key: str) -> str | None:
         raise RuntimeError("session store unavailable")
 
@@ -69,6 +72,7 @@ def test_returns_none_when_no_lookup_registered() -> None:
 
 def test_returns_none_for_empty_session_key() -> None:
     """Defensive: empty key cannot map to an org."""
+
     def lookup(session_key: str) -> str | None:
         return "org_should_not_be_returned"
 
@@ -78,6 +82,7 @@ def test_returns_none_for_empty_session_key() -> None:
 
 def test_returns_none_when_lookup_returns_non_string() -> None:
     """Defensive: lookup must hand back a string; anything else -> None."""
+
     def lookup(session_key: str) -> object:  # type: ignore[return-value]
         return 12345  # bogus type
 
@@ -94,10 +99,12 @@ def test_register_overwrites_previous_lookup() -> None:
 
 def test_protocol_isinstance_check() -> None:
     """The runtime-checkable Protocol accepts a plain callable."""
+
     def lookup(session_key: str) -> str | None:
         return None
 
     assert isinstance(lookup, SessionOrgLookup)
+
 
 # ---------------------------------------------------------------------------
 # P-RC-2: cold-session rehydration in MessageGateway._lookup_org_id_for_session

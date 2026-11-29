@@ -49,9 +49,7 @@ def test_topology_has_ten_llm_nodes() -> None:
 
 def test_hierarchy_dag_matches_design_brief() -> None:
     spec = software_team()
-    hierarchy = {
-        (e.src, e.dst) for e in spec.edges if e.kind is EdgeKind.HIERARCHY
-    }
+    hierarchy = {(e.src, e.dst) for e in spec.edges if e.kind is EdgeKind.HIERARCHY}
     for r in ("fe_lead", "be_lead", "qa", "devops_eng", "tech_writer"):
         assert ("tech_lead", r) in hierarchy
     for d in ("fe_dev_a", "fe_dev_b"):
@@ -68,9 +66,7 @@ def test_qa_to_leads_uses_consult_kind() -> None:
 
 def test_devops_collaborates_with_both_leads() -> None:
     spec = software_team()
-    collabs = {
-        (e.src, e.dst) for e in spec.edges if e.kind is EdgeKind.COLLABORATE
-    }
+    collabs = {(e.src, e.dst) for e in spec.edges if e.kind is EdgeKind.COLLABORATE}
     assert ("fe_lead", "be_lead") in collabs
     assert ("devops_eng", "fe_lead") in collabs
     assert ("devops_eng", "be_lead") in collabs

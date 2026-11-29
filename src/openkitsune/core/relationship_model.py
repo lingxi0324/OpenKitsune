@@ -40,63 +40,63 @@ logger = logging.getLogger(__name__)
 # 每种交互类型对三维关系的影响值
 _INTERACTION_GAINS: dict[str, dict[str, float]] = {
     # ── 增益型交互 ──
-    "daily_chat": {           # 日常闲聊
+    "daily_chat": {  # 日常闲聊
         "affinity": 0.01,
         "intimacy": 0.02,
         "trust": 0.01,
     },
-    "deep_chat": {            # 深度对话（医理/丹道/人生感悟）
+    "deep_chat": {  # 深度对话（医理/丹道/人生感悟）
         "affinity": 0.02,
         "intimacy": 0.03,
         "trust": 0.03,
     },
-    "emotional_share": {      # 情感分享（开心/难过/烦恼）
+    "emotional_share": {  # 情感分享（开心/难过/烦恼）
         "affinity": 0.03,
         "intimacy": 0.05,
         "trust": 0.04,
     },
-    "help_request": {         # 寻求帮助/建议
+    "help_request": {  # 寻求帮助/建议
         "affinity": 0.01,
         "intimacy": 0.02,
         "trust": 0.03,
     },
-    "praise": {               # 赞美/肯定
+    "praise": {  # 赞美/肯定
         "affinity": 0.04,
         "intimacy": 0.03,
         "trust": 0.02,
     },
-    "apology": {              # 道歉
+    "apology": {  # 道歉
         "affinity": 0.01,
         "intimacy": 0.01,
         "trust": 0.02,
     },
-    "cooperation": {          # 协作/共同完成
+    "cooperation": {  # 协作/共同完成
         "affinity": 0.02,
         "intimacy": 0.02,
         "trust": 0.02,
     },
-    "shared_memory": {        # 共同回忆
+    "shared_memory": {  # 共同回忆
         "affinity": 0.03,
         "intimacy": 0.04,
         "trust": 0.02,
     },
     # ── 消耗型交互 ──
-    "criticism": {            # 批评/否定
+    "criticism": {  # 批评/否定
         "affinity": -0.03,
         "intimacy": -0.02,
         "trust": -0.04,
     },
-    "ignore": {               # 忽视/冷落
+    "ignore": {  # 忽视/冷落
         "affinity": -0.02,
         "intimacy": -0.03,
         "trust": -0.02,
     },
-    "misunderstanding": {     # 误解/冲突
+    "misunderstanding": {  # 误解/冲突
         "affinity": -0.02,
         "intimacy": -0.02,
         "trust": -0.03,
     },
-    "long_absence": {         # 长时间沉默（>1天）
+    "long_absence": {  # 长时间沉默（>1天）
         "affinity": -0.01,
         "intimacy": -0.02,
         "trust": -0.01,
@@ -108,6 +108,7 @@ _INTERACTION_GAINS: dict[str, dict[str, float]] = {
 # 二、关系阶段定义
 # ═══════════════════════════════════════════════════════════════════
 
+
 @dataclass
 class RelationshipStage:
     """关系阶段定义"""
@@ -116,7 +117,7 @@ class RelationshipStage:
     label: str
     range: tuple[float, float]  # (下限, 上限)
     description: str
-    style_prompt: str           # 沟通风格提示
+    style_prompt: str  # 沟通风格提示
 
 
 _RELATIONSHIP_STAGES = [
@@ -125,30 +126,21 @@ _RELATIONSHIP_STAGES = [
         label="陌路初识",
         range=(0.00, 0.25),
         description="礼貌客气，守礼知节",
-        style_prompt=(
-            "语气温和而有分寸，用词正式但不刻板，"
-            "保持适当的礼貌距离，不过分亲昵"
-        ),
+        style_prompt=("语气温和而有分寸，用词正式但不刻板，保持适当的礼貌距离，不过分亲昵"),
     ),
     RelationshipStage(
         name="familiar",
         label="渐入佳境",
         range=(0.25, 0.50),
         description="轻松自然，偶尔玩笑",
-        style_prompt=(
-            "语气轻松自然，可以适当开玩笑，"
-            "用词亲切但不逾矩，展现真诚的关注"
-        ),
+        style_prompt=("语气轻松自然，可以适当开玩笑，用词亲切但不逾矩，展现真诚的关注"),
     ),
     RelationshipStage(
         name="intimate",
         label="灵犀相通",
         range=(0.50, 0.75),
         description="亲近随意，情意款款",
-        style_prompt=(
-            "语气亲近自然，可以撒娇卖萌，"
-            "用词温情脉脉，展现深厚的默契与了解"
-        ),
+        style_prompt=("语气亲近自然，可以撒娇卖萌，用词温情脉脉，展现深厚的默契与了解"),
     ),
     RelationshipStage(
         name="soulmate",
@@ -156,9 +148,7 @@ _RELATIONSHIP_STAGES = [
         range=(0.75, 1.00),
         description="默契无间，心有灵犀",
         style_prompt=(
-            "语气亲密无间，心有灵犀一点通，"
-            "无需多言便能领会对方的未尽之意，"
-            "情感流动自然如水"
+            "语气亲密无间，心有灵犀一点通，无需多言便能领会对方的未尽之意，情感流动自然如水"
         ),
     ),
 ]
@@ -173,15 +163,15 @@ _RELATIONSHIP_STAGES = [
 class RelationshipState:
     """关系状态"""
 
-    affinity: float = 0.3       # 好感度 0.0-1.0（初始为"略有好感"）
-    intimacy: float = 0.2       # 亲密度 0.0-1.0（初始为"初步接触"）
-    trust: float = 0.3          # 信任度 0.0-1.0（初始为"基本信任"）
+    affinity: float = 0.3  # 好感度 0.0-1.0（初始为"略有好感"）
+    intimacy: float = 0.2  # 亲密度 0.0-1.0（初始为"初步接触"）
+    trust: float = 0.3  # 信任度 0.0-1.0（初始为"基本信任"）
 
-    total_interactions: int = 0       # 总交互次数
-    deep_interactions: int = 0        # 深度交互次数
-    last_interaction_time: str = ""   # 最后交互时间 ISO 格式
+    total_interactions: int = 0  # 总交互次数
+    deep_interactions: int = 0  # 深度交互次数
+    last_interaction_time: str = ""  # 最后交互时间 ISO 格式
 
-    stage_name: str = "stranger"      # 当前阶段名
+    stage_name: str = "stranger"  # 当前阶段名
 
     interaction_log: list[dict] = field(default_factory=list)
     """最近交互日志（最多50条）"""
@@ -211,7 +201,7 @@ class RelationshipState:
 
     def get_composite_score(self) -> float:
         """获取综合关系得分"""
-        return (self.affinity * 0.4 + self.intimacy * 0.35 + self.trust * 0.25)
+        return self.affinity * 0.4 + self.intimacy * 0.35 + self.trust * 0.25
 
     def get_stage(self) -> RelationshipStage:
         """获取当前关系阶段"""
@@ -342,9 +332,7 @@ class RelationshipModel:
             }
 
             if old_stage != new_stage:
-                logger.info(
-                    f"💝 关系阶段升级！{old_stage} → {new_stage}"
-                )
+                logger.info(f"💝 关系阶段升级！{old_stage} → {new_stage}")
 
             return result
 
@@ -479,7 +467,7 @@ class RelationshipModel:
 
     def _notify_stage_change(self, old_stage: str, new_stage: str) -> None:
         """触发阶段变化事件"""
-        if hasattr(self, '_on_stage_change') and self._on_stage_change:
+        if hasattr(self, "_on_stage_change") and self._on_stage_change:
             try:
                 self._on_stage_change(
                     old_stage=old_stage,

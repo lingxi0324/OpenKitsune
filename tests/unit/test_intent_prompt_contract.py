@@ -505,7 +505,7 @@ def test_main_chat_stable_mode_keeps_small_direct_toolset_across_intents():
         {"name": "read_file", "category": "File System"},
         {"name": "web_search", "category": "Web Search"},
         {"name": "browser_navigate", "category": "Browser"},
-        {"name": "run_shell", "category": "File System"},
+        {"name": "bash_start", "category": "File System"},
         {"name": "schedule_task", "category": "Scheduled Tasks"},
         {"name": "delegate_to_agent", "category": "Agents"},
     ]
@@ -533,11 +533,11 @@ def test_main_chat_stable_mode_keeps_small_direct_toolset_across_intents():
         "read_file",
         "web_search",
         "browser_navigate",
-        "run_shell",
+        "bash_start",
         "schedule_task",
         "delegate_to_agent",
     }
-    assert direct == ["read_file", "run_shell", "delegate_to_agent"]
+    assert direct == ["read_file", "bash_start", "delegate_to_agent"]
     assert deferred == {"web_search", "browser_navigate", "schedule_task"}
     assert agent._last_minimal_toolset is False
 
@@ -547,7 +547,7 @@ def test_stable_main_chat_core_has_bounded_tools_in_fixed_order():
 
     assert 8 <= len(STABLE_MAIN_CHAT_CORE_TOOLS) <= 19
     assert STABLE_MAIN_CHAT_CORE_TOOLS == (
-        "run_shell",
+        "bash_start",
         "read_file",
         "write_file",
         "edit_file",
@@ -577,7 +577,7 @@ def test_stable_main_chat_promotes_discovered_and_user_pinned_tools(monkeypatch)
 
     agent = Agent.__new__(Agent)
     tools = [
-        {"name": "run_shell", "category": "File System"},
+        {"name": "bash_start", "category": "File System"},
         {"name": "web_search", "category": "Web Search"},
         {"name": "schedule_task", "category": "Scheduled"},
         {"name": "browser_navigate", "category": "Browser"},
@@ -589,7 +589,7 @@ def test_stable_main_chat_promotes_discovered_and_user_pinned_tools(monkeypatch)
 
     assert [t["name"] for t in first] == [t["name"] for t in second]
     assert [t["name"] for t in first if not t.get("_deferred")] == [
-        "run_shell",
+        "bash_start",
         "web_search",
         "schedule_task",
     ]
@@ -600,7 +600,7 @@ def test_stable_main_chat_promotes_discovered_and_user_pinned_tools(monkeypatch)
 def test_structured_web_search_hint_promotes_only_web_search_for_current_request():
     agent = Agent.__new__(Agent)
     tools = [
-        {"name": "run_shell", "category": "File System"},
+        {"name": "bash_start", "category": "File System"},
         {"name": "web_search", "category": "Web Search"},
         {"name": "news_search", "category": "Web Search"},
         {"name": "web_fetch", "category": "Web Search"},
@@ -621,7 +621,7 @@ def test_structured_web_search_hint_promotes_only_web_search_for_current_request
 
     assert promoted == {"web_search"}
     assert [tool["name"] for tool in effective if not tool.get("_deferred")] == [
-        "run_shell",
+        "bash_start",
         "web_search",
     ]
     assert {tool["name"] for tool in effective if tool.get("_deferred")} == {

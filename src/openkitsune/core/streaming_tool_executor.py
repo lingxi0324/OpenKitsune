@@ -175,4 +175,4 @@ class StreamingToolExecutor:
     @staticmethod
     def _is_bash_error(tool_name: str, error: Exception) -> bool:
         """判断是否为 bash 执行错误（触发 sibling abort）。"""
-        return tool_name in ("run_shell", "bash", "execute_command")
+        return tool_name in ("bash_start", "bash_stdin", "bash_kill", "bash", "execute_command")

@@ -77,6 +77,7 @@ def resolve_max_text_length(provider: str | None, tts_config: dict[str, Any] | N
             DEFAULT_COMMAND_TTS_MAX_TEXT_LENGTH,
             resolve_command_provider_config,
         )
+
         if resolve_command_provider_config(key, cfg) is not None:
             return DEFAULT_COMMAND_TTS_MAX_TEXT_LENGTH
     except Exception:
@@ -92,10 +93,15 @@ def resolve_max_text_length(provider: str | None, tts_config: dict[str, Any] | N
 def audio_elevenlabs_model_cap(model_id: str) -> int | None:
     """ElevenLabs 模型感知字符上限（官方模型表）。"""
     caps = {
-        "eleven_v3": 5000, "eleven_ttv_v3": 5000,
-        "eleven_multilingual_v2": 10000, "eleven_multilingual_v1": 10000,
-        "eleven_english_sts_v2": 10000, "eleven_english_sts_v1": 10000,
-        "eleven_flash_v2": 30000, "eleven_flash_v2_5": 40000}
+        "eleven_v3": 5000,
+        "eleven_ttv_v3": 5000,
+        "eleven_multilingual_v2": 10000,
+        "eleven_multilingual_v1": 10000,
+        "eleven_english_sts_v2": 10000,
+        "eleven_english_sts_v1": 10000,
+        "eleven_flash_v2": 30000,
+        "eleven_flash_v2_5": 40000,
+    }
     return caps.get(model_id)
 
 
@@ -103,6 +109,7 @@ def _is_command_provider(provider: str, tts_config: dict[str, Any]) -> bool:
     """命令型 provider（用户自定义 shell 命令合成，见 :mod:`.tts_command`）。"""
     try:
         from .tts_command import resolve_command_provider_config
+
         return resolve_command_provider_config(provider, tts_config) is not None
     except Exception:
         return False
@@ -114,7 +121,7 @@ def _resolve_engine(provider: str, tts_config: dict[str, Any] | None = None) -> 
     ``tts_config`` 供命令型 provider 解析（``tts.providers.<name>``）。
     """
     engines: dict[str, Callable] = {
-        "edge": generate_edge_tts,          # async
+        "edge": generate_edge_tts,  # async
         "openai": generate_openai_tts,
         "deepinfra": generate_deepinfra_tts,
         "elevenlabs": generate_elevenlabs,
@@ -129,12 +136,15 @@ def _resolve_engine(provider: str, tts_config: dict[str, Any] | None = None) -> 
     key = provider.lower().strip()
     cfg = tts_config if tts_config is not None else {}
     if key not in engines and _is_command_provider(key, cfg):
+
         def _command_bound(text: str, output_path: str, cfg_: dict[str, Any]) -> str:
             from .tts_command import generate_command_tts, resolve_command_provider_config
+
             command_cfg = resolve_command_provider_config(key, cfg_)
             if command_cfg is None:
                 raise RuntimeError(f"TTS command provider '{key}' not configured")
             return generate_command_tts(text, output_path, key, command_cfg, cfg_)
+
         return _command_bound
     return engines.get(key)
 
@@ -147,11 +157,14 @@ def _resolve_local_engine(provider: str) -> Callable | None:
     key = provider.lower().strip()
     try:
         from .tts_local import generate_local_tts
+
         if key in generate_local_tts.SUPPORTED:
+
             def _bound(text: str, output_path: str, cfg: dict[str, Any]) -> str:
                 local_cfg = dict(cfg)
                 local_cfg["_provider"] = key
                 return generate_local_tts(text, output_path, local_cfg)
+
             return _bound
     except Exception:
         pass
@@ -162,8 +175,9 @@ def _is_async_engine(provider: str) -> bool:
     return provider.lower().strip() == "edge"
 
 
-def _run_engine(engine: Callable, text: str, output_path: str, tts_config: dict[str, Any],
-                provider: str) -> str:
+def _run_engine(
+    engine: Callable, text: str, output_path: str, tts_config: dict[str, Any], provider: str
+) -> str:
     """执行引擎（async 用事件循环；sync 直调）。
 
     支持三种调用上下文：
@@ -180,6 +194,7 @@ def _run_engine(engine: Callable, text: str, output_path: str, tts_config: dict[
     if not in_loop:
         return asyncio.run(engine(text, output_path, tts_config))
     import concurrent.futures
+
     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
         return pool.submit(asyncio.run, engine(text, output_path, tts_config)).result()
 
@@ -187,14 +202,24 @@ def _run_engine(engine: Callable, text: str, output_path: str, tts_config: dict[
 def _default_output_path(provider: str, fmt: str, output_dir: str) -> str:
     """默认输出路径 ``tts_<timestamp>.<fmt>``。"""
     from .config import ensure_output_dir
+
     ensure_output_dir()
-    return str(Path(output_dir) / f"tts_{os.path.getpid()}_{int(__import__('time').time() * 1000)}.{fmt}")
+    return str(
+        Path(output_dir) / f"tts_{os.path.getpid()}_{int(__import__('time').time() * 1000)}.{fmt}"
+    )
 
 
-def _resolve_output_format(tts_config: dict[str, Any], output_path: str | None,
-                           provider: str, voice_compatible: bool) -> str:
+def _resolve_output_format(
+    tts_config: dict[str, Any], output_path: str | None, provider: str, voice_compatible: bool
+) -> str:
     """输出格式：显式路径扩展名 > ``tts.output_format`` > provider/平台推断。"""
-    if output_path and Path(output_path).suffix.lower() in (".mp3", ".wav", ".ogg", ".opus", ".flac"):
+    if output_path and Path(output_path).suffix.lower() in (
+        ".mp3",
+        ".wav",
+        ".ogg",
+        ".opus",
+        ".flac",
+    ):
         return Path(output_path).suffix.lower().lstrip(".")
     fmt = str((tts_config.get("output_format") or "mp3").lower()).lstrip(".")
     if fmt not in ("mp3", "wav", "ogg", "opus", "flac"):
@@ -228,8 +253,12 @@ def _finalize_output(engine_path: str, output_path: str, provider: str, fmt: str
         shutil.move(engine_path, output_path)
         return output_path
     if ffmpeg:
-        audio._ffmpeg_run(ffmpeg, ["-i", engine_path, "-y", "-loglevel", "error", output_path],
-                          check=True, capture=False)
+        audio._ffmpeg_run(
+            ffmpeg,
+            ["-i", engine_path, "-y", "-loglevel", "error", output_path],
+            check=True,
+            capture=False,
+        )
         _remove_quietly(engine_path)
         return output_path
     shutil.move(engine_path, output_path)
@@ -275,7 +304,8 @@ def synthesize_text(
     if provider not in BUILTIN_TTS_PROVIDERS and not _is_command_provider(provider, cfg):
         raise ValueError(
             f"Unknown TTS provider '{provider}'. Built-in: {sorted(BUILTIN_TTS_PROVIDERS)}"
-            " (plus command providers in tts.providers)")
+            " (plus command providers in tts.providers)"
+        )
     engine = _resolve_engine(provider, cfg)
     if engine is None:
         raise RuntimeError(f"TTS engine '{provider}' unavailable (missing dependency)")
@@ -296,7 +326,11 @@ def synthesize_text(
             if output_path and len(chunks) == 1:
                 chunk_out = str(output_path)
             else:
-                stem = Path(output_path).stem if output_path else f"tts_{int(__import__('time').time() * 1000)}"
+                stem = (
+                    Path(output_path).stem
+                    if output_path
+                    else f"tts_{int(__import__('time').time() * 1000)}"
+                )
                 ext = Path(output_path).suffix if output_path else f".{fmt}"
                 chunk_out = str(Path(output_dir) / f"{stem}.part{index:02d}{ext}")
             Path(chunk_out).parent.mkdir(parents=True, exist_ok=True)
@@ -323,8 +357,9 @@ def synthesize_text(
     return {"paths": chunk_paths, "provider": provider, "format": fmt, "combined": False}
 
 
-def _combine_chunks(chunk_paths: list[str], output_path: str, fmt: str,
-                    voice_compatible: bool, cfg: dict[str, Any]) -> tuple[list[str], bool]:
+def _combine_chunks(
+    chunk_paths: list[str], output_path: str, fmt: str, voice_compatible: bool, cfg: dict[str, Any]
+) -> tuple[list[str], bool]:
     """按目标路径合并分块（ffmpeg concat）；超限时按平台 profile 打包。"""
     profile = audio.resolve_audio_delivery_profile(None, cfg)
     # 先尝试直接合并
@@ -335,13 +370,15 @@ def _combine_chunks(chunk_paths: list[str], output_path: str, fmt: str,
         return [combined], True
     # 失败或超限：按 profile 打包
     final_paths, combined_any = audio.build_audio_delivery_files(
-        chunk_paths, output_path, profile, voice_compatible=voice_compatible)
+        chunk_paths, output_path, profile, voice_compatible=voice_compatible
+    )
     return final_paths, combined_any
 
 
 def get_output_dir_path(tts_config: dict[str, Any]) -> str:
     """输出目录：``tts.output_dir`` > voice 配置 output_dir > data/voice_cache。"""
     from .config import get_output_dir
+
     configured = tts_config.get("output_dir")
     if isinstance(configured, str) and configured.strip():
         return os.path.expandvars(configured.strip())
@@ -359,6 +396,7 @@ def list_available_providers() -> list[str]:
             continue
     try:
         from .tts_command import iter_command_providers
+
         for name, _ in iter_command_providers(get_tts_config()):
             if name not in available:
                 available.append(name)

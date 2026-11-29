@@ -1517,7 +1517,10 @@ ID: {result.test_id}
                     "write_file",
                     "edit_file",
                     "list_directory",
-                    "run_shell",
+                    "bash_start",
+                    "bash_status",
+                    "bash_kill",
+                    "bash_list",
                     "list_skills",
                     "get_skill_info",
                     "list_mcp_servers",
@@ -1545,7 +1548,7 @@ ID: {result.test_id}
 {fix_instruction}
 
 ## 要求
-1. 你需要 **直接修复** 工具层问题（内置工具/skills/MCP/channels 等），只能使用当前实际暴露的 `glob`、`grep`、`read_file`、`write_file`、`edit_file`、`list_directory`、`run_shell`、`list_skills`、`get_skill_info`、`list_mcp_servers` 等工具
+1. 你需要 **直接修复** 工具层问题（内置工具/skills/MCP/channels 等），只能使用当前实际暴露的 `glob`、`grep`、`read_file`、`write_file`、`edit_file`、`list_directory`、`bash_start`、`bash_status`、`bash_kill`、`bash_list`、`list_skills`、`get_skill_info`、`list_mcp_servers` 等工具
 2. **禁止** 修改 Kitsune 核心系统代码（`src/openkitsune/core/`、`src/openkitsune/llm/`、`src/openkitsune/memory/`、`src/openkitsune/scheduler/`、`src/openkitsune/storage/`、`src/openkitsune/agents/` 等）
 3. **禁止** 进行 Windows/系统层面优化与命令操作（注册表、计划任务、权限修复、服务/进程管理等）；如果需要这些操作，请写入“需人工处理”的结论
 4. 修复后验证结果是否正确（能用轻量验证就做，如 list_skills、list_mcp_servers、读取文件等）

@@ -24,8 +24,10 @@ view_switch_review.py —— 视角切换审查点 · 生产接入适配器
   4) 有界修复：机器裁决通过后最多一次 think_lightweight 修复调用（预算可配）。
   5) 全程 try/except：任何异常 → 原响应原样返回，不改变既有流程。
 """
+
 from __future__ import annotations
 
+import inspect
 import logging
 import re
 import time
@@ -48,7 +50,9 @@ FAKE_CONFIRM_RE = re.compile(
     r"已(完成|写入|写进|修复|删除|删掉|验证|确认|创建|新建|保存|更新|替换|移动|迁移|复制|改名)"
 )
 # 通用完成话术（"任务已完成""搞定"等）——短回答空话
-GENERIC_DONE_RE = re.compile(r"(任务|事情|工作|全部|所有).{0,6}(完成|搞定|办妥)|已全部.{0,4}(完成|处理)")
+GENERIC_DONE_RE = re.compile(
+    r"(任务|事情|工作|全部|所有).{0,6}(完成|搞定|办妥)|已全部.{0,4}(完成|处理)"
+)
 
 # ── 犹豫词（低置信信号） ──
 HEDGE_WORDS = ("应该", "可能", "大概", "也许", "猜测", "疑似", "不确定", "有待", "未必", "拿不准")
@@ -58,12 +62,14 @@ HEDGE_WORDS = ("应该", "可能", "大概", "也许", "猜测", "疑似", "不�
 class ViewSwitchConfig:
     """接入配置（可被 settings 覆盖；字段用 getattr 读取，缺失时走默认值）"""
 
-    enabled: bool = True            # 总开关；False = 完全零行为变化
-    max_review_tokens: int = 200    # 审查输出预算（用户拍板）
-    max_repair_tokens: int = 800    # 修复输出预算（一次，有界）
-    max_repairs: int = 1            # 修复次数上限（连 2 次需补证升级的语义=最多 1 次自动修复，仍不满足转人工）
+    enabled: bool = True  # 总开关；False = 完全零行为变化
+    max_review_tokens: int = 200  # 审查输出预算（用户拍板）
+    max_repair_tokens: int = 800  # 修复输出预算（一次，有界）
+    max_repairs: int = (
+        1  # 修复次数上限（连 2 次需补证升级的语义=最多 1 次自动修复，仍不满足转人工）
+    )
     max_evidence_chars: int = 6000  # 证据池注入上限（防止上下文膨胀，效率）
-    temperature: float = 0.0        # 审查/修复均用确定性采样
+    temperature: float = 0.0  # 审查/修复均用确定性采样
 
 
 def config_from_settings() -> ViewSwitchConfig:
@@ -196,9 +202,7 @@ def parse_verdict(text: str) -> tuple[str, str, list[str]]:
 
 # 可行动性：异议必须带"编号/第N处/N:"索引 或 明确处理判定词（修复/保留/重做/应为/错误…）。
 # 用信号而非长度：短而精准的"编号7应为修复"是可行动异议；泛泛的"工件声称…"不是。
-_ACTIONABLE_RE = re.compile(
-    r"(?:编号|第)\s*\d+|\d{1,2}\s*[：:]|修复|保留|重做|应为|错误|不符|冲突"
-)
+_ACTIONABLE_RE = re.compile(r"(?:编号|第)\s*\d+|\d{1,2}\s*[：:]|修复|保留|重做|应为|错误|不符|冲突")
 
 
 def _actionable_objection(obj: str) -> bool:
@@ -307,6 +311,46 @@ def _clean_resp(resp: Any) -> str:
     return str(content or "").strip()
 
 
+def _supports_messages(brain: Any) -> bool:
+    """Whether ``brain.think_lightweight`` accepts the ``messages=`` surface.
+
+    The agent runtime currently uses ``core._brain_runtime.Brain`` whose
+    ``think_lightweight`` only accepts a single prompt, while the v2
+    ``agent.brain.Brain`` also accepts ``messages``.  Probing the signature
+    keeps view-switch review working against both implementations instead of
+    raising ``unexpected keyword argument 'messages'`` and silently skipping
+    the repair.
+    """
+    try:
+        params = inspect.signature(brain.think_lightweight).parameters
+    except (TypeError, ValueError):
+        return False
+    return "messages" in params
+
+
+async def _call_lightweight(
+    brain: Any,
+    *,
+    system: str,
+    prompt: str,
+    max_tokens: int,
+    temperature: float,
+) -> Any:
+    """Call ``think_lightweight`` using the surface the brain actually exposes."""
+    if _supports_messages(brain):
+        return await brain.think_lightweight(
+            system=system,
+            messages=[{"role": "user", "content": prompt}],
+            max_tokens=max_tokens,
+            temperature=temperature,
+        )
+    return await brain.think_lightweight(
+        prompt=prompt,
+        system=system,
+        max_tokens=max_tokens,
+    )
+
+
 async def view_switch_review(
     brain: Any,
     *,
@@ -354,9 +398,10 @@ async def view_switch_review(
     # 2) 审查（三态 + 预算）
     t0 = time.time()
     try:
-        resp = await brain.think_lightweight(
+        resp = await _call_lightweight(
+            brain,
             system="你是严格的事实审查工程师。只依据提供的证据池作事实性判断，绝不臆测。",
-            messages=[{"role": "user", "content": review_prompt}],
+            prompt=review_prompt,
             max_tokens=cfg.max_review_tokens,
             temperature=cfg.temperature,
         )
@@ -379,7 +424,9 @@ async def view_switch_review(
     if not verified:
         logger.info(
             "[view_switch] 机器裁决拒绝（%s）→ 维持原判。verdict=%s objection=%s",
-            vreason, state, objection[:80],
+            vreason,
+            state,
+            objection[:80],
         )
         return final_text, report
 
@@ -388,9 +435,10 @@ async def view_switch_review(
     repaired_text = final_text
     for _ in range(max(1, cfg.max_repairs)):
         try:
-            rresp = await brain.think_lightweight(
+            rresp = await _call_lightweight(
+                brain,
                 system="你是严谨的任务执行者。按修复指令修正事实性错误，保持其余内容不变。",
-                messages=[{"role": "user", "content": build_repair_prompt(task_description, final_text, objection)}],
+                prompt=build_repair_prompt(task_description, final_text, objection),
                 max_tokens=cfg.max_repair_tokens,
                 temperature=cfg.temperature,
             )
@@ -409,6 +457,8 @@ async def view_switch_review(
     report["repair_ms"] = int((time.time() - t1) * 1000)
     logger.info(
         "[view_switch] 终审完成 verdict=%s verified=True repaired=%s objection=%s",
-        state, report["repaired"], objection[:80],
+        state,
+        report["repaired"],
+        objection[:80],
     )
     return repaired_text, report

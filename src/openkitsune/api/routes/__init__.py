@@ -9,6 +9,7 @@ from . import (
     build_info,
     chat,
     chat_models,
+    chat_tasks,
     config,
     desktop,
     diagnostics,

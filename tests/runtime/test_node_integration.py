@@ -62,11 +62,11 @@ def _ledger_json(
 ) -> str:
     return json.dumps(
         {
-            "is_request_satisfied":   {"answer": satisfied, "reason": "r"},
+            "is_request_satisfied": {"answer": satisfied, "reason": "r"},
             "is_progress_being_made": {"answer": progress, "reason": "r"},
-            "is_in_loop":             {"answer": False, "reason": "r"},
-            "instruction_or_question":{"answer": instruction, "reason": "r"},
-            "next_speaker":           {"answer": speaker, "reason": "r"},
+            "is_in_loop": {"answer": False, "reason": "r"},
+            "instruction_or_question": {"answer": instruction, "reason": "r"},
+            "next_speaker": {"answer": speaker, "reason": "r"},
         }
     )
 
@@ -169,6 +169,7 @@ async def test_supervisor_drives_three_node_types_through_one_pipeline() -> None
         image_brain_calls += 1
         if image_brain_calls == 1:
             from openkitsune.runtime.nodes import ToolCallRequest
+
             return BrainResponse(
                 tool_call=ToolCallRequest(
                     tool_name="hh_image_create",
@@ -245,9 +246,7 @@ async def test_supervisor_drives_three_node_types_through_one_pipeline() -> None
 
     messenger = Messenger(registry=registry, stream=stream)
 
-    async def deliver(
-        speaker: str, instruction: str, progress: ProgressLedger
-    ) -> DelegationResult:
+    async def deliver(speaker: str, instruction: str, progress: ProgressLedger) -> DelegationResult:
         return await messenger.deliver(
             speaker,
             instruction,
@@ -324,9 +323,7 @@ async def test_supervisor_drives_three_node_types_through_one_pipeline() -> None
     # --- assertions -------------------------------------------------------
 
     assert outcome.outcome is FinalOutcome.DONE
-    assert len(storyboard_invocations) == 1, (
-        "storyboard tool ran exactly once via ToolNode"
-    )
+    assert len(storyboard_invocations) == 1, "storyboard tool ran exactly once via ToolNode"
 
     types = [e.type for e in events]
 

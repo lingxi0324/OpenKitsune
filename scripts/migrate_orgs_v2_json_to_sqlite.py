@@ -82,23 +82,17 @@ def _load_json_orgs(json_path: Path) -> tuple[list[tuple[str, dict]], int]:
     try:
         raw = json.loads(json_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        logger.warning(
-            "could not parse %s (%s); migration is a no-op", json_path, exc
-        )
+        logger.warning("could not parse %s (%s); migration is a no-op", json_path, exc)
         return [], 0
     orgs_raw = raw.get("orgs", {}) if isinstance(raw, dict) else {}
     if not isinstance(orgs_raw, dict):
-        logger.warning(
-            "%s has no 'orgs' object; nothing to migrate", json_path
-        )
+        logger.warning("%s has no 'orgs' object; nothing to migrate", json_path)
         return [], 0
     out: list[tuple[str, dict]] = []
     malformed = 0
     for org_id, payload in orgs_raw.items():
         if not isinstance(payload, dict):
-            logger.warning(
-                "[migrate] skipping malformed json row id=%s (not a dict)", org_id
-            )
+            logger.warning("[migrate] skipping malformed json row id=%s (not a dict)", org_id)
             malformed += 1
             continue
         out.append((str(org_id), payload))
@@ -112,8 +106,8 @@ def migrate(
     apply: bool,
 ) -> MigrationReport:
     """Perform (or dry-run) the migration. Returns a structured report."""
-    from openkitsune.runtime.models import OrgV2
     from openkitsune.orgs.sqlite_store import SqliteOrgStore
+    from openkitsune.runtime.models import OrgV2
 
     rows, malformed = _load_json_orgs(json_path)
     seen = len(rows) + malformed
@@ -125,7 +119,9 @@ def migrate(
     if not apply:
         logger.info(
             "[dry-run] would migrate %d org(s) into %s (skipping %d malformed)",
-            len(rows), sqlite_path, malformed,
+            len(rows),
+            sqlite_path,
+            malformed,
         )
         return MigrationReport(seen, len(rows), 0, malformed)
     sqlite_path.parent.mkdir(parents=True, exist_ok=True)
@@ -135,9 +131,7 @@ def migrate(
             try:
                 org = OrgV2.from_jsonable(payload)
             except (KeyError, ValueError, TypeError) as exc:
-                logger.warning(
-                    "[migrate] dropping malformed payload id=%s (%s)", org_id, exc
-                )
+                logger.warning("[migrate] dropping malformed payload id=%s (%s)", org_id, exc)
                 malformed += 1
                 continue
             try:
@@ -166,9 +160,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Override ``settings.data_dir``; useful for tests.",
     )
-    parser.add_argument(
-        "-v", "--verbose", action="store_true", help="Verbose logging."
-    )
+    parser.add_argument("-v", "--verbose", action="store_true", help="Verbose logging.")
     args = parser.parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,

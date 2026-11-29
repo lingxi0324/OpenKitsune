@@ -1,7 +1,7 @@
 """L3 Integration Tests: Remaining API endpoints (files, skills, token_stats, im, logs, upload, models)."""
 
-import pytest
 import httpx
+import pytest
 
 from openkitsune.api.server import create_app
 

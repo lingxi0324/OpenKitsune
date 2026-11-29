@@ -357,9 +357,7 @@ async def test_cancel_all_for_org_cancels_every_supervisor() -> None:
 
 @pytest.mark.asyncio
 async def test_failed_supervisor_reason_is_published_to_user() -> None:
-    failure_reason = (
-        "Supervisor 指定的编排端点或模型不可用（HTTP 404）：target model not found"
-    )
+    failure_reason = "Supervisor 指定的编排端点或模型不可用（HTTP 404）：target model not found"
 
     class _ExplicitFailureSupervisor(_FakeSupervisor):
         async def run(self) -> SupervisorOutcome:

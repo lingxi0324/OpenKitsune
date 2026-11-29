@@ -71,7 +71,7 @@ class ToolCatalog:
 1. **Installed skills** — check skills/ first
 2. **MCP server tools** — external integrations via MCP protocol
 3. **Shell commands** — system commands and scripts
-4. **Temporary scripts** — write_file + run_shell for one-off tasks
+4. **Temporary scripts** — write_file + bash_start for one-off tasks
 5. **Search + install** — find and install new capabilities from GitHub
 6. **Create skills** — use skill-creator for permanent capabilities
 
@@ -96,7 +96,7 @@ but with full schema you'll fill arguments more reliably.
 1. **已安装的 Skill** — 先检查 skills/ 目录
 2. **MCP 服务工具** — 通过 MCP 协议接入的外部能力
 3. **Shell 命令** — 系统命令和脚本
-4. **临时脚本** — write_file + run_shell 处理一次性任务
+4. **临时脚本** — write_file + bash_start 处理一次性任务
 5. **搜索 + 安装** — 从 GitHub 等源查找并安装新能力
 6. **创建 Skill** — 用 skill-creator 沉淀长期可复用的能力
 
@@ -114,6 +114,7 @@ but with full schema you'll fill arguments more reliably.
     # 不在此列表中的分类会自动追加到末尾
     CATEGORY_ORDER = [
         "File System",
+        "Process",
         "Agent",
         "Skills",
         "Plugin",
@@ -439,9 +440,7 @@ but with full schema you'll fill arguments more reliably.
             return ""
         # 核心索引刻意列出 STABLE 核心工具本身（它们正是要常驻的名字），
         # 非核心工具不逐条注入、统一走 tool_search 按需发现。
-        core_names = sorted(
-            n for n in self._tools if n in STABLE_MAIN_CHAT_CORE_TOOL_SET
-        )
+        core_names = sorted(n for n in self._tools if n in STABLE_MAIN_CHAT_CORE_TOOL_SET)
         # 兜底：若核心集未命中（例如仅子集注册），退化为全部已注册工具名，
         # 保证模型至少知道有哪些可查。
         if not core_names:

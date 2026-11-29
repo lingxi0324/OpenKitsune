@@ -72,9 +72,14 @@ class TestStableState:
         assert "mss" in result["capabilities"]
 
     def test_happy_path_shape(self):
-        shot = {"ok": True, "path": "C:/x.png", "format": "png",
-                "captured_at": "2026-01-01T00:00:00Z", "recent": True,
-                "context_id": "s1"}
+        shot = {
+            "ok": True,
+            "path": "C:/x.png",
+            "format": "png",
+            "captured_at": "2026-01-01T00:00:00Z",
+            "recent": True,
+            "context_id": "s1",
+        }
         result = desktop_state.stable_state(
             context_id="s1",
             screen_size={"width": 1920, "height": 1080},
@@ -104,22 +109,24 @@ _FAKE_HEAVY = {
 }
 
 _FAKE_SHOT = {
-    "ok": True, "path": "C:/shots/desktop.png", "format": "png",
-    "width": 1920, "height": 1080,
-    "captured_at": "2026-01-01T00:00:00Z", "recent": True,
-    "context_id": "s1", "error": "",
+    "ok": True,
+    "path": "C:/shots/desktop.png",
+    "format": "png",
+    "width": 1920,
+    "height": 1080,
+    "captured_at": "2026-01-01T00:00:00Z",
+    "recent": True,
+    "context_id": "s1",
+    "error": "",
 }
 
 
 class TestCollectState:
     def test_happy_path_includes_screenshot(self, monkeypatch):
         monkeypatch.setattr(desktop_state, "_state_enabled", lambda: True)
-        monkeypatch.setattr(desktop_state, "_collect_heavy_state",
-                            lambda errors: dict(_FAKE_HEAVY))
-        monkeypatch.setattr(desktop_state, "_collect_pointer",
-                            lambda errors: {"x": 30, "y": 40})
-        monkeypatch.setattr(desktop_state, "capture_screenshot",
-                            lambda **kw: dict(_FAKE_SHOT))
+        monkeypatch.setattr(desktop_state, "_collect_heavy_state", lambda errors: dict(_FAKE_HEAVY))
+        monkeypatch.setattr(desktop_state, "_collect_pointer", lambda errors: {"x": 30, "y": 40})
+        monkeypatch.setattr(desktop_state, "capture_screenshot", lambda **kw: dict(_FAKE_SHOT))
 
         result = desktop_state.collect_state(include_screenshot=True, context_id="s1")
 
@@ -140,12 +147,9 @@ class TestCollectState:
     def test_missing_capability_appends_error(self, monkeypatch):
         monkeypatch.setattr(desktop_state, "_state_enabled", lambda: True)
         heavy = dict(_FAKE_HEAVY)
-        heavy["capabilities"] = {"mss": "", "pyautogui": "ok",
-                                 "pywinauto": "ok", "PIL": "ok"}
-        monkeypatch.setattr(desktop_state, "_collect_heavy_state",
-                            lambda errors: heavy)
-        monkeypatch.setattr(desktop_state, "_collect_pointer",
-                            lambda errors: {"x": 0, "y": 0})
+        heavy["capabilities"] = {"mss": "", "pyautogui": "ok", "pywinauto": "ok", "PIL": "ok"}
+        monkeypatch.setattr(desktop_state, "_collect_heavy_state", lambda errors: heavy)
+        monkeypatch.setattr(desktop_state, "_collect_pointer", lambda errors: {"x": 0, "y": 0})
 
         result = desktop_state.collect_state()
         assert result["ok"] is False
@@ -159,17 +163,21 @@ class TestCollectState:
 
 class TestCompactPromptContext:
     def test_renders_bounded_block(self):
-        windows = [
-            {"title": f"W{i}", "class_name": f"C{i}"} for i in range(10)
-        ]
+        windows = [{"title": f"W{i}", "class_name": f"C{i}"} for i in range(10)]
         fake_state = desktop_state.stable_state(
             context_id="s1",
             screen_size={"width": 1920, "height": 1080},
             pointer={"x": 11, "y": 22},
             active_window={"title": "Notepad", "class_name": "Notepad"},
             windows=windows,
-            screenshot={"ok": True, "path": "C:/shot.png", "recent": True,
-                        "format": "png", "captured_at": "x", "context_id": "s1"},
+            screenshot={
+                "ok": True,
+                "path": "C:/shot.png",
+                "recent": True,
+                "format": "png",
+                "captured_at": "x",
+                "context_id": "s1",
+            },
             capabilities={"mss": "ok"},
             errors=[],
         )
@@ -249,18 +257,17 @@ class TestScreenshotPruning:
         return directory
 
     def test_ephemeral_keeps_only_latest(self, tmp_path, monkeypatch):
-        import time as _time
 
         directory = self._make_dir(tmp_path)
-        monkeypatch.setattr(desktop_state, "screenshots_dir", lambda cid="": tmp_path / "screenshots" / cid)
+        monkeypatch.setattr(
+            desktop_state, "screenshots_dir", lambda cid="": tmp_path / "screenshots" / cid
+        )
         (tmp_path / "screenshots" / "ctx" / "a.png").write_bytes(b"x")
         (tmp_path / "screenshots" / "ctx" / "b.png").write_bytes(b"x")
         keep = tmp_path / "screenshots" / "ctx" / "c.png"
         keep.write_bytes(b"x")
 
-        desktop_state._prune_screenshots(
-            context_id="ctx", keep_path=keep, max_age_seconds=None
-        )
+        desktop_state._prune_screenshots(context_id="ctx", keep_path=keep, max_age_seconds=None)
 
         remaining = sorted(p.name for p in directory.iterdir())
         assert remaining == ["c.png"]  # 无论新旧，仅保留最新一张
@@ -268,7 +275,9 @@ class TestScreenshotPruning:
     def test_default_age_window_keeps_recent(self, tmp_path, monkeypatch):
         import time as _time
 
-        monkeypatch.setattr(desktop_state, "screenshots_dir", lambda cid="": tmp_path / "screenshots" / cid)
+        monkeypatch.setattr(
+            desktop_state, "screenshots_dir", lambda cid="": tmp_path / "screenshots" / cid
+        )
         directory = tmp_path / "screenshots" / "ctx"
         directory.mkdir(parents=True)
         old = directory / "old.png"
@@ -317,8 +326,14 @@ class TestDesktopRoutes:
         assert captured["screenshot_transport"] == "ephemeral"
 
     def test_state_route_adds_file_url_for_recent_shot(self, monkeypatch):
-        shot = {"ok": True, "path": "C:/shot.png", "format": "png",
-                "captured_at": "x", "recent": True, "context_id": "s1"}
+        shot = {
+            "ok": True,
+            "path": "C:/shot.png",
+            "format": "png",
+            "captured_at": "x",
+            "recent": True,
+            "context_id": "s1",
+        }
         fake = desktop_state.stable_state(
             screen_size={"width": 1920, "height": 1080},
             screenshot=shot,
@@ -333,9 +348,17 @@ class TestDesktopRoutes:
         assert result["screenshot"]["file_url"].startswith("/api/files?path=")
 
     def test_screenshot_route_returns_path_and_url(self, monkeypatch):
-        shot = {"ok": True, "path": "C:/shot.png", "format": "png",
-                "width": 1920, "height": 1080, "captured_at": "x",
-                "recent": True, "context_id": "s1", "error": ""}
+        shot = {
+            "ok": True,
+            "path": "C:/shot.png",
+            "format": "png",
+            "width": 1920,
+            "height": 1080,
+            "captured_at": "x",
+            "recent": True,
+            "context_id": "s1",
+            "error": "",
+        }
         monkeypatch.setattr(
             "openkitsune.tools.desktop.state.capture_screenshot",
             lambda **kw: shot,

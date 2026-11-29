@@ -135,17 +135,13 @@ def test_non_workbench_node_with_binding_is_invalid() -> None:
 
 
 def test_edge_must_reference_existing_node_ids() -> None:
-    tpl = _good_template(
-        edges=(EdgeSpec(src="art_director", dst="ghost"),)
-    )
+    tpl = _good_template(edges=(EdgeSpec(src="art_director", dst="ghost"),))
     with pytest.raises(TemplateValidationError, match="edge dst"):
         tpl.validate()
 
 
 def test_edge_self_loop_is_invalid() -> None:
-    tpl = _good_template(
-        edges=(EdgeSpec(src="art_director", dst="art_director"),)
-    )
+    tpl = _good_template(edges=(EdgeSpec(src="art_director", dst="art_director"),))
     with pytest.raises(TemplateValidationError, match="src and dst must differ"):
         tpl.validate()
 
@@ -185,8 +181,13 @@ def test_defaults_must_be_positive() -> None:
 def test_defaults_default_channel_set_matches_adr_0006() -> None:
     d = DefaultsSpec()
     expected = {
-        "values", "updates", "tasks", "checkpoints",
-        "messages", "progress_ledger", "lifecycle",
+        "values",
+        "updates",
+        "tasks",
+        "checkpoints",
+        "messages",
+        "progress_ledger",
+        "lifecycle",
     }
     assert set(d.stream_channels) == expected
 
@@ -203,9 +204,7 @@ def test_guardrail_options_must_be_dict() -> None:
 
 
 def test_guardrail_attaches_to_node_validates_via_node_validate() -> None:
-    node = _good_node(
-        guardrails=(GuardrailSpec(type="min_items", options={"field": "x", "n": 3}),)
-    )
+    node = _good_node(guardrails=(GuardrailSpec(type="min_items", options={"field": "x", "n": 3}),))
     node.validate()
 
 

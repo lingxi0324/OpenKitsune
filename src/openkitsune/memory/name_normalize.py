@@ -213,7 +213,7 @@ def _replace_assistant(text: str, name: str) -> str:
     # 3) 模型：保护技术语境，再按人称动词替换
     text, ph1 = _protect(text, _MODEL_TECH_FOLLOW, "4")
     text, ph2 = _protect(text, _MODEL_TECH_PRE, "5")
-    text = _MODEL_PERSON_FOLLOW.sub(lambda m: name + m.group(0)[len("模型"):], text)
+    text = _MODEL_PERSON_FOLLOW.sub(lambda m: name + m.group(0)[len("模型") :], text)
     text = _restore(text, ph2)
     text = _restore(text, ph1)
 

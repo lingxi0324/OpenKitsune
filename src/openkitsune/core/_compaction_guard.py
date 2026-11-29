@@ -32,12 +32,12 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 # 默认参数（可被 config.py 覆盖，见 Settings.context_compaction_*）
-_DEFAULT_FAILURE_COOLDOWN_SECONDS = 600.0   # 摘要失败后冷却：避免每轮重试
-_DEFAULT_MAX_INEFFECTIVE_STRIKES = 2        # 无效压缩连续次数 → 熔断
-_DEFAULT_MAX_FALLBACK_STREAK = 2            # fallback 摘要连续次数 → 熔断
-_DEFAULT_RECOVERY_SECONDS = 3600.0          # 熔断后恢复窗口（到期放行一次探针）
-_DEFAULT_STRUCTURAL_BACKOFF_SECONDS = 300.0 # 结构性 no-op 后的短退避
-_DEFAULT_FEASIBILITY_SKIP_FRACTION = 0.25   # 中间区 < soft_limit×此比例 → 跳过 LLM
+_DEFAULT_FAILURE_COOLDOWN_SECONDS = 600.0  # 摘要失败后冷却：避免每轮重试
+_DEFAULT_MAX_INEFFECTIVE_STRIKES = 2  # 无效压缩连续次数 → 熔断
+_DEFAULT_MAX_FALLBACK_STREAK = 2  # fallback 摘要连续次数 → 熔断
+_DEFAULT_RECOVERY_SECONDS = 3600.0  # 熔断后恢复窗口（到期放行一次探针）
+_DEFAULT_STRUCTURAL_BACKOFF_SECONDS = 300.0  # 结构性 no-op 后的短退避
+_DEFAULT_FEASIBILITY_SKIP_FRACTION = 0.25  # 中间区 < soft_limit×此比例 → 跳过 LLM
 
 
 class CompactionGuard:
@@ -78,9 +78,7 @@ class CompactionGuard:
         self.max_fallback_streak = max(1, int(max_fallback_streak))
         self.recovery_seconds = max(1.0, float(recovery_seconds))
         self.structural_backoff_seconds = max(0.0, float(structural_backoff_seconds))
-        self.feasibility_skip_fraction = min(
-            1.0, max(0.05, float(feasibility_skip_fraction))
-        )
+        self.feasibility_skip_fraction = min(1.0, max(0.05, float(feasibility_skip_fraction)))
         self._store = store
         self._state_key = state_key
         # 进程内状态；存在 store 时由 load() 覆盖
@@ -199,11 +197,7 @@ class CompactionGuard:
         """只读版本的阻断原因（不触发恢复窗口计时），供日志/遥测。"""
         if not self._tripped():
             return None
-        return (
-            "cooldown"
-            if time.time() < self._summary_failure_cooldown_until
-            else "ineffective"
-        )
+        return "cooldown" if time.time() < self._summary_failure_cooldown_until else "ineffective"
 
     # ------------------------------------------------------------------
     # 恢复探针（有界熔断的核心）

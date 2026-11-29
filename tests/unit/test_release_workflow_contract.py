@@ -11,9 +11,7 @@ PREPARE = ROOT / ".github" / "actions" / "desktop-build-prepare" / "action.yml"
 CI = ROOT / ".github" / "workflows" / "ci.yml"
 PUBLISH = ROOT / ".github" / "workflows" / "publish-release.yml"
 TAURI_CONFIG = ROOT / "apps" / "setup-center" / "src-tauri" / "tauri.conf.json"
-LOCAL_TAURI_CONFIG = (
-    ROOT / "apps" / "setup-center" / "src-tauri" / "tauri.local-build.conf.json"
-)
+LOCAL_TAURI_CONFIG = ROOT / "apps" / "setup-center" / "src-tauri" / "tauri.local-build.conf.json"
 LOCAL_FULL_TAURI_CONFIG = (
     ROOT / "apps" / "setup-center" / "src-tauri" / "tauri.local-full-build.conf.json"
 )
@@ -165,10 +163,7 @@ def test_ci_full_build_parallelizes_independent_packagers() -> None:
     parallel_run = steps_by_name["Build Rust and docs in parallel"]["run"]
     assert "cargo build --release --features tauri/custom-protocol" in parallel_run
     assert "wait_for_build" in parallel_run
-    assert all(
-        f'wait_for_build "${name}_pid" {name}' in parallel_run
-        for name in ("rust", "docs")
-    )
+    assert all(f'wait_for_build "${name}_pid" {name}' in parallel_run for name in ("rust", "docs"))
     assert "backend_pid" not in parallel_run
     assert "frontend_pid" not in parallel_run
 

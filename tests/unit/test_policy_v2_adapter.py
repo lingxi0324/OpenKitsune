@@ -281,12 +281,12 @@ class TestFailClosed:
         assert decision.action == DecisionAction.ALLOW
         assert "adapter_fail_open_safe" in decision.chain[0].name
 
-    def test_run_shell_fail_closed(self, monkeypatch):
+    def test_bash_start_fail_closed(self, monkeypatch):
         monkeypatch.setattr(
             "openkitsune.core.policy_v2.adapter._get_engine",
             lambda: (_ for _ in ()).throw(RuntimeError("x")),
         )
-        decision = evaluate_via_v2("run_shell", {"command": "echo hi"})
+        decision = evaluate_via_v2("bash_start", {"command": "echo hi"})
         assert decision.action == DecisionAction.DENY
 
 

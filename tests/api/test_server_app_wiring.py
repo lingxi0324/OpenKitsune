@@ -1,4 +1,4 @@
-﻿"""tests/api/test_server_app_wiring.py
+"""tests/api/test_server_app_wiring.py
 
 Regression guard for **F-1** (P-RC-9 post-closure smoke; round RT001).
 

@@ -124,9 +124,7 @@ def _run_git_numstat(repo: Path) -> str:
         check=False,
     )
     if proc.returncode != 0:
-        raise RuntimeError(
-            f"git diff failed (exit={proc.returncode}): {proc.stderr.strip()}"
-        )
+        raise RuntimeError(f"git diff failed (exit={proc.returncode}): {proc.stderr.strip()}")
     return proc.stdout
 
 
@@ -142,10 +140,7 @@ def _format_report(r: CommitGuardResult) -> str:
             f"(>= {WARN_THRESHOLD}); approaching the {REJECT_THRESHOLD} cap."
         )
     else:
-        head = (
-            f"ok: staged diff is {r.total_loc} hand-written LOC "
-            f"(< {WARN_THRESHOLD})."
-        )
+        head = f"ok: staged diff is {r.total_loc} hand-written LOC (< {WARN_THRESHOLD})."
     if r.skipped_files:
         head += "\n  skipped (auto-generated): " + ", ".join(r.skipped_files[:10])
     return head
@@ -154,9 +149,7 @@ def _format_report(r: CommitGuardResult) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--staged", action="store_true", help="(default)")
-    parser.add_argument(
-        "--repo", type=Path, default=Path.cwd(), help="Repo root."
-    )
+    parser.add_argument("--repo", type=Path, default=Path.cwd(), help="Repo root.")
     args = parser.parse_args(argv)
     numstat = _run_git_numstat(args.repo)
     result = evaluate(numstat)

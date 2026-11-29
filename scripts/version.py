@@ -22,7 +22,6 @@ import re
 import sys
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -73,7 +72,6 @@ def _update_pyproject(version: str) -> bool:
     if not m:
         raise RuntimeError("pyproject.toml 找不到 [project] 段")
     section = m.group(0)
-    sec_body = m.group(1)
 
     vm = re.search(r'(?m)^version\s*=\s*"([^"]+)"\s*$', section)
     if not vm:
@@ -308,7 +306,9 @@ def check(expected: str | None) -> int:
 
     # Plugin SDK: version.py 和 pyproject.toml 必须一致（SDK 版本独立于主包）
     sdk_pyproject = ROOT / "openkitsune-plugin-sdk" / "pyproject.toml"
-    sdk_version_py = ROOT / "openkitsune-plugin-sdk" / "src" / "openkitsune_plugin_sdk" / "version.py"
+    sdk_version_py = (
+        ROOT / "openkitsune-plugin-sdk" / "src" / "openkitsune_plugin_sdk" / "version.py"
+    )
     if sdk_pyproject.exists() and sdk_version_py.exists():
         sdk_pp_text = _read_text(sdk_pyproject)
         spm = re.search(r'(?ms)^\[project\]\s*\n.*?^version\s*=\s*"([^"]+)"\s*$', sdk_pp_text)
@@ -338,7 +338,7 @@ def main() -> int:
     sub_set = sub.add_parser("set", help="设置 VERSION 并同步所有文件")
     sub_set.add_argument("version")
 
-    sub_sync = sub.add_parser("sync", help="从 VERSION 同步到所有文件")
+    sub.add_parser("sync", help="从 VERSION 同步到所有文件")
 
     sub_check = sub.add_parser("check", help="校验所有文件版本是否与 VERSION 一致")
     sub_check.add_argument(

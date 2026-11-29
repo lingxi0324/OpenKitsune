@@ -44,15 +44,15 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FACADE_FILES = [
-    'src/openkitsune/agent/core.py',
-    'src/openkitsune/agent/reasoning.py',
-    'src/openkitsune/agent/brain.py',
-    'src/openkitsune/agent/tools.py',
-    'src/openkitsune/agent/context.py',
+    "src/openkitsune/agent/core.py",
+    "src/openkitsune/agent/reasoning.py",
+    "src/openkitsune/agent/brain.py",
+    "src/openkitsune/agent/tools.py",
+    "src/openkitsune/agent/context.py",
 ]
 
 SENTINEL_RE = re.compile(
-    r'^\s*#\s*REVAMP-FACADE-ALLOWED-UNTIL:\s*P-RC-(?P<phase>[4-6])\s*$',
+    r"^\s*#\s*REVAMP-FACADE-ALLOWED-UNTIL:\s*P-RC-(?P<phase>[4-6])\s*$",
     re.MULTILINE,
 )
 SLOC_FLOOR = 200
@@ -71,9 +71,7 @@ def _module_docstring_lineno_range(tree: ast.Module) -> tuple[int, int] | None:
 def _real_sloc(text: str, tree: ast.Module) -> int:
     """Count non-blank, non-comment, non-import lines outside the module docstring."""
     docstring = _module_docstring_lineno_range(tree)
-    docstring_lines = (
-        set(range(docstring[0], docstring[1] + 1)) if docstring else set()
-    )
+    docstring_lines = set(range(docstring[0], docstring[1] + 1)) if docstring else set()
     import_lines: set[int] = set()
     for node in tree.body:
         if isinstance(node, (ast.Import, ast.ImportFrom)):
@@ -87,18 +85,18 @@ def _real_sloc(text: str, tree: ast.Module) -> int:
         stripped = line.strip()
         if not stripped:
             continue
-        if stripped.startswith('#'):
+        if stripped.startswith("#"):
             continue
         n += 1
     return n
 
 
-@pytest.mark.parametrize('rel', FACADE_FILES, ids=lambda p: p.split('/')[-1])
+@pytest.mark.parametrize("rel", FACADE_FILES, ids=lambda p: p.split("/")[-1])
 def test_facade_files_either_declare_sentinel_or_have_real_body(rel: str) -> None:
     """Each rewrite-target file must either be a real implementation or
     carry the temporary facade sentinel."""
     path = REPO_ROOT / rel
-    text = path.read_text(encoding='utf-8')
+    text = path.read_text(encoding="utf-8")
     tree = ast.parse(text, filename=str(path))
 
     if SENTINEL_RE.search(text):
@@ -108,11 +106,11 @@ def test_facade_files_either_declare_sentinel_or_have_real_body(rel: str) -> Non
 
     sloc = _real_sloc(text, tree)
     assert sloc >= SLOC_FLOOR, (
-        f'{rel}: {sloc} real SLOC, below floor {SLOC_FLOOR}; the file '
-        'looks like a facade but is missing the '
+        f"{rel}: {sloc} real SLOC, below floor {SLOC_FLOOR}; the file "
+        "looks like a facade but is missing the "
         '"# REVAMP-FACADE-ALLOWED-UNTIL: P-RC-4|5|6" sentinel. Either '
-        'add the sentinel (intentional facade) or grow the real '
-        'implementation past the floor.'
+        "add the sentinel (intentional facade) or grow the real "
+        "implementation past the floor."
     )
 
 
@@ -121,18 +119,18 @@ def test_known_facade_sentinel_phases_are_in_plan_range() -> None:
     we actually intend to remove the facade in."""
     seen: dict[str, str] = {}
     for rel in FACADE_FILES:
-        text = (REPO_ROOT / rel).read_text(encoding='utf-8')
+        text = (REPO_ROOT / rel).read_text(encoding="utf-8")
         m = SENTINEL_RE.search(text)
         if m:
-            seen[rel] = 'P-RC-' + m.group('phase')
+            seen[rel] = "P-RC-" + m.group("phase")
     # Every match must be one of the three planned phases. The regex
     # already restricts matches to 4..6; this assertion just makes the
     # failure mode explicit if someone widens the regex later.
-    invalid = {k: v for k, v in seen.items() if v not in {'P-RC-4', 'P-RC-5', 'P-RC-6'}}
-    assert not invalid, f'sentinel phases out of range: {invalid}'
+    invalid = {k: v for k, v in seen.items() if v not in {"P-RC-4", "P-RC-5", "P-RC-6"}}
+    assert not invalid, f"sentinel phases out of range: {invalid}"
 
 
-@pytest.mark.parametrize('rel', FACADE_FILES, ids=lambda p: p.split('/')[-1])
+@pytest.mark.parametrize("rel", FACADE_FILES, ids=lambda p: p.split("/")[-1])
 def test_facade_sentinel_has_not_expired(rel: str) -> None:
     """Forbid a sentinel from outliving its declared phase.
 
@@ -149,19 +147,19 @@ def test_facade_sentinel_has_not_expired(rel: str) -> None:
     """
     from tests.revamp._ledger import current_phase, phase_as_int
 
-    text = (REPO_ROOT / rel).read_text(encoding='utf-8')
+    text = (REPO_ROOT / rel).read_text(encoding="utf-8")
     match = SENTINEL_RE.search(text)
     if not match:
         # No sentinel -> the SLOC-floor test
         # (test_facade_files_either_declare_sentinel_or_have_real_body)
         # already enforces a real body. Nothing to do here.
         return
-    allowed_until_int = int(match.group('phase'))
+    allowed_until_int = int(match.group("phase"))
     current_int = phase_as_int(current_phase())
     assert current_int <= allowed_until_int, (
-        f'{rel}: facade allowance expired -- sentinel says '
-        f'P-RC-{allowed_until_int} but ledger current_phase is '
-        f'P-RC-{current_int}. Drop the sentinel and ship a real '
-        f'implementation, or postpone the phase bump in '
-        f'docs/revamp/PROGRESS_LEDGER.md.'
+        f"{rel}: facade allowance expired -- sentinel says "
+        f"P-RC-{allowed_until_int} but ledger current_phase is "
+        f"P-RC-{current_int}. Drop the sentinel and ship a real "
+        f"implementation, or postpone the phase bump in "
+        f"docs/revamp/PROGRESS_LEDGER.md."
     )

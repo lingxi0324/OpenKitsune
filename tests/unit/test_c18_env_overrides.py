@@ -112,7 +112,9 @@ class TestApplyOverrides:
     def test_audit_log_path(self, tmp_path: Path) -> None:
         cfg = PolicyConfigV2()
         custom = str(tmp_path / "audit.jsonl")
-        new_cfg, report = eo.apply_env_overrides(cfg, environ={"OPENKITSUNE_AUDIT_LOG_PATH": custom})
+        new_cfg, report = eo.apply_env_overrides(
+            cfg, environ={"OPENKITSUNE_AUDIT_LOG_PATH": custom}
+        )
         # Note schema._validate_safe_path normalizes; only assert it isn't
         # the default.
         assert new_cfg.audit.log_path != cfg.audit.log_path

@@ -51,7 +51,10 @@ TAB_AGENT_TOOLS = [
         "input_schema": {
             "type": "object",
             "properties": {
-                "image": {"type": "string", "description": "Base64 编码图片或文件路径（不填=自动截图）"},
+                "image": {
+                    "type": "string",
+                    "description": "Base64 编码图片或文件路径（不填=自动截图）",
+                },
                 "description": {"type": "string", "description": "要分割的对象描述"},
                 "max_objects": {"type": "integer", "default": 20, "description": "最大返回对象数"},
             },
@@ -77,7 +80,10 @@ TAB_AGENT_TOOLS = [
         "input_schema": {
             "type": "object",
             "properties": {
-                "image": {"type": "string", "description": "Base64 编码图片或文件路径（不填=自动截图）"},
+                "image": {
+                    "type": "string",
+                    "description": "Base64 编码图片或文件路径（不填=自动截图）",
+                },
                 "max_objects": {"type": "integer", "default": 50, "description": "最大返回对象数"},
             },
         },
@@ -103,10 +109,14 @@ TAB_AGENT_TOOLS = [
             "type": "object",
             "properties": {
                 "question": {"type": "string", "description": "空间关系问题"},
-                "image": {"type": "string", "description": "Base64 编码图片或文件路径（不填=自动截图）"},
+                "image": {
+                    "type": "string",
+                    "description": "Base64 编码图片或文件路径（不填=自动截图）",
+                },
                 "answer_options": {
-                    "type": "array", "items": {"type": "string"},
-                    "description": "预定义答案选项，如 ['left','right','above','below','front','behind']"
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "预定义答案选项，如 ['left','right','above','below','front','behind']",
                 },
             },
             "required": ["question"],
@@ -136,11 +146,18 @@ TAB_AGENT_TOOLS = [
                 "image_files": {
                     "type": "array",
                     "items": {"type": "string"},
-                    "description": "按时间顺序排列的图像文件路径列表"
+                    "description": "按时间顺序排列的图像文件路径列表",
                 },
                 "description": {"type": "string", "description": "要追踪的对象描述"},
-                "reference_image": {"type": "string", "description": "参考帧文件路径（不填=自动检测）"},
-                "max_expand_frames": {"type": "integer", "default": 16, "description": "每方向最大扩展帧数"},
+                "reference_image": {
+                    "type": "string",
+                    "description": "参考帧文件路径（不填=自动检测）",
+                },
+                "max_expand_frames": {
+                    "type": "integer",
+                    "default": 16,
+                    "description": "每方向最大扩展帧数",
+                },
             },
             "required": ["image_files", "description"],
         },
@@ -467,7 +484,11 @@ DESKTOP_TOOLS = [
                 },
                 "to_x": {"type": "integer", "description": "拖拽终点 X 坐标"},
                 "to_y": {"type": "integer", "description": "拖拽终点 Y 坐标"},
-                "duration": {"type": "number", "default": 0.3, "description": "移动/拖拽时长（秒）"},
+                "duration": {
+                    "type": "number",
+                    "default": 0.3,
+                    "description": "移动/拖拽时长（秒）",
+                },
                 "pause": {"type": "number", "default": 0.3, "description": "hover 停留秒数"},
                 "button": {
                     "type": "string",
@@ -1077,7 +1098,9 @@ class DesktopToolHandler:
             try:
                 from ...config import settings
 
-                fallback_dir = Path(settings.project_root) / "data" / "desktop" / "screenshots" / "adhoc"
+                fallback_dir = (
+                    Path(settings.project_root) / "data" / "desktop" / "screenshots" / "adhoc"
+                )
             except Exception:
                 import tempfile
 
@@ -1667,7 +1690,9 @@ class DesktopToolHandler:
             img = None
 
         segmenter = LlmSegmenter()
-        results = await segmenter.segment(image=img, description=description, max_objects=max_objects)
+        results = await segmenter.segment(
+            image=img, description=description, max_objects=max_objects
+        )
 
         return {"success": True, "count": len(results), "objects": results}
 
@@ -1690,6 +1715,7 @@ class DesktopToolHandler:
                 img = PILImage.open(image_data)
             else:
                 from urllib.request import urlopen
+
                 img = PILImage.open(BytesIO(urlopen(image_data).read()))
         else:
             img = None
@@ -1719,6 +1745,7 @@ class DesktopToolHandler:
                 img = PILImage.open(image_data)
             else:
                 from urllib.request import urlopen
+
                 img = PILImage.open(BytesIO(urlopen(image_data).read()))
         else:
             img = None

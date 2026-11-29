@@ -62,8 +62,7 @@ ESSENTIAL_SYSTEM_SKILLS: frozenset[str] = frozenset(
         # 技能发现（渐进式披露入口 — 外部技能必须先 get_skill_info 读指令）
         "get-skill-info",
         "list-skills",
-        # 文件系统（外部技能执行的基础 — 读指令→写代码→run-shell 执行）
-        "run-shell",
+        # 文件系统（外部技能执行的基础 — 读指令→写代码→bash_start 执行）
         "read-file",
         "write-file",
         "list-directory",
@@ -762,8 +761,7 @@ class AgentInstancePool:
                     if e.session_id == session_id
                     and hasattr(e.agent, "brain")
                     and e.runtime_config_version == current_version
-                    and e.profile_generation
-                    == self._profile_generations.get(e.profile_id, 0)
+                    and e.profile_generation == self._profile_generations.get(e.profile_id, 0)
                 ]
                 if session_entries:
                     # Prefer default/system profiles, then earliest created

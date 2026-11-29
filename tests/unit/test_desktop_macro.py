@@ -71,9 +71,7 @@ class _FakeMouse:
         return _FakeResult(action="hover", message="hovered")
 
     def click(self, x, y, button="left", clicks=1, modifiers=None):
-        self._records.append(
-            ("mouse.click", {"x": x, "y": y, "button": button, "clicks": clicks})
-        )
+        self._records.append(("mouse.click", {"x": x, "y": y, "button": button, "clicks": clicks}))
         return _FakeResult(action="click", message="clicked")
 
     def drag(self, from_x, from_y, to_x, to_y, duration=0.5, button="left", modifiers=None):
@@ -205,11 +203,17 @@ def test_macro_supports_all_whitelisted_tools():
             {"tool": "desktop_mouse", "params": {"action": "move", "x": 5, "y": 6}},
             {"tool": "desktop_mouse", "params": {"action": "move_relative", "dx": 1, "dy": 2}},
             {"tool": "desktop_mouse", "params": {"action": "hover", "x": 7, "y": 8}},
-            {"tool": "desktop_mouse", "params": {"action": "drag", "x": 0, "y": 0, "to_x": 9, "to_y": 9}},
+            {
+                "tool": "desktop_mouse",
+                "params": {"action": "drag", "x": 0, "y": 0, "to_x": 9, "to_y": 9},
+            },
             {"tool": "desktop_mouse", "params": {"action": "double_click", "x": 1, "y": 2}},
             {"tool": "desktop_mouse", "params": {"action": "right_click", "x": 1, "y": 2}},
             {"tool": "desktop_mouse", "params": {"action": "middle_click", "x": 1, "y": 2}},
-            {"tool": "desktop_mouse", "params": {"action": "scroll", "direction": "up", "amount": 2}},
+            {
+                "tool": "desktop_mouse",
+                "params": {"action": "scroll", "direction": "up", "amount": 2},
+            },
             {"tool": "desktop_scroll", "params": {"direction": "down", "amount": 3}},
             {"tool": "desktop_click", "params": {"x": 3, "y": 4, "button": "left", "clicks": 1}},
             {"tool": "desktop_wait", "params": {"ms": 0}},
@@ -292,9 +296,7 @@ def test_macro_continues_when_stop_on_error_false():
 
 def test_macro_rejects_disallowed_tool_and_releases():
     ctrl, records = _make_core()
-    result = ctrl.macro(
-        [{"tool": "run_shell", "params": {"command": "whoami"}}]
-    )
+    result = ctrl.macro([{"tool": "bash_start", "params": {"command": "whoami"}}])
 
     assert result["success"] is False
     assert "not allowed" in result["results"][0]["error"]

@@ -8,10 +8,10 @@ from openkitsune.agent.reasoning import _DECISION_TO_LABEL, build_reasoning_grap
 from openkitsune.agent.route_derivation import (
     ACT,
     FINALIZE,
+    LEGACY_DECISION_TO_LABEL,
     REASON,
     VERIFY,
     DecisionIntent,
-    LEGACY_DECISION_TO_LABEL,
     assert_derivation_equivalent,
     derive_decision_to_label,
     derive_label_for_word,
@@ -35,7 +35,7 @@ class TestDerivationEquivalent:
 
     def test_matches_runtime_table(self) -> None:
         """reasoning.py 运行时事实源与推导表一致（替换真正生效）。"""
-        assert _DECISION_TO_LABEL == derive_decision_to_label()
+        assert derive_decision_to_label() == _DECISION_TO_LABEL
 
 
 class TestClosureAndFunctionality:
@@ -79,9 +79,7 @@ class TestGraphIntegration:
         graph = build_reasoning_graph()
 
         async def route(kind: str) -> str | None:
-            return await graph.route(
-                "reason", type("D", (), {"value": kind})()
-            )
+            return await graph.route("reason", type("D", (), {"value": kind})())
 
         assert await route("tool_calls") == "act"
         assert await route("final_answer") == "verify"

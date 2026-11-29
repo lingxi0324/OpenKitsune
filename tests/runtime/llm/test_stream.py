@@ -32,11 +32,13 @@ class _FakeStreamClient:
 
 @pytest.mark.asyncio
 async def test_stream_llm_events_yields_in_order_and_forwards_kwargs() -> None:
-    client = _FakeStreamClient([
-        {"type": "message_start", "id": "m-1"},
-        {"type": "content_block_delta", "delta": {"text": "hello"}},
-        {"type": "message_stop"},
-    ])
+    client = _FakeStreamClient(
+        [
+            {"type": "message_start", "id": "m-1"},
+            {"type": "content_block_delta", "delta": {"text": "hello"}},
+            {"type": "message_stop"},
+        ]
+    )
     out = []
     async for event in stream_llm_events(
         client,

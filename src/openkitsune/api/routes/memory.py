@@ -442,7 +442,9 @@ def _looks_like_task_log(mem: Any) -> bool:
     content = (getattr(mem, "content", "") or "").strip().lower()
     if any(p.lower() in content for p in TASK_LOG_PATTERNS):
         return True
-    if re.search(r"\b(read_file|write_file|run_shell|pytest|npm run|git diff)\b", content):
+    if re.search(
+        r"\b(read_file|write_file|bash_start|bash_status|pytest|npm run|git diff)\b", content
+    ):
         return True
     return False
 
@@ -602,8 +604,7 @@ async def create_memory(request: Request, body: MemoryCreateRequest):
         if len(content) > _MAX_MEMORY_CONTENT_LEN:
             raise HTTPException(
                 413,
-                f"Memory content too long: {len(content)} chars "
-                f"(max {_MAX_MEMORY_CONTENT_LEN})",
+                f"Memory content too long: {len(content)} chars (max {_MAX_MEMORY_CONTENT_LEN})",
             )
         try:
             mem_type = MemoryType(body.type)

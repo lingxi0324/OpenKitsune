@@ -157,9 +157,11 @@ class KanbanStore:
 
     def list_boards(self) -> list[dict[str, Any]]:
         conn = self._connect()
-        return self._rows(conn.execute(
-            "SELECT id, name, created_at FROM boards ORDER BY created_at ASC"
-        ).fetchall())
+        return self._rows(
+            conn.execute(
+                "SELECT id, name, created_at FROM boards ORDER BY created_at ASC"
+            ).fetchall()
+        )
 
     def create_board(self, name: str) -> dict[str, Any]:
         board_id = name.strip().lower().replace(" ", "-") or _new_id()
@@ -171,12 +173,16 @@ class KanbanStore:
             (board_id, name.strip(), _now()),
         )
         conn.commit()
-        row = conn.execute("SELECT id, name, created_at FROM boards WHERE id = ?", (board_id,)).fetchone()
+        row = conn.execute(
+            "SELECT id, name, created_at FROM boards WHERE id = ?", (board_id,)
+        ).fetchone()
         return dict(row)
 
     def get_board(self, board_id: str) -> dict[str, Any] | None:
         conn = self._connect()
-        row = conn.execute("SELECT id, name, created_at FROM boards WHERE id = ?", (board_id,)).fetchone()
+        row = conn.execute(
+            "SELECT id, name, created_at FROM boards WHERE id = ?", (board_id,)
+        ).fetchone()
         return dict(row) if row else None
 
     # ── 卡片 ────────────────────────────────────────────────────
@@ -207,8 +213,9 @@ class KanbanStore:
         sql = (
             "SELECT c.*, "
             "(SELECT COUNT(*) FROM comments m WHERE m.card_id = c.id) AS comment_count "
-            "FROM cards c WHERE " + " AND ".join(where) +
-            " ORDER BY c.status ASC, c.priority DESC, c.sort_order ASC, c.created_at DESC LIMIT ?"
+            "FROM cards c WHERE "
+            + " AND ".join(where)
+            + " ORDER BY c.status ASC, c.priority DESC, c.sort_order ASC, c.created_at DESC LIMIT ?"
         )
         return self._rows(conn.execute(sql, params).fetchall())
 
@@ -223,14 +230,18 @@ class KanbanStore:
         if row is None:
             return None
         card = dict(row)
-        card["comments"] = self._rows(conn.execute(
-            "SELECT id, author, body, created_at FROM comments WHERE card_id = ? ORDER BY created_at ASC",
-            (card_id,),
-        ).fetchall())
-        card["events"] = self._rows(conn.execute(
-            "SELECT id, kind, payload, created_at FROM card_events WHERE card_id = ? ORDER BY id DESC LIMIT 20",
-            (card_id,),
-        ).fetchall())
+        card["comments"] = self._rows(
+            conn.execute(
+                "SELECT id, author, body, created_at FROM comments WHERE card_id = ? ORDER BY created_at ASC",
+                (card_id,),
+            ).fetchall()
+        )
+        card["events"] = self._rows(
+            conn.execute(
+                "SELECT id, kind, payload, created_at FROM card_events WHERE card_id = ? ORDER BY id DESC LIMIT 20",
+                (card_id,),
+            ).fetchall()
+        )
         return card
 
     def create_card(
@@ -257,7 +268,17 @@ class KanbanStore:
         conn.execute(
             "INSERT INTO cards (id, board_id, title, description, status, assignee, priority, sort_order, created_at, updated_at, archived_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)",
-            (card_id, board_id, title, description or "", status, assignee or None, int(priority or 0), now, now),
+            (
+                card_id,
+                board_id,
+                title,
+                description or "",
+                status,
+                assignee or None,
+                int(priority or 0),
+                now,
+                now,
+            ),
         )
         self._log_event(conn, card_id, "created", {"title": title, "status": status})
         conn.commit()
@@ -386,7 +407,9 @@ class KanbanStore:
     # ── 内部 ────────────────────────────────────────────────────
 
     @staticmethod
-    def _log_event(conn: sqlite3.Connection, card_id: str, kind: str, payload: dict | None = None) -> None:
+    def _log_event(
+        conn: sqlite3.Connection, card_id: str, kind: str, payload: dict | None = None
+    ) -> None:
         import json
 
         conn.execute(

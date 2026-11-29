@@ -21,7 +21,6 @@ from openkitsune.plugins.sandbox import (
     PluginErrorTracker,
 )
 
-
 # ---------- weighted thresholds ----------
 
 

@@ -30,24 +30,26 @@ logger = logging.getLogger(__name__)
 # 数据模型
 # ======================================================================
 
+
 @dataclass
 class CompressionLineage:
     """压缩链式追踪记录。对标 Hermes sessions.parent_session_id 链。"""
-    parent_session_id: str          # 压缩前的 session/conversation id
-    child_session_id: str           # 压缩后的新 id（continuation）
-    parent_digest: str              # 压缩前消息指纹
-    child_digest: str               # 压缩后消息指纹
-    compressed_at: float            # 压缩时间戳
-    end_reason: str = "compression" # 结束原因
+
+    parent_session_id: str  # 压缩前的 session/conversation id
+    child_session_id: str  # 压缩后的新 id（continuation）
+    parent_digest: str  # 压缩前消息指纹
+    child_digest: str  # 压缩后消息指纹
+    compressed_at: float  # 压缩时间戳
+    end_reason: str = "compression"  # 结束原因
     source: str = "auto_compression"
     parent_message_count: int = 0
     child_message_count: int = 0
     tokens_before: int = 0
     tokens_after: int = 0
-    quality: str = "validated"      # validated / failed / cancelled
+    quality: str = "validated"  # validated / failed / cancelled
     _branched_from: str | None = None  # 并发压缩时的分支标记
     _delegate_from: str | None = None  # 委派压缩标记
-    watermark: int | None = None   # 压缩开始时的消息水位线
+    watermark: int | None = None  # 压缩开始时的消息水位线
     watermark_ceiling: int | None = None  # 水位线上限
 
     def to_dict(self) -> dict:
@@ -95,11 +97,12 @@ class CompressionLineage:
 @dataclass
 class CompressionLock:
     """压缩锁（防止并发压缩分裂 lineage）。对标 Hermes compression_locks 表。"""
+
     session_id: str
-    holder: str                     # 压缩器标识（进程+线程）
+    holder: str  # 压缩器标识（进程+线程）
     acquired_at: float
     expires_at: float
-    session_digest: str = ""        # 加锁时的消息指纹，防篡改
+    session_digest: str = ""  # 加锁时的消息指纹，防篡改
 
     @property
     def is_expired(self) -> bool:
@@ -122,13 +125,14 @@ class CompressionLock:
 @dataclass
 class CompressionCooldown:
     """压缩冷却期状态。对标 Hermes compression_failure_cooldown_until。"""
+
     cooldown_until: float = 0.0
     error: str = ""
-    streak_ineffective: int = 0   # 连续无效压缩次数
-    streak_fallback: int = 0      # 连续 fallback 次数
+    streak_ineffective: int = 0  # 连续无效压缩次数
+    streak_fallback: int = 0  # 连续 fallback 次数
     recovery_deadline: float = 0.0  # 恢复窗口截止
     structural_backoff_until: float = 0.0  # 结构性 no-op 退避
-    last_failure_error: str = ""    # 最近一次失败详情
+    last_failure_error: str = ""  # 最近一次失败详情
 
     @property
     def is_active(self) -> bool:
@@ -166,6 +170,7 @@ class CompressionCooldown:
 # ======================================================================
 # 压缩管理器 — 集成 Lineage、锁、冷却期
 # ======================================================================
+
 
 class CompressionManager:
     """上下文压缩管理器：lineage 链式追踪 + 冷却期 + 压缩锁 + 事务性压缩。
@@ -206,18 +211,17 @@ class CompressionManager:
         self._state_key = state_key
         self._meta_mode = False
         if store is not None:
-            self._meta_mode = (
-                not hasattr(store, "get_compression_state")
-                or not hasattr(store, "set_compression_state")
+            self._meta_mode = not hasattr(store, "get_compression_state") or not hasattr(
+                store, "set_compression_state"
             )
 
         # Lineage 记录（进程内缓存；对接 DB 后由 load() 填充）
-        self._lineage: dict[str, CompressionLineage] = {}       # child_id → record
-        self._parent_children: dict[str, list[str]] = {}        # parent_id → [child_ids]
-        self._parent_chain: dict[str, str] = {}                 # child_id → parent_id
+        self._lineage: dict[str, CompressionLineage] = {}  # child_id → record
+        self._parent_children: dict[str, list[str]] = {}  # parent_id → [child_ids]
+        self._parent_chain: dict[str, str] = {}  # child_id → parent_id
 
         # 压缩锁
-        self._locks: dict[str, CompressionLock] = {}            # session_id → lock
+        self._locks: dict[str, CompressionLock] = {}  # session_id → lock
 
         # 冷却期
         self._cooldown = CompressionCooldown()
@@ -260,7 +264,10 @@ class CompressionManager:
             if self._cooldown.recovery_deadline > 0 and self._cooldown.recovery_deadline < now:
                 self._cooldown.recovery_deadline = 0.0
             # 结构性退避
-            if self._cooldown.structural_backoff_until > 0 and self._cooldown.structural_backoff_until < now:
+            if (
+                self._cooldown.structural_backoff_until > 0
+                and self._cooldown.structural_backoff_until < now
+            ):
                 self._cooldown.structural_backoff_until = 0.0
 
         # Lineage（可选：只保留最近 N 条）
@@ -301,18 +308,30 @@ class CompressionManager:
             return
         try:
             if self._meta_mode:
-                self._store.set_meta(self._state_key, json.dumps({
-                    "cooldown": self._cooldown.to_dict(),
-                    "lineage": [r.to_dict() for r in list(self._lineage.values())[-100:]],
-                    "locks": [lock.to_dict() for lock in self._locks.values() if not lock.is_expired],
-                }, ensure_ascii=False))
+                self._store.set_meta(
+                    self._state_key,
+                    json.dumps(
+                        {
+                            "cooldown": self._cooldown.to_dict(),
+                            "lineage": [r.to_dict() for r in list(self._lineage.values())[-100:]],
+                            "locks": [
+                                lock.to_dict()
+                                for lock in self._locks.values()
+                                if not lock.is_expired
+                            ],
+                        },
+                        ensure_ascii=False,
+                    ),
+                )
             else:
                 self._store.set_compression_state(
                     self._state_key,
                     {
                         "cooldown": self._cooldown.to_dict(),
                         "lineage": [r.to_dict() for r in list(self._lineage.values())[-100:]],
-                        "locks": [lock.to_dict() for lock in self._locks.values() if not lock.is_expired],
+                        "locks": [
+                            lock.to_dict() for lock in self._locks.values() if not lock.is_expired
+                        ],
                     },
                 )
         except Exception as exc:
@@ -362,9 +381,13 @@ class CompressionManager:
         logger.info(
             "[CompressionLineage] recorded: parent=%s → child=%s "
             "(msgs %d→%d, tokens %d→%d, watermark=%s)",
-            parent_session_id, child_session_id,
-            record.parent_message_count, record.child_message_count,
-            tokens_before, tokens_after, watermark,
+            parent_session_id,
+            child_session_id,
+            record.parent_message_count,
+            record.child_message_count,
+            tokens_before,
+            tokens_after,
+            watermark,
         )
         return record
 
@@ -378,7 +401,8 @@ class CompressionManager:
             logger.warning(
                 "[CompressionLineage] Multiple children for parent=%s: %s — "
                 "cannot determine live continuation",
-                parent_session_id, children,
+                parent_session_id,
+                children,
             )
         return None
 
@@ -399,9 +423,7 @@ class CompressionManager:
         chain.reverse()
         return chain
 
-    def reopen_orphaned_compression_session(
-        self, session_id: str
-    ) -> bool:
+    def reopen_orphaned_compression_session(self, session_id: str) -> bool:
         """重新打开孤立的压缩会话。对标 Hermes reopen_orphaned_compression_session。
         仅当：(1) 无活跃子会话、(2) 无活跃锁 时重新打开。"""
         # 检查是否有子会话
@@ -431,9 +453,7 @@ class CompressionManager:
     # 压缩锁（对标 Hermes compression_locks 表）
     # ------------------------------------------------------------------
 
-    def try_acquire_lock(
-        self, session_id: str, holder: str
-    ) -> bool:
+    def try_acquire_lock(self, session_id: str, holder: str) -> bool:
         """尝试获取压缩锁。对标 Hermes try_acquire_compression_lock。
         原子操作：删除过期锁 → 插入新锁 → 确认所有权。"""
         now = time.time()
@@ -444,8 +464,11 @@ class CompressionManager:
             if existing.holder == holder and not existing.is_expired:
                 return True  # 己锁且未过期
             if existing.is_expired:
-                logger.info("[CompressionLock] reclaimed expired lock: session=%s holder=%s",
-                            session_id, existing.holder)
+                logger.info(
+                    "[CompressionLock] reclaimed expired lock: session=%s holder=%s",
+                    session_id,
+                    existing.holder,
+                )
             elif existing.holder != holder:
                 return False  # 他锁活跃
 
@@ -495,6 +518,7 @@ class CompressionManager:
                     raw = self._store.get_meta(f"session_messages:{session_id}")
                     if isinstance(raw, str):
                         import json as _json
+
                         messages = _json.loads(raw)
                         if messages:
                             return content_digest(messages)
@@ -583,7 +607,8 @@ class CompressionManager:
                 # 即使压缩整个可压缩区也无法满足预算 → 跳过压缩
                 logger.debug(
                     "[Watermark] Skip: compressible tokens (%d) < needed (%d)",
-                    ceiling_tokens, available_for_compression,
+                    ceiling_tokens,
+                    available_for_compression,
                 )
                 return None, ceiling
             result_watermark = ceiling
@@ -621,9 +646,7 @@ class CompressionManager:
     # Turn Lease 机制（对标 Hermes turn_lease）
     # ------------------------------------------------------------------
 
-    def acquire_turn_lease(
-        self, session_id: str, holder: str, ttl_seconds: float = 60.0
-    ) -> bool:
+    def acquire_turn_lease(self, session_id: str, holder: str, ttl_seconds: float = 60.0) -> bool:
         """尝试获取压缩 Turn Lease。对标 Hermes try_acquire_session_turn_lease。
 
         Turn Lease 防止多进程/多线程并发压缩同一会话。
@@ -668,8 +691,9 @@ class CompressionManager:
         now = time.time()
         # Merge-max：取更长的冷却时间
         if self._cooldown.cooldown_until > 0:
-            self._cooldown.cooldown_until = max(self._cooldown.cooldown_until,
-                                                now + self.failure_cooldown_seconds)
+            self._cooldown.cooldown_until = max(
+                self._cooldown.cooldown_until, now + self.failure_cooldown_seconds
+            )
         else:
             self._cooldown.cooldown_until = now + self.failure_cooldown_seconds
         self._cooldown.last_failure_error = str(error)[:500]
@@ -678,7 +702,9 @@ class CompressionManager:
         self._persist()
         logger.warning(
             "[CompressionCooldown] failure recorded: cooldown_until=%s error=%s fallback_streak=%d",
-            self._cooldown.cooldown_until, self._cooldown.last_failure_error, self._cooldown.streak_fallback,
+            self._cooldown.cooldown_until,
+            self._cooldown.last_failure_error,
+            self._cooldown.streak_fallback,
         )
 
     def clear_cooldown(self) -> None:
@@ -705,7 +731,8 @@ class CompressionManager:
         self._cooldown.streak_ineffective += 1
         logger.warning(
             "[CompressionCooldown] ineffective count: %d/%d",
-            self._cooldown.streak_ineffective, self.max_ineffective_strikes,
+            self._cooldown.streak_ineffective,
+            self.max_ineffective_strikes,
         )
         if self._cooldown.streak_ineffective >= self.max_ineffective_strikes:
             self._arm_recovery_deadline()
@@ -742,7 +769,8 @@ class CompressionManager:
             logger.info(
                 "[CompressionCooldown] recovery window elapsed — allowing one probe "
                 "(ineffective=%d fallback=%d)",
-                self._cooldown.streak_ineffective, self._cooldown.streak_fallback,
+                self._cooldown.streak_ineffective,
+                self._cooldown.streak_fallback,
             )
             self._persist()
             return True
@@ -765,11 +793,13 @@ class CompressionManager:
             "streak_ineffective": self._cooldown.streak_ineffective,
             "streak_fallback": self._cooldown.streak_fallback,
             "recovery_deadline": self._cooldown.recovery_deadline,
-            "recovery_elapsed": (self._cooldown.recovery_deadline - now) if self._cooldown.recovery_deadline > 0 else 0,
+            "recovery_elapsed": (self._cooldown.recovery_deadline - now)
+            if self._cooldown.recovery_deadline > 0
+            else 0,
             "structural_backoff_until": self._cooldown.structural_backoff_until,
             "structural_backoff_remaining": max(0.0, self._cooldown.structural_backoff_until - now),
-            "tripped": self._cooldown.streak_ineffective >= self.max_ineffective_strikes or
-                       self._cooldown.streak_fallback >= self.max_fallback_streak,
+            "tripped": self._cooldown.streak_ineffective >= self.max_ineffective_strikes
+            or self._cooldown.streak_fallback >= self.max_fallback_streak,
         }
 
     def is_cooldown_active(self) -> bool:
@@ -796,7 +826,10 @@ class CompressionManager:
         logger.warning(
             "[CompressionCooldown] feasibility skip: middle=%d tokens < %.0f%% of soft limit %d "
             "(ineffective_count=%d) — skipping LLM summarization",
-            middle_tokens, 25, soft_limit, self._cooldown.streak_ineffective,
+            middle_tokens,
+            25,
+            soft_limit,
+            self._cooldown.streak_ineffective,
         )
         return True
 
@@ -866,9 +899,12 @@ class CompressionManager:
             logger.info(
                 "[CompressionTransaction] successful: parent=%s → child=%s "
                 "(msgs %d→%d, tokens %d→%d)",
-                session_id, child_session_id,
-                len(old_messages), len(compressed_messages),
-                tokens_before, tokens_after,
+                session_id,
+                child_session_id,
+                len(old_messages),
+                len(compressed_messages),
+                tokens_before,
+                tokens_after,
             )
             return True, ""
 
@@ -893,9 +929,7 @@ class CompressionManager:
             "active_locks": len(self._locks),
             "cooldown": self.get_cooldown_state(),
             "parent_children": {k: len(v) for k, v in self._parent_children.items()},
-            "lineage_chain_sample": [
-                r.to_dict() for r in list(self._lineage.values())[-5:]
-            ],
+            "lineage_chain_sample": [r.to_dict() for r in list(self._lineage.values())[-5:]],
         }
 
     def reset(self) -> None:

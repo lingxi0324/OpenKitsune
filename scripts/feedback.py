@@ -20,7 +20,7 @@ import json
 import os
 import sys
 import zipfile
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 try:
@@ -65,7 +65,7 @@ def _get_bucket() -> oss2.Bucket:
 
 def _list_dates(days: int) -> list[str]:
     """Generate date strings for the last N days (UTC)."""
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(UTC).date()
     return [(today - timedelta(days=delta)).isoformat() for delta in range(days)]
 
 
@@ -211,7 +211,7 @@ def cmd_delete(args: argparse.Namespace) -> None:
 def cmd_cleanup(args: argparse.Namespace) -> None:
     """Delete feedback reports older than N days."""
     bucket = _get_bucket()
-    cutoff = datetime.now(timezone.utc).date() - timedelta(days=args.days)
+    cutoff = datetime.now(UTC).date() - timedelta(days=args.days)
     print(f"Scanning for reports older than {cutoff} ({args.days} days)...")
 
     to_delete: list[tuple[str, str, str]] = []  # (date, report_id, prefix)

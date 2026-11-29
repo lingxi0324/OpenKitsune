@@ -26,11 +26,7 @@ def workspace(request, tmp_path, monkeypatch):
     )
     project.mkdir(parents=True)
     monkeypatch.setattr(settings, "project_root", project)
-    expected = (
-        home / "workspaces" / "default"
-        if request.param == "development"
-        else project
-    )
+    expected = home / "workspaces" / "default" if request.param == "development" else project
     assert settings.skills_path == expected / "skills"
     config = project / "data" / "skills.json"
     monkeypatch.setattr(allowlist_io, "_skills_json_path", lambda: config)
@@ -40,8 +36,11 @@ def workspace(request, tmp_path, monkeypatch):
     app = FastAPI()
     app.include_router(skills.router)
     return SimpleNamespace(
-        project=project, root=expected / "skills", config=config,
-        propagate=propagate, app=app,
+        project=project,
+        root=expected / "skills",
+        config=config,
+        propagate=propagate,
+        app=app,
     )
 
 

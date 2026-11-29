@@ -85,8 +85,10 @@ async def test_trigger_in_background_actually_runs_executor(tmp_path):
     )
 
     await _wait_until(
-        lambda: execution_id in [e.id for e in scheduler._executions]
-        and task_id not in scheduler._running_tasks
+        lambda: (
+            execution_id in [e.id for e in scheduler._executions]
+            and task_id not in scheduler._running_tasks
+        )
     )
 
     assert calls == [task_id], (

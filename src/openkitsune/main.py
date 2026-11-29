@@ -1571,7 +1571,7 @@ def _apply_auto_confirm_flag(*, enabled: bool) -> None:
 
     - ``write_file path=/etc/...`` (safety_immune) → CONFIRM
     - ``rm -rf /`` (destructive) → CONFIRM
-    - ``read_file`` / non-destructive ``run_shell`` → ALLOW
+    - ``read_file`` / non-destructive ``bash_start`` → ALLOW
 
     This is documented in ``--auto-confirm`` help text + audit row.
     """

@@ -31,7 +31,7 @@ _TOOL_ACTION_MAP: dict[str, str] = {
     "read_file": "analyze",
     "edit_file": "modify",
     "replace_in_file": "modify",
-    "run_shell": "create",
+    "bash_start": "create",
     "search": "analyze",
     "search_files": "analyze",
     "search_memory": "analyze",

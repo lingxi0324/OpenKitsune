@@ -18,7 +18,7 @@ from openkitsune.tools.handlers.tool_search import ToolSearchHandler
 async def test_tool_search_promotes_deferred_tool_for_next_main_chat_turn():
     tools = [
         {
-            "name": "run_shell",
+            "name": "bash_start",
             "category": "File System",
             "description": "Run a shell command",
             "input_schema": {"type": "object"},

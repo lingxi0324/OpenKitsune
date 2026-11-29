@@ -114,7 +114,9 @@ def overwrite_allowlist(allowlist: set[str] | None) -> Path:
 
 
 def upsert_skill_ids(
-    skill_ids: set[str], *, default_allowlist: set[str] | None = None,
+    skill_ids: set[str],
+    *,
+    default_allowlist: set[str] | None = None,
 ) -> Path | None:
     """原子地把给定 skill_ids 合并进现有 allowlist。
 

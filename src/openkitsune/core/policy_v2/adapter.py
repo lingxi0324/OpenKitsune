@@ -89,6 +89,7 @@ _FAIL_CLOSED_TOOL_PREFIXES = (
     "browser_",
     "desktop_",
 )
+_FAIL_CLOSED_EXACT_TOOLS = frozenset({"bash_start", "bash_stdin", "bash_kill"})
 _EDIT_TOOLS = frozenset(
     {
         "write_file",
@@ -102,7 +103,7 @@ _EDIT_TOOLS = frozenset(
 
 
 def _should_fail_closed(tool_name: str) -> bool:
-    if tool_name in _EDIT_TOOLS:
+    if tool_name in _EDIT_TOOLS or tool_name in _FAIL_CLOSED_EXACT_TOOLS:
         return True
     return tool_name.startswith(_FAIL_CLOSED_TOOL_PREFIXES)
 
@@ -630,7 +631,7 @@ def evaluate_via_v2(
     """通过 v2 引擎评估单次工具调用。
 
     Args:
-        tool_name: 工具名（``write_file`` / ``run_shell`` / ...）。
+        tool_name: 工具名（``write_file`` / ``bash_start`` / ...）。
         tool_input: 工具参数 dict；None → ``{}``。
         mode: v1 ``permission.check_permission`` 透传的 mode 字段，当前未直接
             影响 v2 决策（plan/ask 由前置层拦截）；保留以便审计 + 未来扩展。

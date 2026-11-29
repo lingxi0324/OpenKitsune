@@ -117,7 +117,7 @@ class TestHeuristic:
             ("remove_thing", ApprovalClass.DESTRUCTIVE),
             ("drop_database", ApprovalClass.DESTRUCTIVE),
             # EXEC_CAPABLE
-            ("run_shell", ApprovalClass.EXEC_CAPABLE),
+            ("bash_start", ApprovalClass.EXEC_CAPABLE),
             ("run_powershell", ApprovalClass.EXEC_CAPABLE),
             ("execute_query", ApprovalClass.EXEC_CAPABLE),
             ("spawn_agent", ApprovalClass.EXEC_CAPABLE),
@@ -735,41 +735,41 @@ class TestClassifyFull:
 
 
 class TestShellRefineInClassifier:
-    """run_shell / run_powershell 等 shell 类工具走 shell_risk refine。"""
+    """bash_start / run_powershell 等 shell 类工具走 shell_risk refine。"""
 
-    def test_run_shell_low_command_stays_exec_capable(self) -> None:
+    def test_bash_start_low_command_stays_exec_capable(self) -> None:
         clf = ApprovalClassifier()
-        result = clf.classify_full("run_shell", {"command": "ls -la"})
-        # run_shell base = EXEC_CAPABLE (heuristic run_)；LOW shell 不升不降
+        result = clf.classify_full("bash_start", {"command": "ls -la"})
+        # bash_start base = EXEC_CAPABLE (heuristic run_)；LOW shell 不升不降
         assert result.approval_class == ApprovalClass.EXEC_CAPABLE
         assert result.shell_risk_level is not None
         assert result.shell_risk_level.value == "low"
         assert result.needs_sandbox is False
 
-    def test_run_shell_high_risk_upgrades_to_destructive(self) -> None:
+    def test_bash_start_high_risk_upgrades_to_destructive(self) -> None:
         clf = ApprovalClassifier()
-        result = clf.classify_full("run_shell", {"command": "rm -rf /tmp/foo"})
+        result = clf.classify_full("bash_start", {"command": "rm -rf /tmp/foo"})
         assert result.approval_class == ApprovalClass.DESTRUCTIVE
         assert result.needs_sandbox is True
         assert result.needs_checkpoint is True
 
-    def test_run_shell_critical_command_destructive_no_relax(self) -> None:
+    def test_bash_start_critical_command_destructive_no_relax(self) -> None:
         clf = ApprovalClassifier()
-        result = clf.classify_full("run_shell", {"command": "rm -rf / "})
+        result = clf.classify_full("bash_start", {"command": "rm -rf / "})
         assert result.approval_class == ApprovalClass.DESTRUCTIVE
         assert result.shell_risk_level.value == "critical"
 
-    def test_run_shell_blocked_token_destructive(self) -> None:
+    def test_bash_start_blocked_token_destructive(self) -> None:
         """BLOCKED → DESTRUCTIVE 但 needs_sandbox=False（不允许沙箱执行）。"""
         clf = ApprovalClassifier()
-        result = clf.classify_full("run_shell", {"command": "regedit /s evil.reg"})
+        result = clf.classify_full("bash_start", {"command": "regedit /s evil.reg"})
         assert result.approval_class == ApprovalClass.DESTRUCTIVE
         assert result.shell_risk_level.value == "blocked"
         assert result.needs_sandbox is False
 
-    def test_run_shell_medium_command_upgrades_to_mutating_global(self) -> None:
+    def test_bash_start_medium_command_upgrades_to_mutating_global(self) -> None:
         clf = ApprovalClassifier()
-        result = clf.classify_full("run_shell", {"command": "git push origin main"})
+        result = clf.classify_full("bash_start", {"command": "git push origin main"})
         assert result.approval_class == ApprovalClass.MUTATING_GLOBAL
         assert result.shell_risk_level.value == "medium"
         assert result.needs_sandbox is True
@@ -779,10 +779,10 @@ class TestShellRefineInClassifier:
         result = clf.classify_full("run_powershell", {"command": "Remove-Item -Recurse C:\\foo"})
         assert result.approval_class == ApprovalClass.DESTRUCTIVE
 
-    def test_run_shell_empty_command_keeps_base(self) -> None:
+    def test_bash_start_empty_command_keeps_base(self) -> None:
         """空 command → 不调 shell_risk → 保留 base EXEC_CAPABLE。"""
         clf = ApprovalClassifier()
-        result = clf.classify_full("run_shell", {"command": ""})
+        result = clf.classify_full("bash_start", {"command": ""})
         assert result.approval_class == ApprovalClass.EXEC_CAPABLE
         assert result.shell_risk_level is None
 
@@ -795,8 +795,8 @@ class TestShellRefineInClassifier:
         )
         assert result.shell_risk_level is None
 
-    def test_run_shell_uses_script_param_alias(self) -> None:
+    def test_bash_start_uses_script_param_alias(self) -> None:
         """有些工具用 'script' 而非 'command'。"""
         clf = ApprovalClassifier()
-        result = clf.classify_full("run_shell", {"script": "rm -rf /tmp/foo"})
+        result = clf.classify_full("bash_start", {"script": "rm -rf /tmp/foo"})
         assert result.approval_class == ApprovalClass.DESTRUCTIVE

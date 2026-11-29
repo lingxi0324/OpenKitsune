@@ -39,9 +39,7 @@ __all__ = ["SqliteOrgStore"]
 
 logger = logging.getLogger(__name__)
 
-_SELECT_COLS = (
-    "id, name, description, payload, created_at, updated_at, version"
-)
+_SELECT_COLS = "id, name, description, payload, created_at, updated_at, version"
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS orgs (
@@ -69,9 +67,7 @@ class SqliteOrgStore:
         self._path = Path(path)
         self._path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
-        self._conn = sqlite3.connect(
-            self._path, check_same_thread=False, isolation_level=None
-        )
+        self._conn = sqlite3.connect(self._path, check_same_thread=False, isolation_level=None)
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA synchronous=NORMAL")
         # 5 s busy_timeout: WAL writer contention retries internally
@@ -117,9 +113,7 @@ class SqliteOrgStore:
         try:
             return OrgV2.from_jsonable(json.loads(payload))
         except (json.JSONDecodeError, KeyError, ValueError, TypeError) as exc:
-            logger.warning(
-                "[orgs_v2 sqlite] dropping malformed org id=%s (%s)", org_id, exc
-            )
+            logger.warning("[orgs_v2 sqlite] dropping malformed org id=%s (%s)", org_id, exc)
             return None
 
     # ------------------------------------------------------------------
@@ -180,9 +174,7 @@ class SqliteOrgStore:
         description: str | None = None,
     ) -> OrgV2:
         with self._write_txn() as conn:
-            row = conn.execute(
-                f"SELECT {_SELECT_COLS} FROM orgs WHERE id=?", (org_id,)
-            ).fetchone()
+            row = conn.execute(f"SELECT {_SELECT_COLS} FROM orgs WHERE id=?", (org_id,)).fetchone()
             if row is None:
                 raise OrgNotFound(org_id)
             org = self._row_to_org(row)

@@ -114,7 +114,10 @@ class MemoryStorage:
         # (we surface it through MemoryStorageUnavailable so memory_repair
         # can recognise it), so we keep the pre-check here even though
         # safe_open_sync would also catch it.
-        if self._is_sync_folder_path() and os.environ.get("OPENKITSUNE_ALLOW_SYNC_FOLDER_DB") != "1":
+        if (
+            self._is_sync_folder_path()
+            and os.environ.get("OPENKITSUNE_ALLOW_SYNC_FOLDER_DB") != "1"
+        ):
             raise MemoryStorageUnavailable(
                 "path_in_sync_folder",
                 details=str(self._db_path),
@@ -718,7 +721,9 @@ class MemoryStorage:
         c.execute("CREATE INDEX IF NOT EXISTS idx_mutations_time ON mutations(created_at)")
         if commit:
             c.commit()
-        logger.info("[MemoryStorage] v6→v7: semantic columns + write_requests/tombstones/mutations tables")
+        logger.info(
+            "[MemoryStorage] v6→v7: semantic columns + write_requests/tombstones/mutations tables"
+        )
 
     def _create_tables(
         self,

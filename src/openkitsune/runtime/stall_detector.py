@@ -166,29 +166,20 @@ class StallDetector:
                 n_turns=self.n_turns,
                 max_stalls=self.max_stalls,
                 max_turns=self.max_turns,
-                reason=(
-                    f"reached max_turns={self.max_turns} without "
-                    f"request_satisfied"
-                ),
+                reason=(f"reached max_turns={self.max_turns} without request_satisfied"),
             )
             self.history.append(decision)
             return decision
 
         # 3) Stall accounting.
-        stalled_this_turn = (
-            (not progress.progress_being_made) or progress.in_loop
-        )
+        stalled_this_turn = (not progress.progress_being_made) or progress.in_loop
         if stalled_this_turn:
             self.n_stalls += 1
             stall_reason_parts: list[str] = []
             if not progress.progress_being_made:
-                stall_reason_parts.append(
-                    f"no progress: {progress.is_progress_being_made.reason}"
-                )
+                stall_reason_parts.append(f"no progress: {progress.is_progress_being_made.reason}")
             if progress.in_loop:
-                stall_reason_parts.append(
-                    f"in loop: {progress.is_in_loop.reason}"
-                )
+                stall_reason_parts.append(f"in loop: {progress.is_in_loop.reason}")
             stall_reason = "; ".join(stall_reason_parts)
         else:
             self.n_stalls = max(0, self.n_stalls - self.regen_step)
@@ -202,8 +193,7 @@ class StallDetector:
                 max_stalls=self.max_stalls,
                 max_turns=self.max_turns,
                 reason=(
-                    f"n_stalls={self.n_stalls} >= max_stalls="
-                    f"{self.max_stalls}: {stall_reason}"
+                    f"n_stalls={self.n_stalls} >= max_stalls={self.max_stalls}: {stall_reason}"
                 ),
             )
             self.history.append(decision)
@@ -211,10 +201,7 @@ class StallDetector:
 
         if self.n_stalls > 0:
             verdict = StallVerdict.SUSPECT
-            reason = (
-                f"n_stalls={self.n_stalls} (max={self.max_stalls}); "
-                + stall_reason
-            )
+            reason = f"n_stalls={self.n_stalls} (max={self.max_stalls}); " + stall_reason
         else:
             verdict = StallVerdict.PROCEED
             reason = ""

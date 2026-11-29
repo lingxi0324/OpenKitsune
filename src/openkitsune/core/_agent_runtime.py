@@ -56,14 +56,13 @@ from openkitsune.agent.kitsune import KitsuneLoop, Task, TaskResult
 from openkitsune.agent.skill_manager import SkillManager
 from openkitsune.agent.user_profile import get_profile_manager
 
+# 推理编排（十法协同）；reasoning_coop 模块级仅依赖标准库，导入安全
+from ..agent.reasoning_coop import has_reasoning_marker
 from ..config import settings
 
 # 记忆系统
 from ..memory import MemoryManager
 from ..memory.json_utils import coerce_text
-
-# 推理编排（十法协同）；reasoning_coop 模块级仅依赖标准库，导入安全
-from ..agent.reasoning_coop import has_reasoning_marker
 
 # Prompt 编译管线 (v2)
 # 技能系统 (SKILL.md 规范)
@@ -110,6 +109,7 @@ from ..tools.handlers.persona import create_handler as create_persona_handler
 from ..tools.handlers.plan import create_todo_handler
 from ..tools.handlers.plugins import create_handler as create_plugins_handler
 from ..tools.handlers.powershell import create_handler as create_powershell_handler
+from ..tools.handlers.process import create_handler as create_process_handler
 from ..tools.handlers.profile import create_handler as create_profile_handler
 from ..tools.handlers.scheduled import create_handler as create_scheduled_handler
 from ..tools.handlers.search import create_handler as create_search_handler
@@ -406,7 +406,9 @@ MIN_RECENT_TURNS = 4
 
 # 小上下文窗口模型的核心工具白名单（仅保留最基本的执行能力）
 SMALL_CTX_CORE_TOOLS = {
-    "run_shell",
+    "bash_start",
+    "bash_status",
+    "bash_kill",
     "read_file",
     "write_file",
     "edit_file",
@@ -1368,9 +1370,7 @@ class Agent:
         user_always_cats = frozenset(settings.always_load_categories)
         discovered = getattr(self, "_discovered_tools", set())
         intent_promoted = getattr(self, "_intent_promoted_tools", set())
-        desktop_intent = _is_desktop_intent_message(
-            getattr(self, "_current_user_message", "")
-        )
+        desktop_intent = _is_desktop_intent_message(getattr(self, "_current_user_message", ""))
 
         out: list[dict] = []
         for registered_tool in tools:
@@ -1933,6 +1933,9 @@ class Agent:
         # 文件系统
         self.handler_registry.register("filesystem", create_filesystem_handler(self))
 
+        # 后台进程（bash_* 五件套：start / status / kill / stdin / list）
+        self.handler_registry.register("process", create_process_handler(self))
+
         # 记忆系统
         self.handler_registry.register("memory", create_memory_handler(self))
 
@@ -2181,7 +2184,7 @@ class Agent:
             pass
 
     def _update_shell_tool_description(self) -> None:
-        """在 run_shell 描述末尾追加当前操作系统信息（不覆盖原始描述）"""
+        """在 bash_start 描述末尾追加当前操作系统信息（不覆盖原始描述）"""
         import platform
 
         if os.name == "nt":
@@ -2192,7 +2195,7 @@ class Agent:
         os_hint = f"\n\nCurrent OS: {os_info}"
 
         for tool in self._tools:
-            if tool.get("name") == "run_shell":
+            if tool.get("name") == "bash_start":
                 desc = tool.get("description", "")
                 if "Current OS:" not in desc:
                     tool["description"] = desc + os_hint
@@ -3613,7 +3616,8 @@ class Agent:
                 "\n"
                 "### 数据结论零伪造原则（必须遵守）\n"
                 "- 若任务要求数值/统计/模拟/计算结果，必须通过平台命令工具"
-                "（Windows 用 run_powershell，其他环境用 run_shell）执行 python，"
+                "（Windows 用 run_powershell；其他环境用 bash_start 后台启动，"
+                "再用 bash_status 读取结果）执行 python，"
                 "或调用对应工具获得，不得凭经验估算。\n"
                 "- 任何没有工具输出佐证的数字、百分比、均值、标准差、概率一律视为违规。\n"
                 '- 无法获得真实数据时，明确返回："无法执行：<具体原因>，建议 <替代方案>"，'
@@ -5896,6 +5900,57 @@ class Agent:
         if extra_context:
             self._append_lifecycle_context(messages, extra_context)
 
+        # [MemoryBrain] 记忆整理大脑插件（独立项目 D:\ai\memory-brain）：
+        #   ① 记忆检索之后 —— 召回透镜把本次记忆织成结构化世界观，注入上下文；
+        #   ② 对话输出之前 —— 灵汐开口心境注入，作为回复定调（失败静默，不影响主流程）。
+        try:
+            import sys as _mb_sys
+
+            _mb_home = r"D:\ai\memory-brain"
+            if _mb_home not in _mb_sys.path:
+                _mb_sys.path.insert(0, _mb_home)
+            from memory_brain.bridge import (
+                after_memory_recall as _mb_recall,
+            )
+            from memory_brain.bridge import (
+                before_dialogue_output as _mb_opening,
+            )
+            from memory_brain.bridge import (
+                host_db_path,
+            )
+
+            _mb_db = host_db_path()
+
+            _mb_world = _mb_recall(_mb_db, message, limit=8, write_log=False)
+            _mb_impact = str(_mb_world.get("world_impact") or "")
+            _mb_batch = _mb_world.get("batch") or {}
+            if (
+                (_mb_batch.get("received") or 0) > 0
+                and len(_mb_impact) >= 10
+                and "未召回" not in _mb_impact
+            ):
+                _mb_snippet = (
+                    "[MemoryBrain WorldView] 记忆整理大脑对本次检索记忆的结构化整合：\n"
+                    + _mb_impact
+                    + f"\n（置信度 {_mb_world.get('confidence', 0)}；"
+                    f"召回 {_mb_batch.get('received', 0)} 条 → 保留 {_mb_batch.get('kept', 0)} 条）"
+                )
+                self._append_lifecycle_context(messages, [_mb_snippet])
+                logger.debug("[MemoryBrain] ① world_view injected")
+
+            _mb_open = _mb_opening(_mb_db, message, max_chars=500)
+            if len(_mb_open) >= 10:
+                self._append_lifecycle_context(
+                    messages,
+                    [
+                        "[Lingxi Opening] 灵汐此刻的开口心境（以此定调、自然融入回复，勿复述本块）：\n"
+                        + _mb_open
+                    ],
+                )
+                logger.debug("[MemoryBrain] ② lingxi opening injected")
+        except Exception as _mb_e:
+            logger.debug(f"[MemoryBrain] ①② 注入跳过: {_mb_e}")
+
         return messages, session_type, task_monitor, conversation_id, im_tokens
 
     async def _dispatch_agent_run_start(
@@ -6149,6 +6204,36 @@ class Agent:
                 )
             except Exception as e:
                 logger.debug(f"[KitsuneHeart] after_turn failed: {e}")
+
+        # 记忆整理大脑·每轮对话结束自动加工（S0–S4 → 结构化世界观 + L1 叙事刷新 + L2 快照；
+        # 独立项目 D:\ai\memory-brain；后台线程执行，失败静默不影响主流程）
+        try:
+            import sys as _sys
+            import threading as _thr
+
+            _brain_home = r"D:\ai\memory-brain"
+            if _brain_home not in _sys.path:
+                _sys.path.insert(0, _brain_home)
+            from memory_brain.bridge import host_db_path as _mb_host_db
+            from memory_brain.bridge import on_turn_end as _brain_on_turn_end
+
+            _now = __import__("datetime").datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+            _msg = str(getattr(self, "_current_user_message", "") or "")[:2000]
+            _reply = str(response_text or "")[:2000]
+            if _msg or _reply:
+                _mb_db = _mb_host_db()
+
+                def _run_brain(_db=_mb_db, _m=_msg, _r=_reply):
+                    try:
+                        _brain_on_turn_end(_db, _m, _r, write_log=True, topic=_m[:80])
+                        logger.debug("[MemoryBrain] turn-end 加工完成（S0-S4 + L1叙事 + L2快照）")
+                    except Exception as _e:
+                        logger.debug(f"[MemoryBrain] turn-end 加工失败: {_e}")
+
+                _thr.Thread(target=_run_brain, daemon=True).start()
+                logger.debug("[MemoryBrain] turn-end 加工已入后台线程")
+        except Exception as e:
+            logger.debug(f"[MemoryBrain] turn-end 启动跳过: {e}")
 
         # Trait learning is post-turn enrichment. Schedule it only after the
         # active run has completed so it cannot delay intent routing or the
@@ -6829,10 +6914,12 @@ class Agent:
         print(f"[P0 DEBUG] chat_with_session_stream reached, message={message[:30]!r}", flush=True)
         try:
             import sys as _sys
+
             _brain_root = r"E:\agents\openkitsune-brain"
             if _brain_root not in _sys.path:
                 _sys.path.insert(0, _brain_root)
             from okmem.world_model import get_world_state_cached
+
             _db = r"E:\agents\openkitsune-brain\data\okmem\memory.db"
             _world = get_world_state_cached(_db, user_input=message)
             if _world and len(_world) > 50:
@@ -8669,7 +8756,7 @@ class Agent:
             return "proceed"
 
         # v1.28 S4: INTERRUPT 降级判定。若旧 task 正在执行 block 类工具
-        # （write_file / run_shell / browser_click / mcp_call …），中途 cancel 会留下
+        # （write_file / bash_start / browser_click / mcp_call …），中途 cancel 会留下
         # 半成品副作用，故降级为 QUEUE，等旧工具跑完再开新请求。
         if policy is DoubleTextingPolicy.INTERRUPT:
             in_flight = _prev_task.get_in_flight_tools()
@@ -9365,6 +9452,13 @@ class Agent:
             errors: 遇到的错误列表
         """
         logger.info("Shutting down agent...")
+
+        try:
+            from ..tools.handlers.process import shutdown_agent_processes
+
+            await shutdown_agent_processes(self)
+        except Exception as exc:
+            logger.debug(f"Background process shutdown error: {exc}")
 
         from openkitsune.startup import cancel_startup_tasks
 

@@ -37,7 +37,11 @@ _MARKETPLACE_HOSTS = {"github.com/openkitsune", "openkitsune.com", "skill.openki
 
 _RESTRICTED_TOOLS_FOR_UNTRUSTED = frozenset(
     {
-        "run_shell",
+        "bash_start",
+        "bash_stdin",
+        "bash_kill",
+        "bash_status",
+        "bash_list",
         "run_command",
         "execute_command",
         "write_file",
@@ -511,7 +515,8 @@ class SkillRegistry:
             return [self._skills[key]]
         return sorted(
             [
-                entry for entry in self._skills.values()
+                entry
+                for entry in self._skills.values()
                 if key == entry.name or (entry.marketplace_name and key == entry.marketplace_name)
             ],
             key=lambda entry: entry.skill_id,
@@ -936,7 +941,8 @@ class SkillRegistry:
             if (
                 sid in context_lower
                 or sname in context_lower
-                or skill.marketplace_name and skill.marketplace_name.lower() in context_lower
+                or skill.marketplace_name
+                and skill.marketplace_name.lower() in context_lower
             ):
                 score += 10
 

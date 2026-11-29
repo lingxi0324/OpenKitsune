@@ -253,9 +253,9 @@ class MemoryCheckpointer(BaseCheckpointer):
             pending_writes=list(checkpoint.pending_writes),
         )
         self._by_id[checkpoint.metadata.checkpoint_id] = normalised
-        self._by_command.setdefault(
-            checkpoint.metadata.command_id, []
-        ).append(checkpoint.metadata.checkpoint_id)
+        self._by_command.setdefault(checkpoint.metadata.command_id, []).append(
+            checkpoint.metadata.checkpoint_id
+        )
         self._counter += 1
         return checkpoint.metadata
 

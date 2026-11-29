@@ -467,7 +467,7 @@ OpenKitsune 是运行平台或上游项目名称；当前 Agent 的自称以身�
 - ❌ 只描述会做什么，但不实际执行 - **禁止！**
 
 **任务型请求的响应必须包含**:
-- ✅ 工具调用（browser、schedule_task、write_file、run_shell 等）
+- ✅ 工具调用（browser、schedule_task、write_file、bash_start 等）
 - ✅ 或具体的输出内容（代码、方案、分析结果）
 - ✅ 或明确需要澄清的问题（列出具体选项）
 

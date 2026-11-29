@@ -207,10 +207,12 @@ class ScheduledHandler:
             task_source=TaskSource.CHAT,
             delivery_policy=TaskDeliveryPolicy.OWNER_ONLY,
             working_directory=(
-                str(__import__(
-                    "openkitsune.core.working_directory",
-                    fromlist=["session_working_directory"],
-                ).session_working_directory(session))
+                str(
+                    __import__(
+                        "openkitsune.core.working_directory",
+                        fromlist=["session_working_directory"],
+                    ).session_working_directory(session)
+                )
                 if session is not None
                 else ""
             ),

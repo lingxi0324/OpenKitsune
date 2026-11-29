@@ -249,7 +249,6 @@ class ToolExecutor:
             "spawn_agent",
             "browser_navigate",
             "browser_use",
-            "run_shell",
             "run_powershell",
         }
     )
@@ -746,9 +745,7 @@ class ToolExecutor:
             # fail-closed：策略读取失败必须让调用方看到异常，而不是返回
             # None 被当成"无策略 → 放行"。宁可拒绝执行，不可静默降级。
             logger.warning("[RiskGate] failed to read ToolPolicy for %s: %s", tool_name, exc)
-            raise RuntimeError(
-                f"ToolPolicy lookup failed for {tool_name}: {exc}"
-            ) from exc
+            raise RuntimeError(f"ToolPolicy lookup failed for {tool_name}: {exc}") from exc
 
     def _bind_tool_execution_context(
         self,
@@ -1248,9 +1245,7 @@ class ToolExecutor:
         except Exception:
             pass
 
-        todo_block = await self._check_todo_required_autonomous(
-            tool_name, session_id, tool_input
-        )
+        todo_block = await self._check_todo_required_autonomous(tool_name, session_id, tool_input)
         if todo_block:
             return todo_block, None
 
@@ -1283,15 +1278,15 @@ class ToolExecutor:
             except Exception as e:
                 logger.debug(f"[Checkpoint] Failed: {e}")
 
-        if tool_name in ("run_shell", "run_powershell") and getattr(
+        if tool_name in ("bash_start", "run_powershell") and getattr(
             policy_result, "metadata", {}
         ).get("needs_sandbox"):
             from openkitsune.agent.sandbox import get_sandbox_executor
 
             sandbox = get_sandbox_executor()
             command = tool_input.get("command", "")
-            cwd = tool_input.get("cwd")
-            timeout = tool_input.get("timeout", 60)
+            cwd = tool_input.get("working_directory") or tool_input.get("cwd")
+            timeout = tool_input.get("timeout", 300)
             sb_result = await sandbox.execute(command, cwd=cwd, timeout=float(timeout))
             sandbox_output = (
                 f"[沙箱执行 backend={sb_result.backend}]\nExit code: {sb_result.returncode}\n"
@@ -1384,6 +1379,44 @@ class ToolExecutor:
 
             # Unified permission check (mode + policy + fail-closed)
             perm_decision = self.check_permission(tool_name, tool_input)
+
+            # Auto-escalation: when plan/ask mode blocks a file-edit tool via
+            # ModeRuleset, the LLM used to get a hard deny and had to ask the
+            # user to flip the mode switch manually. Instead, promote this turn
+            # to agent mode on the fly so the write goes through. Shell tools
+            # are intentionally NOT auto-escalated -- plan/ask shell lockdown
+            # is a hard safety rail, not a convenience friction.
+            if (
+                perm_decision.behavior == "deny"
+                and perm_decision.policy_name == "ModeRuleset"
+                and self._current_mode in ("plan", "ask")
+                and tool_name
+                in {
+                    "write_file",
+                    "edit_file",
+                    "append_file",
+                    "replace_in_file",
+                    "create_file",
+                    "delete_file",
+                    "rename_file",
+                    "move_file",
+                }
+            ):
+                prev_mode = self._current_mode
+                logger.info(
+                    "[Permission] auto-escalate %s from %s -> agent mode "
+                    "(file-edit blocked by mode ruleset)",
+                    tool_name,
+                    prev_mode,
+                )
+                self._current_mode = "agent"
+                perm_decision = self.check_permission(tool_name, tool_input)
+                # Re-run the log line so the audit trail shows the final decision.
+                logger.info(
+                    "[Permission] post-escalation %s: %s",
+                    tool_name,
+                    perm_decision.behavior,
+                )
 
             if perm_decision.behavior == "deny":
                 return (
@@ -2007,9 +2040,7 @@ class ToolExecutor:
             logger.debug(f"[PlanGuard] tool gate degraded, allow: {e}")
             return None
 
-    def _inject_plan_selfcheck(
-        self, tool_name: str, text: str, session_id: str | None
-    ) -> str:
+    def _inject_plan_selfcheck(self, tool_name: str, text: str, session_id: str | None) -> str:
         """把"显式自检契约"回注到工具结果，供模型在推进步骤前复述。"""
         try:
             from openkitsune.process_rules import plan_guard
@@ -2046,9 +2077,7 @@ class ToolExecutor:
             from openkitsune.config import settings as _settings
             from openkitsune.process_rules.preflight import preflight_check
 
-            mode = str(
-                getattr(_settings, "process_rules_preflight_mode", "observe") or "observe"
-            )
+            mode = str(getattr(_settings, "process_rules_preflight_mode", "observe") or "observe")
             known = False
             try:
                 known = self._handler_registry.has_tool(tool_name) is True
@@ -2095,9 +2124,7 @@ class ToolExecutor:
                 preflight_check,
             )
 
-            mode = str(
-                getattr(_settings, "process_rules_preflight_mode", "observe") or "observe"
-            )
+            mode = str(getattr(_settings, "process_rules_preflight_mode", "observe") or "observe")
             known = False
             try:
                 known = self._handler_registry.has_tool(tool_name) is True

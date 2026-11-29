@@ -1283,11 +1283,7 @@ class RetrievalEngine:
             if max_len <= MIN_CHUNK_CHARS:
                 break
             truncated = self._smart_truncate_prefix(line, max_len)
-            mem_id = (
-                getattr(c, "memory_id", "")
-                or (c.raw_data or {}).get("id", "")
-                or ""
-            )
+            mem_id = getattr(c, "memory_id", "") or (c.raw_data or {}).get("id", "") or ""
             suffix = (
                 f"\n…⟦本记忆内容超预算，已按上下文预算分段截断；"
                 f"如需完整内容可按记忆 ID={mem_id} 增量读取⟧"

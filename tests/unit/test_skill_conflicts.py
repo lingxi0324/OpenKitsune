@@ -103,7 +103,9 @@ async def test_conflicts_route_reports_current_source_separately_from_history(mo
     _register(registry, _entry(path="/old"))
     _register(registry, _entry(path="/ignored"))
     _register(registry, _entry(path="/new"), force=True)
-    monkeypatch.setattr(skills, "_resolve_agent", lambda request: SimpleNamespace(skill_registry=registry))
+    monkeypatch.setattr(
+        skills, "_resolve_agent", lambda request: SimpleNamespace(skill_registry=registry)
+    )
     body = await skills.list_skill_conflicts(SimpleNamespace())
     assert body["conflicts"][0]["winner"]["path"] == "/old"
     assert body["conflicts"][0]["active"]["path"] == "/new"

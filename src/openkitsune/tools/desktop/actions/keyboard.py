@@ -212,7 +212,7 @@ def _post_text_to_focus(text: str) -> bool:
             # 非 BMP 字符按 UTF-16 代理对逐个投递
             units = ch.encode("utf-16-le")
             for i in range(0, len(units), 2):
-                code_unit = int.from_bytes(units[i:i + 2], "little")
+                code_unit = int.from_bytes(units[i : i + 2], "little")
                 if not user32.PostMessageW(focus, _WM_CHAR, code_unit, 0x00000001):
                     return False
             time.sleep(0.002)

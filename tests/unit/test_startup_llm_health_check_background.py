@@ -64,4 +64,3 @@ async def test_shutdown_cancel_stops_pending_startup_llm_health_check() -> None:
     assert task.cancelled()
     assert client.cancelled is True
     assert state.llm_startup_health_check_task is None
-

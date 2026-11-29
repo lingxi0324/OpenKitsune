@@ -397,9 +397,7 @@ class TestStreamCancelFarewell:
 
         assert events == [{"type": "text_delta", "content": "✅ 好的，已停止当前任务。"}]
         await asyncio.sleep(0)
-        engine._background_cancel_farewell.assert_awaited_once_with(
-            [], "", "test-model", "停止"
-        )
+        engine._background_cancel_farewell.assert_awaited_once_with([], "", "test-model", "停止")
 
     @pytest.mark.asyncio
     async def test_background_farewell_timeout_is_swallowed(self):

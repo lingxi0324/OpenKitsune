@@ -147,9 +147,7 @@ async def test_stop_graceful_path_completes_fast(tmp_path):
     elapsed = time.monotonic() - started
 
     # ≤ 0.5 s is generous; in practice this lands in single-digit ms.
-    assert elapsed < 0.5, (
-        f"happy-path stop() regressed: elapsed={elapsed:.2f}s (expected <0.5s)"
-    )
+    assert elapsed < 0.5, f"happy-path stop() regressed: elapsed={elapsed:.2f}s (expected <0.5s)"
     assert stub_ws.close_called
     # transport.close fallback must NOT fire when graceful close succeeds.
     assert not stub_ws.transport.close.called, (

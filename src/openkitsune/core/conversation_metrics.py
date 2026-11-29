@@ -115,7 +115,7 @@ def inc_queue_extended(channel: str | None = None, reason: str = "block_in_fligh
 
     触发条件：``_preempt_or_queue_prev_task`` 在 QUEUE 分支收到 TimeoutError 时，
     重新检查 ``_prev_task.get_in_flight_tools()``，若仍有 ``"block"`` 类工具
-    （write_file / run_shell / browser_click / …）则再延长
+    （write_file / bash_start / browser_click / …）则再延长
     ``preempt_block_tool_extension_ms`` 毫秒等待，而不是立即 cancel。
 
     监控用途：
@@ -136,7 +136,7 @@ def inc_interrupt_downgrade(channel: str | None = None, reason: str = "block_in_
     """v1.28 S4: INTERRUPT 策略到达 agent 层但被自动降级为 QUEUE。
 
     触发条件：``_preempt_or_queue_prev_task`` 检查 in_flight_tools 时发现
-    至少一个 "block" 类工具（write_file / run_shell / browser_click / …）
+    至少一个 "block" 类工具（write_file / bash_start / browser_click / …）
     正在执行——立即 cancel 会留下半成品副作用，所以降级走 QUEUE 流程。
 
     监控用途：

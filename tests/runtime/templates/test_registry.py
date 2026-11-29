@@ -37,9 +37,7 @@ def _spec(*, sid: str = "demo") -> TemplateSpec:
                 label="Art Director",
                 persona_prompt="You are AD.",
                 runtime=NodeRuntimeOverridesSpec(max_turns=20),
-                guardrails=(
-                    GuardrailSpec(type="min_length", options={"n": 10}),
-                ),
+                guardrails=(GuardrailSpec(type="min_length", options={"n": 10}),),
             ),
             NodeSpec(
                 id="video_animator",
@@ -87,11 +85,7 @@ def test_register_validates_spec_and_rejects_bad_input() -> None:
         category="c",
         description="x",
         version=1,
-        nodes=(
-            NodeSpec(
-                id="x", type=NodeType.LLM, role="x", label="x"
-            ),
-        ),
+        nodes=(NodeSpec(id="x", type=NodeType.LLM, role="x", label="x"),),
     )
     with pytest.raises(TemplateValidationError):
         reg.register(bad)
@@ -224,9 +218,7 @@ def test_instantiate_applies_per_node_runtime_overrides() -> None:
         "demo",
         name="x",
         overrides={
-            "node_runtime_overrides": {
-                "art_director": {"max_turns": 5, "persona_overlay": "test"}
-            }
+            "node_runtime_overrides": {"art_director": {"max_turns": 5, "persona_overlay": "test"}}
         },
     )
     ad = next(n for n in org.nodes if n.role == "art_director")
@@ -395,9 +387,7 @@ def test_template_decorator_attaches_survivable_factory_mark(
 ) -> None:
     """``@template`` must mark the factory so :func:`collect_builtin_factories`
     can find it again even after the lazy queue has been drained."""
-    monkeypatch.setattr(
-        "openkitsune.runtime.templates.registry._PENDING", [], raising=False
-    )
+    monkeypatch.setattr("openkitsune.runtime.templates.registry._PENDING", [], raising=False)
 
     @template
     def _t() -> TemplateSpec:

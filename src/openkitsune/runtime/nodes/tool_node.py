@@ -113,9 +113,7 @@ class ToolNode(BaseNode):
         self.tool_name = tool_name
         self._runner = tool_runner
 
-    async def handle_message(
-        self, ctx: NodeContext, msg: NodeMessage
-    ) -> DelegationResult:
+    async def handle_message(self, ctx: NodeContext, msg: NodeMessage) -> DelegationResult:
         ctx.cancel_token.raise_if_cancelled()
         arguments = self._parse_arguments(msg)
         invocation = ToolInvocation(
@@ -169,9 +167,7 @@ class ToolNode(BaseNode):
     # Stream emission
     # ------------------------------------------------------------------
 
-    async def _emit_started(
-        self, ctx: NodeContext, invocation: ToolInvocation
-    ) -> None:
+    async def _emit_started(self, ctx: NodeContext, invocation: ToolInvocation) -> None:
         await ctx.stream.emit(
             "tasks",
             "tool_started",

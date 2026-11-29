@@ -190,9 +190,7 @@ class KanbanHandler:
             raise ValueError("card_id 不能为空")
         card = self._store.move_card(card_id, "done", note="kanban_complete")
         if summary:
-            self._store.add_comment(
-                card_id, f"✅ 完成总结：{summary}", author=self._author()
-            )
+            self._store.add_comment(card_id, f"✅ 完成总结：{summary}", author=self._author())
         return {"card_id": card_id, "status": "done", "card": card}
 
     def _kanban_delete(self, params: dict) -> dict:

@@ -95,7 +95,7 @@ KNOWN_ERROR_PATTERNS: tuple[str, ...] = (
     "Tool not found",
     "❌ Tool not found",
     "未找到该工具",
-    "❌ run_shell 缺少必要参数",
+    "❌ bash_start 缺少必要参数",
     "缺少必要参数 'command'",
 )
 KNOWN_ERROR_STRATEGY_SWITCH_THRESHOLD = 2
@@ -565,7 +565,7 @@ class RuntimeSupervisor:
         分两层判定（同函数内分支，不引入新检测路径）：
         1) 已知永久错（KNOWN_ERROR_PATTERNS）：≥2 次 STRATEGY_SWITCH，≥3 次 TERMINATE。
            典型场景：LLM 反复 `get_tool_info('write_file')` 拿到 ❌ Tool not found，
-           或 `run_shell` 反复缺 'command' 参数。这类错重试无意义，必须早终止。
+           或 `bash_start` 反复缺 'command' 参数。这类错重试无意义，必须早终止。
         2) 普通失败：维持原 ``TOOL_THRASH_WINDOW=8`` 窗口、``threshold=3`` 阈值，
            升级到 STRATEGY_SWITCH。
         """

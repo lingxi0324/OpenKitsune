@@ -53,6 +53,7 @@ def test_glob_without_root_is_anchored_to_configured_command_workspace(tmp_path)
     assert redirects == [("<missing>", str(expected))]
     assert expected.is_dir()
 
+
 # ---------------------------------------------------------------------------
 # resolve_node_tools -- maps OrgNode.external_tools to LLM tool dicts
 # ---------------------------------------------------------------------------

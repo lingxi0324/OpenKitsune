@@ -2,7 +2,7 @@
 
 Patterns 迁移自 v1 ``core/policy.py``（docs §5.1 标记的私有常量
 _CRITICAL_SHELL_PATTERNS / _HIGH_RISK_SHELL_PATTERNS / _MEDIUM_RISK_SHELL_PATTERNS）。
-v2 通过 ``ApprovalClassifier._refine_with_params`` 调用本模块对 ``run_shell`` /
+v2 通过 ``ApprovalClassifier._refine_with_params`` 调用本模块对 ``bash_start`` /
 ``run_powershell`` / ``opencli_run`` / ``cli_anything_run`` 的 command 字符串做
 二次分类，把基础 ``EXEC_CAPABLE`` 细化到对应 ApprovalClass。
 
@@ -276,7 +276,7 @@ def classify_shell_command(
     C22 P3-1: LRU-cached on (command, extra_*, blocked_tokens,
     excluded_patterns). First call for a given combination scans patterns;
     subsequent calls return in O(1). Plan §13.5.2 B mandated this — engine
-    hot path runs this per ``run_shell`` tool call, and a typical dev loop
+    hot path runs this per ``bash_start`` tool call, and a typical dev loop
     repeats the same 10–20 commands hundreds of times.
 
     Args:

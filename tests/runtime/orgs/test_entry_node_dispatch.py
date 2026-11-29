@@ -110,9 +110,7 @@ async def test_submit_respects_explicit_target_node() -> None:
 
     rt = _make_runtime()
     svc = OrgCommandService(rt)
-    res = await svc.submit(
-        OrgCommandRequest(org_id="o1", content="hi", target_node_id="producer")
-    )
+    res = await svc.submit(OrgCommandRequest(org_id="o1", content="hi", target_node_id="producer"))
     cmd = svc.commands[res["command_id"]]
     assert cmd["target_node_id"] == "producer"
     assert cmd["root_node_id"] == "producer"
@@ -147,18 +145,14 @@ def test_dispatch_emits_subtask_assigned_event(tmp_path: Path, monkeypatch) -> N
 
     # Redirect delegation-log writes into a tmp dir so the test does
     # not pollute the project ``data/`` tree.
-    monkeypatch.setattr(
-        dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path
-    )
+    monkeypatch.setattr(dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path)
 
     mgr = CommandDispatchManager(
         command_service=None,
         lookup=_Lookup("producer"),
         event_bus=_Bus(),
     )
-    asyncio.run(
-        mgr.send_command("o1", "producer", "策划 5 分钟视频", command_id="cmd_1")
-    )
+    asyncio.run(mgr.send_command("o1", "producer", "策划 5 分钟视频", command_id="cmd_1"))
     event_names = [name for name, _ in emitted]
     assert "user_command_submitted" in event_names
     assert "subtask_assigned" in event_names
@@ -194,9 +188,7 @@ def test_dispatch_writes_delegation_log_jsonl_line(tmp_path: Path, monkeypatch) 
         def unsubscribe(self, event: str, handler: Any) -> None:
             pass
 
-    monkeypatch.setattr(
-        dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path
-    )
+    monkeypatch.setattr(dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path)
 
     mgr = CommandDispatchManager(
         command_service=None,
@@ -208,11 +200,7 @@ def test_dispatch_writes_delegation_log_jsonl_line(tmp_path: Path, monkeypatch) 
     today = datetime.now().strftime("%Y%m%d")
     log_path = tmp_path / f"{today}.jsonl"
     assert log_path.is_file()
-    lines = [
-        json.loads(line)
-        for line in log_path.read_text("utf-8").splitlines()
-        if line.strip()
-    ]
+    lines = [json.loads(line) for line in log_path.read_text("utf-8").splitlines() if line.strip()]
     assert len(lines) == 1
     record = lines[0]
     assert record["command_id"] == "cmd_log"
@@ -238,9 +226,7 @@ def test_send_command_org_missing_returns_error_without_log_write(
         def get_org(self, org_id: str) -> Any:
             return None
 
-    monkeypatch.setattr(
-        dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path
-    )
+    monkeypatch.setattr(dispatch_mod, "_resolve_delegation_log_dir", lambda: tmp_path)
 
     class _Bus:
         async def emit(self, ev: str, payload: dict[str, Any]) -> None:

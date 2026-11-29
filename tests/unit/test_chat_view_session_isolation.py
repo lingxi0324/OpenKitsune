@@ -53,7 +53,7 @@ def test_query_guard_does_not_cancel_global_stream_when_canceling_one_conversati
         "if (abortRef.current)",
         1,
     )[0]
-    assert "slot.abort.abort(\"user_cancelled\")" in conv_branch
+    assert 'slot.abort.abort("user_cancelled")' in conv_branch
     assert "slotsRef.current.delete(convId)" in conv_branch
     assert "return;" in conv_branch
 
@@ -66,8 +66,13 @@ def test_detached_running_conversation_polls_backend_history_for_todo_progress()
 
     assert "pollDetachedRunningConversation" in source
     assert "/api/chat/busy?conversation_id=" in source
-    assert "/api/sessions/${encodeURIComponent(convId)}/history?limit=${HISTORY_PAGE_LIMIT}" in source
-    assert "mergeActiveTodo(chooseHydratedMessages(localMsgs, backendMsgs), data?.active_todo)" in source
+    assert (
+        "/api/sessions/${encodeURIComponent(convId)}/history?limit=${HISTORY_PAGE_LIMIT}" in source
+    )
+    assert (
+        "mergeActiveTodo(chooseHydratedMessages(localMsgs, backendMsgs), data?.active_todo)"
+        in source
+    )
     assert "streamContexts.current.get(activeConvId)?.isStreaming" in source
 
 
@@ -107,9 +112,15 @@ def test_hydration_treats_attachments_as_structured_history():
     assert "messageHistoryRichness(candidate) > messageHistoryRichness(best)" in chat_source
     assert "function attachmentSignature" in helper_source
     assert "attachmentSignature(msg.attachments)" in helper_source
-    assert "attachmentSignature(prev.attachments) === attachmentSignature(msg.attachments)" in helper_source
+    assert (
+        "attachmentSignature(prev.attachments) === attachmentSignature(msg.attachments)"
+        in helper_source
+    )
     assert "function mergeMissingAttachments" in helper_source
-    assert "const backendWithLocalAttachments = mergeMissingAttachments(cleanBackend, cleanLocal)" in helper_source
+    assert (
+        "const backendWithLocalAttachments = mergeMissingAttachments(cleanBackend, cleanLocal)"
+        in helper_source
+    )
     assert "attachments?: ChatAttachment[] | null" in helper_source
     assert "patches.attachments = attachmentBackend.attachments" in helper_source
 

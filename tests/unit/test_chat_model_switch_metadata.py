@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
-from openkitsune.api.schemas import ChatRequest
 from openkitsune.agent.core import Agent
+from openkitsune.api.schemas import ChatRequest
 from openkitsune.sessions.session import Session
 
 

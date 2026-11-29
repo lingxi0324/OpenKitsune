@@ -1,7 +1,6 @@
 """补充搜索后端测试: ChromaDB mock, API Embedding mock, 协议验证."""
 
 from unittest.mock import MagicMock, patch
-from datetime import datetime
 
 import pytest
 
@@ -141,7 +140,7 @@ class TestAPIEmbeddingBackend:
         original = [0.123, 0.456, 0.789, 1.0]
         blob = APIEmbeddingBackend._floats_to_bytes(original)
         recovered = APIEmbeddingBackend._bytes_to_floats(blob)
-        for a, b in zip(original, recovered):
+        for a, b in zip(original, recovered, strict=True):
             assert a == pytest.approx(b, abs=1e-6)
 
     def test_is_search_backend(self, tmp_storage):

@@ -50,9 +50,7 @@ def _manifest() -> WorkbenchManifest:
     )
 
 
-def _ctx(
-    *, cancel: CancellationToken | None = None
-) -> tuple[StreamBus, NodeContext]:
+def _ctx(*, cancel: CancellationToken | None = None) -> tuple[StreamBus, NodeContext]:
     stream = StreamBus()
     return stream, NodeContext(
         node_id="wb-1",
@@ -247,9 +245,7 @@ async def test_brain_can_switch_modes_via_metadata_and_use_new_tools() -> None:
         call += 1
         if call == 1:
             # In art_director: ask the runtime to switch.
-            return BrainResponse(
-                answer="dispatch", metadata={"switch_to": "image_artist"}
-            )
+            return BrainResponse(answer="dispatch", metadata={"switch_to": "image_artist"})
         if call == 2:
             # In image_artist now: call an image tool.
             return BrainResponse(
@@ -331,9 +327,7 @@ async def test_unknown_switch_to_is_ignored_with_warning() -> None:
         nonlocal calls
         calls += 1
         if calls == 1:
-            return BrainResponse(
-                answer="ignored", metadata={"switch_to": "no-such-mode"}
-            )
+            return BrainResponse(answer="ignored", metadata={"switch_to": "no-such-mode"})
         return BrainResponse(answer="real answer")
 
     async def runner(_i: ToolInvocation) -> ToolResult:

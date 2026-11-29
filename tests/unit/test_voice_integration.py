@@ -14,8 +14,6 @@ TTS 真实合成失败时标记 xfail（网络/服务不可用），不阻塞离
 
 from __future__ import annotations
 
-import asyncio
-import json
 import math
 import os
 import sys
@@ -28,13 +26,10 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
 from openkitsune.tools.handlers import SystemHandlerRegistry
-from openkitsune.tools.handlers.voice import VoiceHandler, create_handler
+from openkitsune.tools.handlers.voice import VoiceHandler
 from openkitsune.voice import (
-    AudioRecorder,
     mark_audio_output_active,
     prepare_spoken_text,
-    synthesize_text,
-    transcribe_audio,
 )
 from openkitsune.voice.audio import (
     segment_text_for_tts,
@@ -132,8 +127,7 @@ class TestChunking:
 # ── 2.1 语音分段（句界优先，长文本可合成、断句自然）──
 class TestSentenceSegmentation:
     def test_chinese_segments_respect_sentence_boundaries(self):
-        text = ("今天我们来聊聊丹田。丹田位于脐下三寸。"
-                "第一，要放松！第二，要专注……第三，别急。")
+        text = "今天我们来聊聊丹田。丹田位于脐下三寸。第一，要放松！第二，要专注……第三，别急。"
         segments = segment_text_for_tts(text, max_chunk=30)
         assert all(len(s) <= 30 for s in segments)
         # 段界只能落在句末标点后，不能把句子拦腰切断
@@ -148,8 +142,7 @@ class TestSentenceSegmentation:
         assert "结束" in segments[-1]
 
     def test_max_total_truncates_keeping_sentence(self):
-        text = ("第一句话比较长，用来撑字数。第二句话。第三句话。"
-                "第四句话在这里收尾。")
+        text = "第一句话比较长，用来撑字数。第二句话。第三句话。第四句话在这里收尾。"
         segments = segment_text_for_tts(text, max_chunk=20, max_total=24)
         joined = "".join(segments)
         # 截断后以完整句子结束，且不再包含被截掉的内容
@@ -238,7 +231,9 @@ class TestVoiceToolsIntegration:
         registry, _ = _make_registry()
         executor = _make_executor(registry)
         result, _ = await executor.execute_tool_with_policy(
-            "text_to_speech", {"text": "   "}, SimpleNamespace(action="allow"),
+            "text_to_speech",
+            {"text": "   "},
+            SimpleNamespace(action="allow"),
         )
         assert "缺少" in result or "失败" in result
 
@@ -247,7 +242,8 @@ class TestVoiceToolsIntegration:
         registry, _ = _make_registry()
         executor = _make_executor(registry)
         result, _ = await executor.execute_tool_with_policy(
-            "transcribe_audio", {"audio_path": "C:/nonexistent/audio.wav"},
+            "transcribe_audio",
+            {"audio_path": "C:/nonexistent/audio.wav"},
             SimpleNamespace(action="allow"),
         )
         assert "不存在" in result
@@ -258,18 +254,25 @@ class TestVoiceToolsIntegration:
         registry, _ = _make_registry()
         executor = _make_executor(registry)
         result, _ = await executor.execute_tool_with_policy(
-            "transcribe_audio", {"audio_path": str(wav_file)},
+            "transcribe_audio",
+            {"audio_path": str(wav_file)},
             SimpleNamespace(action="allow"),
         )
         # 无语音内容：本地 whisper 可能返回空或幻觉过滤为空 -> "失败"/"未获得"
-        assert "失败" in result or "未获得" in result or result == "❌ 语音识别失败：未获得转写文本（检查 stt 配置或音频内容）"
+        assert (
+            "失败" in result
+            or "未获得" in result
+            or result == "❌ 语音识别失败：未获得转写文本（检查 stt 配置或音频内容）"
+        )
 
     @pytest.mark.asyncio
     async def test_unknown_voice_tool(self):
         registry, _ = _make_registry()
         executor = _make_executor(registry)
         result, _ = await executor.execute_tool_with_policy(
-            "voice_no_such", {}, SimpleNamespace(action="allow"),
+            "voice_no_such",
+            {},
+            SimpleNamespace(action="allow"),
         )
         # ToolExecutor 在 handler 之前做工具名校验并给出候选建议
         assert "未知工具" in result
@@ -318,7 +321,9 @@ class TestVoiceMessageFlow:
         from openkitsune.channels.types import MediaFile
 
         media = MediaFile.create(
-            filename="voice.silk", mime_type="audio/silk", url="http://x/voice.silk",
+            filename="voice.silk",
+            mime_type="audio/silk",
+            url="http://x/voice.silk",
         )
         # local_path 由下载流程填充；此处验证接口形状
         assert media.filename == "voice.silk"

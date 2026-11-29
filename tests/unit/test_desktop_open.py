@@ -108,9 +108,7 @@ async def test_handler_open_delegates_and_validates(monkeypatch):
     from openkitsune.tools.desktop.tools import DesktopToolHandler
 
     seen: list[str] = []
-    monkeypatch.setattr(
-        mod, "open_target", lambda target: seen.append(target) or {"ok": True}
-    )
+    monkeypatch.setattr(mod, "open_target", lambda target: seen.append(target) or {"ok": True})
 
     handler = DesktopToolHandler()
     empty = await handler.handle("desktop_open", {"target": ""})

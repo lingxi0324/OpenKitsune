@@ -35,7 +35,9 @@ MAX_RESPONSE_CHARS = 8000
 
 def _service_base_url() -> str:
     host = os.environ.get("OPENKITSUNE_OKMEM_SERVICE_HOST", DEFAULT_HOST).strip() or DEFAULT_HOST
-    port = os.environ.get("OPENKITSUNE_OKMEM_SERVICE_PORT", str(DEFAULT_PORT)).strip() or str(DEFAULT_PORT)
+    port = os.environ.get("OPENKITSUNE_OKMEM_SERVICE_PORT", str(DEFAULT_PORT)).strip() or str(
+        DEFAULT_PORT
+    )
     try:
         port_int = int(port)
     except ValueError:
@@ -78,7 +80,11 @@ class OkmemHttpHandler:
             )
         base = _service_base_url()
         if tool_name == "okmem_service_stats":
-            return await self._get_json(base, "/stats", None) + "\n" + await self._get_json(base, "/health", None)
+            return (
+                await self._get_json(base, "/stats", None)
+                + "\n"
+                + await self._get_json(base, "/health", None)
+            )
         if tool_name == "okmem_memory_core":
             return await self._get_json(base, "/memory/core", None)
         if tool_name == "okmem_memory_recent":
@@ -103,7 +109,9 @@ class OkmemHttpHandler:
             if not text or not str(text).strip():
                 return "❌ okmem_analyze 需要 text 参数。"
             mode = str(params.get("mode", "quick") or "quick")
-            return await self._post_json(base, "/analyze", {"text": str(text).strip(), "mode": mode})
+            return await self._post_json(
+                base, "/analyze", {"text": str(text).strip(), "mode": mode}
+            )
         return f"❌ Unknown okmem_http tool: {tool_name}"
 
     # ------------------------------------------------------------------
@@ -158,8 +166,8 @@ def _hint(path: str) -> str:
         "/memory/list": "仅支持 GET，不要用 POST",
         "/synthesis": "请求格式未公开，勿再探测 /synthesis",
         "/recent": "支持 ?limit= &offset= 查询参数",
-        "/search": "仅接受 POST，body 为 {\"query\": str, \"limit\": int}，不支持 GET",
-        "/analyze": "POST body 为 {\"text\": str, \"mode\": str}",
+        "/search": '仅接受 POST，body 为 {"query": str, "limit": int}，不支持 GET',
+        "/analyze": 'POST body 为 {"text": str, "mode": str}',
         "/memory/stats": "该端点不存在（404），服务统计请看 okmem_service_stats",
         "/api/stats": "该端点不存在（404）",
         "/ping": "该端点不存在（404）",

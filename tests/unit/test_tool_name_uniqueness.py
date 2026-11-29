@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 
-from openkitsune.agent.core import Agent
 from openkitsune.agent.brain import Brain
+from openkitsune.agent.core import Agent
 from openkitsune.llm.client import _friendly_error_hint
 from openkitsune.llm.error_types import FailoverReason
 from openkitsune.tools.definitions import AGENT_TOOLS, BASE_TOOLS, HUB_TOOLS, ORG_SETUP_TOOLS

@@ -28,8 +28,13 @@ PROVIDER_BAILIAN = "aliyun-bailian"
 
 class KnowledgeHandler:
     TOOLS = [
-        "knowledge_list", "knowledge_search", "knowledge_read",
-        "knowledge_create", "knowledge_edit", "knowledge_delete", "knowledge_rename",
+        "knowledge_list",
+        "knowledge_search",
+        "knowledge_read",
+        "knowledge_create",
+        "knowledge_edit",
+        "knowledge_delete",
+        "knowledge_rename",
     ]
     TOOL_CLASSES = {
         "knowledge_list": ApprovalClass.READONLY_SEARCH,
@@ -120,7 +125,12 @@ class KnowledgeHandler:
 
     async def handle(self, tool_name: str, params: dict[str, Any]) -> dict:
         # Write tools: always go directly to local KB (cloud KB is read-only)
-        if tool_name in {"knowledge_create", "knowledge_edit", "knowledge_delete", "knowledge_rename"}:
+        if tool_name in {
+            "knowledge_create",
+            "knowledge_edit",
+            "knowledge_delete",
+            "knowledge_rename",
+        }:
             result = await self._handle_local_kb(tool_name, params)
             self._record_priority_status(tool_name, result)
             return result
@@ -140,7 +150,11 @@ class KnowledgeHandler:
             }
 
         # Fallback: if cloud KB is disabled/failed, use local knowledge base
-        if not result.get("success") and result.get("error_code") in {"connector_disabled", "no_knowledge_bases", "missing_credentials"}:
+        if not result.get("success") and result.get("error_code") in {
+            "connector_disabled",
+            "no_knowledge_bases",
+            "missing_credentials",
+        }:
             local_result = await self._handle_local_kb(tool_name, params)
             if local_result.get("success"):
                 result = local_result
@@ -151,29 +165,44 @@ class KnowledgeHandler:
     async def _handle_local_kb(self, tool_name: str, params: dict[str, Any]) -> dict:
         """Fallback to local knowledge base at D:\\ai\\OpenKitsune-main\\knowledge."""
         from pathlib import Path
+
         local_root = Path(r"D:\ai\OpenKitsune-main\knowledge")
         if not local_root.exists():
-            return {"success": False, "error_code": "local_kb_not_found", "message": "Local knowledge base folder not found."}
+            return {
+                "success": False,
+                "error_code": "local_kb_not_found",
+                "message": "Local knowledge base folder not found.",
+            }
 
         try:
             if tool_name == "knowledge_list":
                 folder = params.get("folder_id", "") or ""
                 target = local_root / folder if folder else local_root
                 if not target.exists() or not target.is_dir():
-                    return {"success": False, "error_code": "folder_not_found", "message": f"Folder not found: {folder}"}
+                    return {
+                        "success": False,
+                        "error_code": "folder_not_found",
+                        "message": f"Folder not found: {folder}",
+                    }
                 items = []
                 for child in sorted(target.iterdir()):
-                    items.append({
-                        "name": child.name,
-                        "type": "folder" if child.is_dir() else "file",
-                        "path": str(child.relative_to(local_root)),
-                    })
+                    items.append(
+                        {
+                            "name": child.name,
+                            "type": "folder" if child.is_dir() else "file",
+                            "path": str(child.relative_to(local_root)),
+                        }
+                    )
                 return {"success": True, "items": items, "source": "local", "root": str(local_root)}
 
             elif tool_name == "knowledge_search":
                 query = params.get("query", "").strip()
                 if not query:
-                    return {"success": False, "error_code": "empty_query", "message": "Query is required."}
+                    return {
+                        "success": False,
+                        "error_code": "empty_query",
+                        "message": "Query is required.",
+                    }
 
                 # Detect if query is a tag (starts with #)
                 is_tag_search = query.startswith("#")
@@ -214,13 +243,13 @@ class KnowledgeHandler:
                                 for i, ln in enumerate(lines):
                                     if f"#{tag_query}" in ln:
                                         matched = True
-                                        match_lines.append(i+1)
+                                        match_lines.append(i + 1)
                                         break
                         else:
                             # Full text search
                             if query in content or query in md_file.name:
                                 matched = True
-                                match_lines = [i+1 for i, ln in enumerate(lines) if query in ln]
+                                match_lines = [i + 1 for i, ln in enumerate(lines) if query in ln]
 
                         if matched and match_lines:
                             # Count wiki links [[xxx]]
@@ -228,15 +257,19 @@ class KnowledgeHandler:
                             # Extract title from frontmatter or filename
                             title = frontmatter.get("title", md_file.stem)
 
-                            results.append({
-                                "file": str(md_file.relative_to(local_root)),
-                                "title": title,
-                                "tags": frontmatter.get("tags", ""),
-                                "matches": len(match_lines),
-                                "first_line": match_lines[0],
-                                "wiki_links": wiki_links,
-                                "excerpt": "\n".join(lines[max(0,match_lines[0]-2):match_lines[0]+3])[:300],
-                            })
+                            results.append(
+                                {
+                                    "file": str(md_file.relative_to(local_root)),
+                                    "title": title,
+                                    "tags": frontmatter.get("tags", ""),
+                                    "matches": len(match_lines),
+                                    "first_line": match_lines[0],
+                                    "wiki_links": wiki_links,
+                                    "excerpt": "\n".join(
+                                        lines[max(0, match_lines[0] - 2) : match_lines[0] + 3]
+                                    )[:300],
+                                }
+                            )
                             if len(results) >= 15:
                                 break
                     except Exception:
@@ -246,6 +279,7 @@ class KnowledgeHandler:
                 related_concepts = []
                 try:
                     from openkitsune.knowledge.learning import ingest_document, list_nodes
+
                     # Auto-learn top 3 results
                     for r in results[:3]:
                         try:
@@ -262,7 +296,11 @@ class KnowledgeHandler:
                     # Get related concepts from learning graph
                     all_nodes = list_nodes(limit=10)
                     related_concepts = [
-                        {"label": n["label"], "category": n["category"], "importance": n.get("importance", 0.5)}
+                        {
+                            "label": n["label"],
+                            "category": n["category"],
+                            "importance": n.get("importance", 0.5),
+                        }
                         for n in all_nodes.get("nodes", [])[:8]
                     ]
                 except Exception:
@@ -282,10 +320,18 @@ class KnowledgeHandler:
             elif tool_name == "knowledge_read":
                 file_path = params.get("file_id", "") or params.get("path", "") or ""
                 if not file_path:
-                    return {"success": False, "error_code": "missing_path", "message": "file_id or path is required."}
+                    return {
+                        "success": False,
+                        "error_code": "missing_path",
+                        "message": "file_id or path is required.",
+                    }
                 target = local_root / file_path
                 if not target.exists() or not target.is_file():
-                    return {"success": False, "error_code": "file_not_found", "message": f"File not found: {file_path}"}
+                    return {
+                        "success": False,
+                        "error_code": "file_not_found",
+                        "message": f"File not found: {file_path}",
+                    }
                 content = target.read_text(encoding="utf-8", errors="ignore")
 
                 # Extract obsidian-specific info
@@ -309,7 +355,7 @@ class KnowledgeHandler:
                     if line.startswith("#"):
                         level = len(line) - len(line.lstrip("#"))
                         heading = line.lstrip("#").strip()
-                        outline.append({"level": level, "title": heading, "line": i+1})
+                        outline.append({"level": level, "title": heading, "line": i + 1})
 
                 # Count wiki links
                 wiki_link_count = content.count("[[")
@@ -318,6 +364,7 @@ class KnowledgeHandler:
                 learned = False
                 try:
                     from openkitsune.knowledge.learning import ingest_document
+
                     ingest_document(
                         title=frontmatter.get("title", target.stem),
                         text=content[:5000],  # First 5000 chars
@@ -349,13 +396,18 @@ class KnowledgeHandler:
                 title = params.get("title", "").strip()
                 tags = params.get("tags", "").strip()
                 if not file_path:
-                    return {"success": False, "error_code": "missing_path", "message": "path is required."}
+                    return {
+                        "success": False,
+                        "error_code": "missing_path",
+                        "message": "path is required.",
+                    }
                 target = local_root / file_path
                 # Auto-create parent directories
                 target.parent.mkdir(parents=True, exist_ok=True)
                 # Add frontmatter if title or tags provided
                 if title or tags:
                     from datetime import date
+
                     fm_lines = ["---"]
                     if title:
                         fm_lines.append(f'title: "{title}"')
@@ -378,10 +430,18 @@ class KnowledgeHandler:
                 mode = params.get("mode", "replace")
                 content = params.get("content", "")
                 if not file_path:
-                    return {"success": False, "error_code": "missing_path", "message": "path is required."}
+                    return {
+                        "success": False,
+                        "error_code": "missing_path",
+                        "message": "path is required.",
+                    }
                 target = local_root / file_path
                 if not target.exists() or not target.is_file():
-                    return {"success": False, "error_code": "file_not_found", "message": f"File not found: {file_path}"}
+                    return {
+                        "success": False,
+                        "error_code": "file_not_found",
+                        "message": f"File not found: {file_path}",
+                    }
                 if mode == "append":
                     existing = target.read_text(encoding="utf-8", errors="ignore")
                     new_content = existing + "\n\n" + content
@@ -400,12 +460,21 @@ class KnowledgeHandler:
             elif tool_name == "knowledge_delete":
                 file_path = params.get("path", "").strip()
                 if not file_path:
-                    return {"success": False, "error_code": "missing_path", "message": "path is required."}
+                    return {
+                        "success": False,
+                        "error_code": "missing_path",
+                        "message": "path is required.",
+                    }
                 target = local_root / file_path
                 if not target.exists():
-                    return {"success": False, "error_code": "not_found", "message": f"Path not found: {file_path}"}
+                    return {
+                        "success": False,
+                        "error_code": "not_found",
+                        "message": f"Path not found: {file_path}",
+                    }
                 if target.is_dir():
                     import shutil
+
                     shutil.rmtree(target)
                 else:
                     target.unlink()
@@ -420,11 +489,19 @@ class KnowledgeHandler:
                 old_path = params.get("old_path", "").strip()
                 new_path = params.get("new_path", "").strip()
                 if not old_path or not new_path:
-                    return {"success": False, "error_code": "missing_paths", "message": "old_path and new_path are required."}
+                    return {
+                        "success": False,
+                        "error_code": "missing_paths",
+                        "message": "old_path and new_path are required.",
+                    }
                 old_target = local_root / old_path
                 new_target = local_root / new_path
                 if not old_target.exists():
-                    return {"success": False, "error_code": "not_found", "message": f"Old path not found: {old_path}"}
+                    return {
+                        "success": False,
+                        "error_code": "not_found",
+                        "message": f"Old path not found: {old_path}",
+                    }
                 # Auto-create parent directories for new path
                 new_target.parent.mkdir(parents=True, exist_ok=True)
                 old_target.rename(new_target)
@@ -436,9 +513,17 @@ class KnowledgeHandler:
                 }
 
             else:
-                return {"success": False, "error_code": "unknown_tool", "message": f"Unknown tool: {tool_name}"}
+                return {
+                    "success": False,
+                    "error_code": "unknown_tool",
+                    "message": f"Unknown tool: {tool_name}",
+                }
         except Exception as e:
-            return {"success": False, "error_code": "local_kb_error", "message": f"Local KB error: {e}"}
+            return {
+                "success": False,
+                "error_code": "local_kb_error",
+                "message": f"Local KB error: {e}",
+            }
 
     def _record_priority_status(self, tool_name: str, result: dict) -> None:
         if not getattr(self.agent, "_knowledge_priority_active", False):

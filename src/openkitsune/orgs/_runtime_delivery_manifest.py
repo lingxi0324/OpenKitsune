@@ -161,9 +161,9 @@ class DeliveryManifestLedger:
 
     def __init__(self, *, max_commands: int = 128) -> None:
         self._max_commands = max_commands
-        self._records: OrderedDict[
-            tuple[str, str], dict[tuple[str, str], DeliveryManifest]
-        ] = OrderedDict()
+        self._records: OrderedDict[tuple[str, str], dict[tuple[str, str], DeliveryManifest]] = (
+            OrderedDict()
+        )
         self._lock = threading.Lock()
 
     def record(self, manifest: DeliveryManifest) -> None:
@@ -191,7 +191,8 @@ class DeliveryManifestLedger:
                 manifest = records.get((node_id, assignment_id))
             else:
                 candidates = [
-                    item for (candidate_node, _assignment), item in records.items()
+                    item
+                    for (candidate_node, _assignment), item in records.items()
                     if candidate_node == node_id
                 ]
                 manifest = max(candidates, key=lambda item: item.recorded_at, default=None)
@@ -389,9 +390,7 @@ def validate_manifest_runtime_evidence(
     command_roots: list[Path] = []
     if (workspace_dir or "").strip():
         command_roots.append(
-            Path(str(workspace_dir)).expanduser().resolve()
-            / manifest.command_id
-            / "artifacts"
+            Path(str(workspace_dir)).expanduser().resolve() / manifest.command_id / "artifacts"
         )
     try:
         from ._runtime_node_artifacts import _resolve_org_dir, safe_path_segment
@@ -455,7 +454,9 @@ def validate_manifest_runtime_evidence(
                 }
             )
             continue
-        if artifact.kind == "video" and not any(_record_has_valid_file(record) for record in matches):
+        if artifact.kind == "video" and not any(
+            _record_has_valid_file(record) for record in matches
+        ):
             failures.append(
                 {
                     "code": "media_delivery_validation_missing",

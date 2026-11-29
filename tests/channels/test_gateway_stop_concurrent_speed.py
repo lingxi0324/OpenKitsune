@@ -99,9 +99,7 @@ async def test_gateway_stop_under_realistic_im_topology(monkeypatch):
 
     fast = [_MixedAdapter(f"feishu:{i}", stop_sleep_s=0.02) for i in range(6)]
     medium = [_MixedAdapter(f"qqbot:{i}", stop_sleep_s=0.4) for i in range(2)]
-    wedged = [
-        _MixedAdapter(f"wework_ws:{i}", stop_sleep_s=30.0, wedged=True) for i in range(3)
-    ]
+    wedged = [_MixedAdapter(f"wework_ws:{i}", stop_sleep_s=30.0, wedged=True) for i in range(3)]
     gw = _gateway_with(fast + medium + wedged)
 
     started = time.monotonic()
@@ -120,9 +118,7 @@ async def test_gateway_stop_under_realistic_im_topology(monkeypatch):
 
     # Wedged adapters must NOT have set stopped_cleanly (they were abandoned).
     for ad in wedged:
-        assert not ad.stopped_cleanly, (
-            f"{ad.channel_name} reported clean stop despite being wedged"
-        )
+        assert not ad.stopped_cleanly, f"{ad.channel_name} reported clean stop despite being wedged"
 
 
 @pytest.mark.asyncio

@@ -247,9 +247,7 @@ class SessionContext:
             msg_ts = metadata.get("timestamp") or now.isoformat()
             metadata["timestamp"] = msg_ts
             if role in AGENT_SCOPED_MESSAGE_ROLES and not metadata.get("agent_profile_id"):
-                metadata["agent_profile_id"] = _normalize_agent_profile_id(
-                    self.agent_profile_id
-                )
+                metadata["agent_profile_id"] = _normalize_agent_profile_id(self.agent_profile_id)
             candidate = {"role": role, "content": content, "timestamp": msg_ts}
             if metadata.get("agent_profile_id"):
                 candidate["agent_profile_id"] = metadata["agent_profile_id"]
@@ -289,9 +287,7 @@ class SessionContext:
         with self._msg_lock:
             metadata = dict(metadata)
             if role in AGENT_SCOPED_MESSAGE_ROLES and not metadata.get("agent_profile_id"):
-                metadata["agent_profile_id"] = _normalize_agent_profile_id(
-                    self.agent_profile_id
-                )
+                metadata["agent_profile_id"] = _normalize_agent_profile_id(self.agent_profile_id)
             self.messages.append(
                 {
                     "role": role,
@@ -881,7 +877,9 @@ class Session:
                 if role in ("user", "assistant", "tool") and not metadata.get("transient_for_llm"):
                     msg_metadata = dict(metadata)
                     if self.context.messages:
-                        msg_metadata.setdefault("timestamp", self.context.messages[-1].get("timestamp"))
+                        msg_metadata.setdefault(
+                            "timestamp", self.context.messages[-1].get("timestamp")
+                        )
                     self._write_turn_to_store(role, content, msg_metadata)
             except Exception as exc:
                 logger.debug(f"[Session] write_turn_to_store skipped: {exc}")

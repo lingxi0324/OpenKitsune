@@ -400,9 +400,7 @@ class UIAClient:
             logger.debug(f"Multiple elements match: {criteria}; taking first")
             try:
                 items = (
-                    search_root.descendants(**criteria)
-                    if root
-                    else search_root.windows(**criteria)
+                    search_root.descendants(**criteria) if root else search_root.windows(**criteria)
                 )
                 for item in items:
                     wrapper = UIAElementWrapper(item)
@@ -494,9 +492,10 @@ class UIAClient:
                             matched = pattern.casefold() in label.casefold()
                         if not matched:
                             continue
-                    if control_type and control_type.lower() not in (
-                        wrapper.control_type or ""
-                    ).lower():
+                    if (
+                        control_type
+                        and control_type.lower() not in (wrapper.control_type or "").lower()
+                    ):
                         continue
                     if automation_id and (wrapper.automation_id or "") != automation_id:
                         continue

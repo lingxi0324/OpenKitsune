@@ -42,7 +42,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-_SHELL_TOOLS = frozenset({"run_shell", "run_powershell"})
+_SHELL_TOOLS = frozenset({"bash_start", "run_powershell"})
 
 # v1 ``PolicyEngine._command_to_pattern`` 的 executor 列表（命令归一化用）。
 _EXECUTOR_NAMES = frozenset(

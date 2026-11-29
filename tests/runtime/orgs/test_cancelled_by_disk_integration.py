@@ -162,9 +162,7 @@ async def test_dispatch_cancel_user_command_emits_cancelled_by_stop_org(
     )
     dispatch._registry.register(tracker)  # type: ignore[attr-defined]
 
-    res = await dispatch.cancel_user_command(
-        "org-int", "cid-1", cancel_reason="stop_org"
-    )
+    res = await dispatch.cancel_user_command("org-int", "cid-1", cancel_reason="stop_org")
     assert res is not None and res["cancelled"] is True
     assert tracker.cancel_reason == "stop_org"
 
@@ -259,9 +257,7 @@ async def test_stop_org_flow_writes_cancelled_by_to_disk(tmp_path: Path) -> None
                 root_intent="task",
             )
             dispatch._registry.register(tr)  # type: ignore[attr-defined]
-        return await dispatch.cancel_user_command(
-            org_id, command_id, cancel_reason=cancel_reason
-        )
+        return await dispatch.cancel_user_command(org_id, command_id, cancel_reason=cancel_reason)
 
     rt.cancel_user_command = AsyncMock(side_effect=_cancel_user_command)
 
@@ -276,9 +272,7 @@ async def test_stop_org_flow_writes_cancelled_by_to_disk(tmp_path: Path) -> None
     class _SlowSupervisor:
         def __init__(self, command_id: str) -> None:
             self.cancel_token = CancellationToken()
-            self.stall_detector = type(
-                "_SD", (), {"n_turns": 0, "n_stalls": 0}
-            )()
+            self.stall_detector = type("_SD", (), {"n_turns": 0, "n_stalls": 0})()
             self.history: list[Any] = []
             self.n_replans = 0
             self.last_checkpoint_id = "cp-slow"
@@ -304,9 +298,7 @@ async def test_stop_org_flow_writes_cancelled_by_to_disk(tmp_path: Path) -> None
                 n_replans=0,
             )
 
-        async def resume_from_checkpoint(
-            self, checkpoint_id: str
-        ) -> "_SlowSupervisor":
+        async def resume_from_checkpoint(self, checkpoint_id: str) -> _SlowSupervisor:
             return self
 
     def _slow_factory(*, org_id, command_id, root_node_id, task, **_kw):
@@ -322,9 +314,7 @@ async def test_stop_org_flow_writes_cancelled_by_to_disk(tmp_path: Path) -> None
 
     # Disk-side check: the audit-critical signal.
     events = _read_events(jsonl)
-    user_cancelled = [
-        e for e in events if e.get("type") == "user_command_cancelled"
-    ]
+    user_cancelled = [e for e in events if e.get("type") == "user_command_cancelled"]
     assert user_cancelled, "user_command_cancelled must land on events.jsonl"
     assert user_cancelled[0]["cancelled_by"] == "stop_org"
     assert user_cancelled[0]["reason"] == "stop_org"

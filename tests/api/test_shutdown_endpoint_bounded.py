@@ -101,7 +101,9 @@ def test_shutdown_endpoint_returns_immediately(
     # the v31 implementation had; we MUST explicitly cancel the
     # ``threading.Timer`` in ``finally`` so it does not later fire
     # ``os._exit(0)`` and silently kill the whole pytest process.
-    monkeypatch.setattr("openkitsune.config.settings.shutdown_force_exit_grace_s", 30, raising=False)
+    monkeypatch.setattr(
+        "openkitsune.config.settings.shutdown_force_exit_grace_s", 30, raising=False
+    )
 
     app = shutdown_app.app  # type: ignore[attr-defined]
     try:
@@ -135,7 +137,9 @@ def test_shutdown_endpoint_arms_force_exit_watchdog(
     end up holding a stray daemon thread sleeping for 30s after the
     suite finishes.
     """
-    monkeypatch.setattr("openkitsune.config.settings.shutdown_force_exit_grace_s", 30, raising=False)
+    monkeypatch.setattr(
+        "openkitsune.config.settings.shutdown_force_exit_grace_s", 30, raising=False
+    )
 
     app = shutdown_app.app  # type: ignore[attr-defined]
     try:

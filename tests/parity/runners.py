@@ -576,7 +576,10 @@ KIND_MODULES: dict[str, tuple[str, str]] = {
     "reasoning_decision": ("openkitsune.core._reasoning_runtime", "openkitsune.agent.reasoning"),
     "primary_agent": ("openkitsune.core._agent_runtime", "openkitsune.agent.core"),
     "confirm_normalize": ("openkitsune.core.confirmation_state", "openkitsune.agent.confirmation"),
-    "domain_allowlist": ("openkitsune.agent.domain_allowlist", "openkitsune.agent.domain_allowlist"),
+    "domain_allowlist": (
+        "openkitsune.agent.domain_allowlist",
+        "openkitsune.agent.domain_allowlist",
+    ),
     "user_profile_resolve": ("openkitsune.agent.user_profile", "openkitsune.agent.user_profile"),
     "capability_id": ("openkitsune.agent.capabilities", "openkitsune.agent.capabilities"),
 }

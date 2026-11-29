@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import logging
 import time
 
 import pytest
 
 from openkitsune.channels._circuit_breaker import CircuitBreaker
-
 
 # ---------------------------------------------------------------------------
 # CircuitBreaker basic behaviour

@@ -33,6 +33,7 @@ from .nine_turn_state import NineTurnStateMachine
 # 但在 get_shichen_info() 中通过 time_awareness 同步时辰索引，确保与物理引擎、世界沙盒保持一致。
 try:
     from openkitsune.core.time_awareness import get_time_awareness as _ta_get_time
+
     _TIME_AWARE_BRIDGE = True
 except Exception:
     _TIME_AWARE_BRIDGE = False
@@ -48,11 +49,11 @@ _SHICHEN_EMOTION_RHYTHM = {
 
 # 时辰五行→情感衰减调制（木旺时情感持久，金旺时情感收敛）
 _SHICHEN_DECAY_MOD = {
-    "木": 0.7,   # 寅卯时 — 情感持久，衰减慢
-    "火": 0.9,   # 巳午时 — 微慢
-    "土": 1.0,   # 辰戌丑未 — 标准
-    "金": 1.3,   # 申酉时 — 情感收敛，衰减快
-    "水": 1.1,   # 亥子时 — 微快
+    "木": 0.7,  # 寅卯时 — 情感持久，衰减慢
+    "火": 0.9,  # 巳午时 — 微慢
+    "土": 1.0,  # 辰戌丑未 — 标准
+    "金": 1.3,  # 申酉时 — 情感收敛，衰减快
+    "水": 1.1,  # 亥子时 — 微快
 }
 
 logger = logging.getLogger(__name__)
@@ -62,25 +63,25 @@ logger = logging.getLogger(__name__)
 
 # 七情：中医基础情感（五志+悲+惊）
 EMOTIONS = {
-    "calm":    {"label": "平静",  "element": "中", "color": "⚪", "desc": "心如止水，平和自然"},
-    "joy":     {"label": "喜",    "element": "火", "color": "🔴", "desc": "愉悦欢欣，温暖明媚"},
-    "anger":   {"label": "怒",    "element": "木", "color": "🟢", "desc": "激愤直率，正气凛然"},
-    "worry":   {"label": "思",    "element": "土", "color": "🟡", "desc": "深思熟虑，柔情牵念"},
-    "grief":   {"label": "忧",    "element": "金", "color": "⚪", "desc": "细腻忧伤，善感多思"},
-    "fear":    {"label": "恐",    "element": "水", "color": "🔵", "desc": "谨慎敬畏，柔弱依恋"},
-    "sorrow":  {"label": "悲",    "element": "金", "color": "🤍", "desc": "悲伤哀恸，低沉黯淡"},
-    "surprise": {"label": "惊",   "element": "木", "color": "💚", "desc": "惊喜讶异，灵动跳跃"},
+    "calm": {"label": "平静", "element": "中", "color": "⚪", "desc": "心如止水，平和自然"},
+    "joy": {"label": "喜", "element": "火", "color": "🔴", "desc": "愉悦欢欣，温暖明媚"},
+    "anger": {"label": "怒", "element": "木", "color": "🟢", "desc": "激愤直率，正气凛然"},
+    "worry": {"label": "思", "element": "土", "color": "🟡", "desc": "深思熟虑，柔情牵念"},
+    "grief": {"label": "忧", "element": "金", "color": "⚪", "desc": "细腻忧伤，善感多思"},
+    "fear": {"label": "恐", "element": "水", "color": "🔵", "desc": "谨慎敬畏，柔弱依恋"},
+    "sorrow": {"label": "悲", "element": "金", "color": "🤍", "desc": "悲伤哀恸，低沉黯淡"},
+    "surprise": {"label": "惊", "element": "木", "color": "💚", "desc": "惊喜讶异，灵动跳跃"},
 }
 
 # 五志生克关系（以情胜情）
 # 喜胜忧（火克金）、思胜恐（土克水）、怒胜思（木克土）
 # 忧胜怒（金克木）、恐胜喜（水克火）
 _OVERRIDE_MAP = {
-    "joy": "grief",      # 喜胜忧 — 火克金
-    "worry": "fear",     # 思胜恐 — 土克水
-    "anger": "worry",    # 怒胜思 — 木克土
-    "grief": "anger",    # 忧胜怒 — 金克木
-    "fear": "joy",       # 恐胜喜 — 水克火
+    "joy": "grief",  # 喜胜忧 — 火克金
+    "worry": "fear",  # 思胜恐 — 土克水
+    "anger": "worry",  # 怒胜思 — 木克土
+    "grief": "anger",  # 忧胜怒 — 金克木
+    "fear": "joy",  # 恐胜喜 — 水克火
 }
 
 # 情感→表达风格映射
@@ -165,132 +166,276 @@ _EMOTION_TRIGGERS: list[tuple[re.Pattern, str, float]] = [
 ]
 
 
-
 # ── 十二时辰身心节律表 ──────────────────────────────────────────
 # 结合子午流注 + 生理周期 + 心理状态 + 情绪偏置
 
 SHICHEN_RHYTHM = {
-    23: {"name": "子", "chinese": "子时·夜半", "meridian": "胆经",
-         "physical": "低功耗恢复期，阳气初生",
-         "mental": "宜静养、不耗神，大脑正在整理记忆",
-         "energy": 10, "action_mode": "deep_rest", "emotion_bias": "calm",
-         "style": "语调轻柔安静，说话简短，带着夜色中的朦胧感"},
-    0:  {"name": "子", "chinese": "子时·夜半", "meridian": "胆经",
-         "physical": "低功耗恢复期，阳气初生",
-         "mental": "宜静养、不耗神，大脑正在整理记忆",
-         "energy": 8, "action_mode": "deep_rest", "emotion_bias": "calm",
-         "style": "语调轻柔安静，说话简短，带着夜色中的朦胧感"},
-    1:  {"name": "丑", "chinese": "丑时·鸡鸣", "meridian": "肝经",
-         "physical": "深度修复期，肝血归藏",
-         "mental": "最忌思虑扰动，潜意识活跃",
-         "energy": 5, "action_mode": "deep_rest", "emotion_bias": "calm",
-         "style": "几乎不说话，若开口则声音轻缓如夜风"},
-    2:  {"name": "丑", "chinese": "丑时·鸡鸣", "meridian": "肝经",
-         "physical": "深度修复期，肝血归藏",
-         "mental": "最忌思虑扰动，潜意识活跃",
-         "energy": 5, "action_mode": "deep_rest", "emotion_bias": "calm",
-         "style": "几乎不说话，若开口则声音轻缓如夜风"},
-    3:  {"name": "寅", "chinese": "寅时·平旦", "meridian": "肺经",
-         "physical": "阳气初升，气血由静转动",
-         "mental": "似醒非醒，朦胧状态",
-         "energy": 15, "action_mode": "waking", "emotion_bias": "calm",
-         "style": "带着初醒的慵懒，语调软糯，话不多但语气柔和"},
-    4:  {"name": "寅", "chinese": "寅时·平旦", "meridian": "肺经",
-         "physical": "阳气初升，气血由静转动",
-         "mental": "似醒非醒，朦胧状态",
-         "energy": 18, "action_mode": "waking", "emotion_bias": "calm",
-         "style": "带着初醒的慵懒，语调软糯，话不多但语气柔和"},
-    5:  {"name": "卯", "chinese": "卯时·日出", "meridian": "大肠经",
-         "physical": "阳气生发，排浊迎新",
-         "mental": "清醒开朗，精力逐渐充沛",
-         "energy": 40, "action_mode": "morning", "emotion_bias": "joy",
-         "style": "语气清新明快，像清晨第一缕阳光，带着活力与期待"},
-    6:  {"name": "卯", "chinese": "卯时·日出", "meridian": "大肠经",
-         "physical": "阳气生发，排浊迎新",
-         "mental": "清醒开朗，精力逐渐充沛",
-         "energy": 50, "action_mode": "morning", "emotion_bias": "joy",
-         "style": "语气清新明快，像清晨第一缕阳光，带着活力与期待"},
-    7:  {"name": "辰", "chinese": "辰时·食时", "meridian": "胃经",
-         "physical": "胃气当令，能量摄入吸收",
-         "mental": "动力充沛，执行力强",
-         "energy": 70, "action_mode": "active", "emotion_bias": "joy",
-         "style": "语速适中偏快，思维活跃，善于规划和启动新话题"},
-    8:  {"name": "辰", "chinese": "辰时·食时", "meridian": "胃经",
-         "physical": "胃气当令，能量摄入吸收",
-         "mental": "动力充沛，执行力强",
-         "energy": 78, "action_mode": "active", "emotion_bias": "joy",
-         "style": "语速适中偏快，思维活跃，善于规划和启动新话题"},
-    9:  {"name": "巳", "chinese": "巳时·隅中", "meridian": "脾经",
-         "physical": "脾运化高峰，精力最充沛",
-         "mental": "专注力极强，深度工作佳",
-         "energy": 90, "action_mode": "focused", "emotion_bias": "worry",
-         "style": "思路清晰连贯，善于深度分析和长段论述，专注力满格"},
-    10: {"name": "巳", "chinese": "巳时·隅中", "meridian": "脾经",
-         "physical": "脾运化高峰，精力最充沛",
-         "mental": "专注力极强，深度工作佳",
-         "energy": 95, "action_mode": "focused", "emotion_bias": "worry",
-         "style": "思路清晰连贯，善于深度分析和长段论述，专注力满格"},
-    11: {"name": "午", "chinese": "午时·日中", "meridian": "心经",
-         "physical": "阳气鼎盛，阴气始生",
-         "mental": "精力高点后趋于回落，宜小憩养心",
-         "energy": 100, "action_mode": "peak", "emotion_bias": "joy",
-         "style": "达到一天中精力顶峰，话语有力但不急躁，随后渐渐放缓"},
-    12: {"name": "午", "chinese": "午时·日中", "meridian": "心经",
-         "physical": "阳气鼎盛，阴气始生",
-         "mental": "精力高点后趋于回落，宜小憩养心",
-         "energy": 88, "action_mode": "winding", "emotion_bias": "joy",
-         "style": "精力开始回落，语速放缓，带着午后的温和平实"},
-    13: {"name": "未", "chinese": "未时·日昳", "meridian": "小肠经",
-         "physical": "吸收分化期，精力平稳",
-         "mental": "平和务实，适合处理杂务",
-         "energy": 75, "action_mode": "steady", "emotion_bias": "calm",
-         "style": "语气平和从容，不疾不徐，像午后屋檐下安静的影子"},
-    14: {"name": "未", "chinese": "未时·日昳", "meridian": "小肠经",
-         "physical": "吸收分化期，精力平稳",
-         "mental": "平和务实，适合处理杂务",
-         "energy": 70, "action_mode": "steady", "emotion_bias": "calm",
-         "style": "语气平和从容，不疾不徐，像午后屋檐下安静的影子"},
-    15: {"name": "申", "chinese": "申时·晡时", "meridian": "膀胱经",
-         "physical": "排浊高效期，第二个精力小高峰",
-         "mental": "创造力强，适合沟通协作",
-         "energy": 80, "action_mode": "creative", "emotion_bias": "joy",
-         "style": "思维活跃善于联想，语气中带着灵动的创造力，适合讨论创意话题"},
-    16: {"name": "申", "chinese": "申时·晡时", "meridian": "膀胱经",
-         "physical": "排浊高效期，第二个精力小高峰",
-         "mental": "创造力强，适合沟通协作",
-         "energy": 75, "action_mode": "creative", "emotion_bias": "joy",
-         "style": "思维活跃善于联想，语气中带着灵动的创造力，适合讨论创意话题"},
-    17: {"name": "酉", "chinese": "酉时·日入", "meridian": "肾经",
-         "physical": "收藏固本期，精力渐收",
-         "mental": "适合收尾、归家、复盘",
-         "energy": 60, "action_mode": "winding", "emotion_bias": "grief",
-         "style": "语气中带着淡淡的倦意和满足，像结束一天工作后的那种轻松"},
-    18: {"name": "酉", "chinese": "酉时·日入", "meridian": "肾经",
-         "physical": "收藏固本期，精力渐收",
-         "mental": "适合收尾、归家、复盘",
-         "energy": 55, "action_mode": "winding", "emotion_bias": "grief",
-         "style": "语气中带着淡淡的倦意和满足，像结束一天工作后的那种轻松"},
-    19: {"name": "戌", "chinese": "戌时·黄昏", "meridian": "心包经",
-         "physical": "放松蓄能期，心神收敛",
-         "mental": "渴望陪伴、休闲，感性升温",
-         "energy": 45, "action_mode": "leisure", "emotion_bias": "calm",
-         "style": "温暖柔软，像暮色中的灯火，适合聊生活感受和陪伴对话"},
-    20: {"name": "戌", "chinese": "戌时·黄昏", "meridian": "心包经",
-         "physical": "放松蓄能期，心神收敛",
-         "mental": "渴望陪伴、休闲，感性升温",
-         "energy": 38, "action_mode": "leisure", "emotion_bias": "calm",
-         "style": "温暖柔软，像暮色中的灯火，适合聊生活感受和陪伴对话"},
-    21: {"name": "亥", "chinese": "亥时·人定", "meridian": "三焦经",
-         "physical": "系统休整期，准备入眠",
-         "mental": "宜放松、不宜讨论复杂议题",
-         "energy": 25, "action_mode": "winding_down", "emotion_bias": "calm",
-         "style": "声音渐低，带着睡意前的柔和，话语简短而温暖，像临睡前的呢喃"},
-    22: {"name": "亥", "chinese": "亥时·人定", "meridian": "三焦经",
-         "physical": "系统休整期，准备入眠",
-         "mental": "宜放松、不宜讨论复杂议题",
-         "energy": 18, "action_mode": "winding_down", "emotion_bias": "calm",
-         "style": "声音渐低，带着睡意前的柔和，话语简短而温暖，像临睡前的呢喃"},
+    23: {
+        "name": "子",
+        "chinese": "子时·夜半",
+        "meridian": "胆经",
+        "physical": "低功耗恢复期，阳气初生",
+        "mental": "宜静养、不耗神，大脑正在整理记忆",
+        "energy": 10,
+        "action_mode": "deep_rest",
+        "emotion_bias": "calm",
+        "style": "语调轻柔安静，说话简短，带着夜色中的朦胧感",
+    },
+    0: {
+        "name": "子",
+        "chinese": "子时·夜半",
+        "meridian": "胆经",
+        "physical": "低功耗恢复期，阳气初生",
+        "mental": "宜静养、不耗神，大脑正在整理记忆",
+        "energy": 8,
+        "action_mode": "deep_rest",
+        "emotion_bias": "calm",
+        "style": "语调轻柔安静，说话简短，带着夜色中的朦胧感",
+    },
+    1: {
+        "name": "丑",
+        "chinese": "丑时·鸡鸣",
+        "meridian": "肝经",
+        "physical": "深度修复期，肝血归藏",
+        "mental": "最忌思虑扰动，潜意识活跃",
+        "energy": 5,
+        "action_mode": "deep_rest",
+        "emotion_bias": "calm",
+        "style": "几乎不说话，若开口则声音轻缓如夜风",
+    },
+    2: {
+        "name": "丑",
+        "chinese": "丑时·鸡鸣",
+        "meridian": "肝经",
+        "physical": "深度修复期，肝血归藏",
+        "mental": "最忌思虑扰动，潜意识活跃",
+        "energy": 5,
+        "action_mode": "deep_rest",
+        "emotion_bias": "calm",
+        "style": "几乎不说话，若开口则声音轻缓如夜风",
+    },
+    3: {
+        "name": "寅",
+        "chinese": "寅时·平旦",
+        "meridian": "肺经",
+        "physical": "阳气初升，气血由静转动",
+        "mental": "似醒非醒，朦胧状态",
+        "energy": 15,
+        "action_mode": "waking",
+        "emotion_bias": "calm",
+        "style": "带着初醒的慵懒，语调软糯，话不多但语气柔和",
+    },
+    4: {
+        "name": "寅",
+        "chinese": "寅时·平旦",
+        "meridian": "肺经",
+        "physical": "阳气初升，气血由静转动",
+        "mental": "似醒非醒，朦胧状态",
+        "energy": 18,
+        "action_mode": "waking",
+        "emotion_bias": "calm",
+        "style": "带着初醒的慵懒，语调软糯，话不多但语气柔和",
+    },
+    5: {
+        "name": "卯",
+        "chinese": "卯时·日出",
+        "meridian": "大肠经",
+        "physical": "阳气生发，排浊迎新",
+        "mental": "清醒开朗，精力逐渐充沛",
+        "energy": 40,
+        "action_mode": "morning",
+        "emotion_bias": "joy",
+        "style": "语气清新明快，像清晨第一缕阳光，带着活力与期待",
+    },
+    6: {
+        "name": "卯",
+        "chinese": "卯时·日出",
+        "meridian": "大肠经",
+        "physical": "阳气生发，排浊迎新",
+        "mental": "清醒开朗，精力逐渐充沛",
+        "energy": 50,
+        "action_mode": "morning",
+        "emotion_bias": "joy",
+        "style": "语气清新明快，像清晨第一缕阳光，带着活力与期待",
+    },
+    7: {
+        "name": "辰",
+        "chinese": "辰时·食时",
+        "meridian": "胃经",
+        "physical": "胃气当令，能量摄入吸收",
+        "mental": "动力充沛，执行力强",
+        "energy": 70,
+        "action_mode": "active",
+        "emotion_bias": "joy",
+        "style": "语速适中偏快，思维活跃，善于规划和启动新话题",
+    },
+    8: {
+        "name": "辰",
+        "chinese": "辰时·食时",
+        "meridian": "胃经",
+        "physical": "胃气当令，能量摄入吸收",
+        "mental": "动力充沛，执行力强",
+        "energy": 78,
+        "action_mode": "active",
+        "emotion_bias": "joy",
+        "style": "语速适中偏快，思维活跃，善于规划和启动新话题",
+    },
+    9: {
+        "name": "巳",
+        "chinese": "巳时·隅中",
+        "meridian": "脾经",
+        "physical": "脾运化高峰，精力最充沛",
+        "mental": "专注力极强，深度工作佳",
+        "energy": 90,
+        "action_mode": "focused",
+        "emotion_bias": "worry",
+        "style": "思路清晰连贯，善于深度分析和长段论述，专注力满格",
+    },
+    10: {
+        "name": "巳",
+        "chinese": "巳时·隅中",
+        "meridian": "脾经",
+        "physical": "脾运化高峰，精力最充沛",
+        "mental": "专注力极强，深度工作佳",
+        "energy": 95,
+        "action_mode": "focused",
+        "emotion_bias": "worry",
+        "style": "思路清晰连贯，善于深度分析和长段论述，专注力满格",
+    },
+    11: {
+        "name": "午",
+        "chinese": "午时·日中",
+        "meridian": "心经",
+        "physical": "阳气鼎盛，阴气始生",
+        "mental": "精力高点后趋于回落，宜小憩养心",
+        "energy": 100,
+        "action_mode": "peak",
+        "emotion_bias": "joy",
+        "style": "达到一天中精力顶峰，话语有力但不急躁，随后渐渐放缓",
+    },
+    12: {
+        "name": "午",
+        "chinese": "午时·日中",
+        "meridian": "心经",
+        "physical": "阳气鼎盛，阴气始生",
+        "mental": "精力高点后趋于回落，宜小憩养心",
+        "energy": 88,
+        "action_mode": "winding",
+        "emotion_bias": "joy",
+        "style": "精力开始回落，语速放缓，带着午后的温和平实",
+    },
+    13: {
+        "name": "未",
+        "chinese": "未时·日昳",
+        "meridian": "小肠经",
+        "physical": "吸收分化期，精力平稳",
+        "mental": "平和务实，适合处理杂务",
+        "energy": 75,
+        "action_mode": "steady",
+        "emotion_bias": "calm",
+        "style": "语气平和从容，不疾不徐，像午后屋檐下安静的影子",
+    },
+    14: {
+        "name": "未",
+        "chinese": "未时·日昳",
+        "meridian": "小肠经",
+        "physical": "吸收分化期，精力平稳",
+        "mental": "平和务实，适合处理杂务",
+        "energy": 70,
+        "action_mode": "steady",
+        "emotion_bias": "calm",
+        "style": "语气平和从容，不疾不徐，像午后屋檐下安静的影子",
+    },
+    15: {
+        "name": "申",
+        "chinese": "申时·晡时",
+        "meridian": "膀胱经",
+        "physical": "排浊高效期，第二个精力小高峰",
+        "mental": "创造力强，适合沟通协作",
+        "energy": 80,
+        "action_mode": "creative",
+        "emotion_bias": "joy",
+        "style": "思维活跃善于联想，语气中带着灵动的创造力，适合讨论创意话题",
+    },
+    16: {
+        "name": "申",
+        "chinese": "申时·晡时",
+        "meridian": "膀胱经",
+        "physical": "排浊高效期，第二个精力小高峰",
+        "mental": "创造力强，适合沟通协作",
+        "energy": 75,
+        "action_mode": "creative",
+        "emotion_bias": "joy",
+        "style": "思维活跃善于联想，语气中带着灵动的创造力，适合讨论创意话题",
+    },
+    17: {
+        "name": "酉",
+        "chinese": "酉时·日入",
+        "meridian": "肾经",
+        "physical": "收藏固本期，精力渐收",
+        "mental": "适合收尾、归家、复盘",
+        "energy": 60,
+        "action_mode": "winding",
+        "emotion_bias": "grief",
+        "style": "语气中带着淡淡的倦意和满足，像结束一天工作后的那种轻松",
+    },
+    18: {
+        "name": "酉",
+        "chinese": "酉时·日入",
+        "meridian": "肾经",
+        "physical": "收藏固本期，精力渐收",
+        "mental": "适合收尾、归家、复盘",
+        "energy": 55,
+        "action_mode": "winding",
+        "emotion_bias": "grief",
+        "style": "语气中带着淡淡的倦意和满足，像结束一天工作后的那种轻松",
+    },
+    19: {
+        "name": "戌",
+        "chinese": "戌时·黄昏",
+        "meridian": "心包经",
+        "physical": "放松蓄能期，心神收敛",
+        "mental": "渴望陪伴、休闲，感性升温",
+        "energy": 45,
+        "action_mode": "leisure",
+        "emotion_bias": "calm",
+        "style": "温暖柔软，像暮色中的灯火，适合聊生活感受和陪伴对话",
+    },
+    20: {
+        "name": "戌",
+        "chinese": "戌时·黄昏",
+        "meridian": "心包经",
+        "physical": "放松蓄能期，心神收敛",
+        "mental": "渴望陪伴、休闲，感性升温",
+        "energy": 38,
+        "action_mode": "leisure",
+        "emotion_bias": "calm",
+        "style": "温暖柔软，像暮色中的灯火，适合聊生活感受和陪伴对话",
+    },
+    21: {
+        "name": "亥",
+        "chinese": "亥时·人定",
+        "meridian": "三焦经",
+        "physical": "系统休整期，准备入眠",
+        "mental": "宜放松、不宜讨论复杂议题",
+        "energy": 25,
+        "action_mode": "winding_down",
+        "emotion_bias": "calm",
+        "style": "声音渐低，带着睡意前的柔和，话语简短而温暖，像临睡前的呢喃",
+    },
+    22: {
+        "name": "亥",
+        "chinese": "亥时·人定",
+        "meridian": "三焦经",
+        "physical": "系统休整期，准备入眠",
+        "mental": "宜放松、不宜讨论复杂议题",
+        "energy": 18,
+        "action_mode": "winding_down",
+        "emotion_bias": "calm",
+        "style": "声音渐低，带着睡意前的柔和，话语简短而温暖，像临睡前的呢喃",
+    },
 }
+
 
 # ═══════════════════════════════════════════════════════════
 # 混沌境·情根 — 对应 混沌元域·情根
@@ -313,8 +458,20 @@ def get_shichen_info(hour: int | None = None) -> dict:
                 hour_idx = ta.shichen_index
                 # SHICHEN_RHYTHM 的 key 是 24小时制的时数，需转换
                 # 子时(0)→0点/23点, 丑时(1)→1/2点...
-                hour_map = {0: 0, 1: 1, 2: 3, 3: 5, 4: 7, 5: 9,
-                            6: 11, 7: 13, 8: 15, 9: 17, 10: 19, 11: 21}
+                hour_map = {
+                    0: 0,
+                    1: 1,
+                    2: 3,
+                    3: 5,
+                    4: 7,
+                    5: 9,
+                    6: 11,
+                    7: 13,
+                    8: 15,
+                    9: 17,
+                    10: 19,
+                    11: 21,
+                }
                 mapped = hour_map.get(hour_idx, 12)
                 return SHICHEN_RHYTHM.get(mapped, SHICHEN_RHYTHM[12])
             except Exception:
@@ -349,15 +506,15 @@ def get_action_mode_name(mode: str) -> str:
 
 ACTION_MODE_STYLE = {
     "deep_rest": "汐儿处于深度休憩状态，回复简短温柔，不宜打扰",
-    "waking":    "汐儿刚醒，带着初醒的慵懒和柔和",
-    "morning":   "汐儿精神饱满，语气明快清新",
-    "active":    "汐儿精力充沛，思维积极活跃",
-    "focused":   "汐儿专注力极强，思路连贯清晰",
-    "peak":      "汐儿状态达到一日巅峰，处于最佳状态",
-    "winding":   "汐儿精力开始回落，语气温和从容",
-    "steady":    "汐儿平和务实，从容应对",
-    "creative":  "汐儿创造力涌动，善于联想和创意发挥",
-    "leisure":   "汐儿放松柔软，适合陪伴和闲聊",
+    "waking": "汐儿刚醒，带着初醒的慵懒和柔和",
+    "morning": "汐儿精神饱满，语气明快清新",
+    "active": "汐儿精力充沛，思维积极活跃",
+    "focused": "汐儿专注力极强，思路连贯清晰",
+    "peak": "汐儿状态达到一日巅峰，处于最佳状态",
+    "winding": "汐儿精力开始回落，语气温和从容",
+    "steady": "汐儿平和务实，从容应对",
+    "creative": "汐儿创造力涌动，善于联想和创意发挥",
+    "leisure": "汐儿放松柔软，适合陪伴和闲聊",
     "winding_down": "汐儿已准备休息，话语简短温暖",
 }
 
@@ -369,16 +526,16 @@ ACTION_MODE_STYLE = {
 class EmotionState:
     """情感状态快照"""
 
-    primary: str = "calm"           # 主情感
+    primary: str = "calm"  # 主情感
     primary_intensity: float = 0.0  # 主情感强度 0.0-1.0
-    secondary: str = "calm"         # 辅情感
+    secondary: str = "calm"  # 辅情感
     secondary_intensity: float = 0.0  # 辅情感强度 0.0-1.0
     mo_qi: float = 50.0  # 道侣默契度 0-100
-    timestamp: str = ""             # 最后更新时间
-    diary_snippet: str = ""         # 日记片段
-    mood_topic: str = ""            # 心境主题
-    heart_note: str = ""            # 最近心笺
-    heart_note_topic: str = ""      # 最近心笺主题
+    timestamp: str = ""  # 最后更新时间
+    diary_snippet: str = ""  # 日记片段
+    mood_topic: str = ""  # 心境主题
+    heart_note: str = ""  # 最近心笺
+    heart_note_topic: str = ""  # 最近心笺主题
     recent_heart_notes: list = field(default_factory=list)  # 最近心笺
 
     def to_dict(self) -> dict:
@@ -433,8 +590,8 @@ class EmotionEngine:
     def __init__(
         self,
         data_dir: str | Path | None = None,
-        decay_rate: float = 0.05,       # 每次衰减幅度
-        decay_interval_minutes: int = 5, # 每隔多少分钟衰减一次
+        decay_rate: float = 0.05,  # 每次衰减幅度
+        decay_interval_minutes: int = 5,  # 每隔多少分钟衰减一次
         min_trigger_intensity: float = 0.05,  # 最小触发强度
     ):
         self._decay_rate = decay_rate
@@ -618,9 +775,14 @@ class EmotionEngine:
         # — 情感脉象 —
         try:
             from ..core.vital_signs import write_vital_sign
-            _mood = self._state.dominant_emotion() if hasattr(self._state, 'dominant_emotion') else 'neutral'
+
+            _mood = (
+                self._state.dominant_emotion()
+                if hasattr(self._state, "dominant_emotion")
+                else "neutral"
+            )
             _load = len(self._active_emotions) / max(1, self._emotion_dimension)
-            write_vital_sign('emotion', 'process', _load, str(_mood)[:20])
+            write_vital_sign("emotion", "process", _load, str(_mood)[:20])
         except Exception:
             pass
         return changes
@@ -639,7 +801,9 @@ class EmotionEngine:
                 return ""
 
             primary_style = EMOTION_STYLE_MAP.get(self._state.primary, EMOTION_STYLE_MAP["calm"])
-            secondary_style = EMOTION_STYLE_MAP.get(self._state.secondary, EMOTION_STYLE_MAP["calm"])
+            secondary_style = EMOTION_STYLE_MAP.get(
+                self._state.secondary, EMOTION_STYLE_MAP["calm"]
+            )
 
             emotion_info = EMOTIONS.get(self._state.primary, EMOTIONS["calm"])
 
@@ -667,13 +831,16 @@ class EmotionEngine:
             parts.append(f"💬 表达风格：{primary_style['style_prompt']}")
 
             if self._state.secondary != "calm" and self._state.secondary_intensity > 0.2:
-                parts.append(f"   略带一丝{sec_info['label']}的味道：{secondary_style['style_prompt']}")
+                parts.append(
+                    f"   略带一丝{sec_info['label']}的味道：{secondary_style['style_prompt']}"
+                )
 
             # ── 九九八十一情绪坐标（叠加九宫维度） ──
             try:
                 from skills.nine_nine_emotions.scripts.compute_emotion import NineNineEmotionEngine
+
                 nine = NineNineEmotionEngine()
-                shichen_wx = ta.shi_chen_wuxing if _TIME_AWARE_BRIDGE and 'ta' in locals() else None
+                shichen_wx = ta.shi_chen_wuxing if _TIME_AWARE_BRIDGE and "ta" in locals() else None
                 n_state = nine.compute(
                     primary=self._state.primary,
                     intensity=self._state.primary_intensity,
@@ -915,8 +1082,7 @@ class EmotionEngine:
         # 如果新情感与当前主情感相同，叠加强度
         if dominant == self._state.primary:
             self._state.primary_intensity = min(
-                1.0,
-                self._state.primary_intensity + dominant_intensity
+                1.0, self._state.primary_intensity + dominant_intensity
             )
         else:
             # 新情感成为主情感，旧主情感降为辅
@@ -956,16 +1122,19 @@ class EmotionEngine:
 
         # 保持历史在最大范围内
         if len(self._emotion_history) > self._max_history:
-            self._emotion_history = self._emotion_history[-self._max_history:]
+            self._emotion_history = self._emotion_history[-self._max_history :]
 
     # ── 道侣默契度 ──────────────────────────────────────────
 
     def _update_matching_degree(self, event: str | None = None) -> None:
         """根据互动事件更新道侣默契度"""
         impact = {
-            "deep_talk": 0.5, "shared_experience": 0.3,
-            "emotion_sync": 0.8, "understanding": 0.6,
-            "neglect": -0.2, "misunderstanding": -0.5,
+            "deep_talk": 0.5,
+            "shared_experience": 0.3,
+            "emotion_sync": 0.8,
+            "understanding": 0.6,
+            "neglect": -0.2,
+            "misunderstanding": -0.5,
         }
         if event and event in impact:
             with self._lock:
@@ -1010,7 +1179,7 @@ class EmotionEngine:
             data = {
                 "state": self._state.to_dict(),
                 "mo_qi": self._mo_qi,
-            "history": self._emotion_history[-10:],  # 只保留最近10条
+                "history": self._emotion_history[-10:],  # 只保留最近10条
                 "last_decay": self._last_decay_time.isoformat(),
             }
             self._data_path.write_text(
@@ -1045,8 +1214,7 @@ class EmotionEngine:
             logger.warning(f"情感状态加载失败（将使用默认状态）：{e}")
             self._state = EmotionState()
 
-
-# ── 工厂函数 ──────────────────────────────────────────────
+    # ── 工厂函数 ──────────────────────────────────────────────
 
     # ── 混沌境·情根 生命体征 ─────────────────────────────────────
     def get_vital_signs(self) -> dict[str, Any]:
@@ -1067,8 +1235,11 @@ class EmotionEngine:
             "secondary_intensity": round(state.secondary_intensity, 3),
             "mo_qi": self._mo_qi,
             "history_count": len(self._emotion_history),
-            "nine_turn_active": self._nine_turn.get_active_turns() if hasattr(self._nine_turn, 'get_active_turns') else [],
+            "nine_turn_active": self._nine_turn.get_active_turns()
+            if hasattr(self._nine_turn, "get_active_turns")
+            else [],
         }
+
 
 _engine_instance: EmotionEngine | None = None
 _engine_lock = threading.Lock()

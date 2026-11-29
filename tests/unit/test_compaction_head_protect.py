@@ -42,7 +42,10 @@ def test_head_protect_handles_tool_first_appearance() -> None:
         {"role": "system", "content": "sys"},
         {"role": "user", "content": "跑一下"},
         {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "bash"}]},
-        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]},
+        {
+            "role": "user",
+            "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}],
+        },
     )
     head_end = ContextManager._head_protect_end(messages)
     # system(0) + user(1) + assistant(2) 首次出现 → max+1 = 3；至少 3

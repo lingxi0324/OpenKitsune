@@ -186,18 +186,8 @@ def _stream_events_by_type(events: list[dict], delta_type: str) -> str:
 @pytest.mark.asyncio
 async def test_stream_suppresses_degenerate_reasoning_output():
     provider = _provider()
-    lines = [
-        _sse({"choices": [{"delta": {"reasoning_content": "/"}}]}) for _ in range(40)
-    ]
-    lines.append(
-        _sse(
-            {
-                "choices": [
-                    {"delta": {"content": "正常回复"}, "finish_reason": "stop"}
-                ]
-            }
-        )
-    )
+    lines = [_sse({"choices": [{"delta": {"reasoning_content": "/"}}]}) for _ in range(40)]
+    lines.append(_sse({"choices": [{"delta": {"content": "正常回复"}, "finish_reason": "stop"}]}))
 
     async def _get_client():
         return _FakeStreamClient(lines)
@@ -235,15 +225,7 @@ async def test_stream_suppresses_degenerate_reasoning_with_interleaved_pings():
     for _ in range(40):
         lines.append(_sse({"choices": [{"delta": {"reasoning_content": "/"}}]}))
         lines.append(_sse({"choices": []}))
-    lines.append(
-        _sse(
-            {
-                "choices": [
-                    {"delta": {"content": "正常回复"}, "finish_reason": "stop"}
-                ]
-            }
-        )
-    )
+    lines.append(_sse({"choices": [{"delta": {"content": "正常回复"}, "finish_reason": "stop"}]}))
 
     async def _get_client():
         return _FakeStreamClient(lines)

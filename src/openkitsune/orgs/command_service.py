@@ -208,8 +208,7 @@ def _project_manifest_file_attachments(
                 continue
             declared_paths = raw_artifact.get("paths")
             if isinstance(declared_paths, list) and any(
-                str(path).strip().lower().replace("\\", "/") == root_key
-                for path in declared_paths
+                str(path).strip().lower().replace("\\", "/") == root_key for path in declared_paths
             ):
                 root_target_index = index
                 break
@@ -895,7 +894,10 @@ class OrgCommandService:
                 resolved_target_id = str(getattr(node, "id", ""))
             else:
                 node = org.get_node(request.target_node_id)
-                if node is None or str(getattr(node, "id", request.target_node_id)) != request.target_node_id:
+                if (
+                    node is None
+                    or str(getattr(node, "id", request.target_node_id)) != request.target_node_id
+                ):
                     node_err = OrgCommandError(f"Node not found: {request.target_node_id}")
                     node_err.status_code = 404
                     raise node_err
@@ -3099,9 +3101,7 @@ class OrgCommandService:
             # endpoint error (auth, model missing, incompatible protocol). It
             # is not a budget degradation. Only actual budget verdicts or a
             # watchdog-stamped FAILED outcome receive ``degraded_reason``.
-            cancelled_by = (self._command_outcomes.get(command_id) or {}).get(
-                "cancelled_by"
-            )
+            cancelled_by = (self._command_outcomes.get(command_id) or {}).get("cancelled_by")
             if outcome_value != FinalOutcome.FAILED.value or cancelled_by in {
                 "hard_ceiling",
                 "soft_ceiling",

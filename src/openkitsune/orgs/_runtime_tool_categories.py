@@ -26,7 +26,11 @@ TOOL_CATEGORIES: dict[str, list[str]] = {
         "create_plan_file",
     ],
     "filesystem": [
-        "run_shell",
+        "bash_start",
+        "bash_status",
+        "bash_kill",
+        "bash_stdin",
+        "bash_list",
         "run_powershell",
         "write_file",
         "read_file",

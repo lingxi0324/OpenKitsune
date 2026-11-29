@@ -46,11 +46,11 @@ def _ledger_json(
 ) -> str:
     return json.dumps(
         {
-            "is_request_satisfied":   {"answer": satisfied, "reason": "r"},
+            "is_request_satisfied": {"answer": satisfied, "reason": "r"},
             "is_progress_being_made": {"answer": progress, "reason": "r"},
-            "is_in_loop":             {"answer": loop, "reason": "r"},
-            "instruction_or_question":{"answer": instruction, "reason": "r"},
-            "next_speaker":           {"answer": speaker, "reason": "r"},
+            "is_in_loop": {"answer": loop, "reason": "r"},
+            "instruction_or_question": {"answer": instruction, "reason": "r"},
+            "next_speaker": {"answer": speaker, "reason": "r"},
         }
     )
 
@@ -110,9 +110,7 @@ def _make_deliver(
 ) -> tuple[Callable[..., Awaitable[DelegationResult]], list[dict]]:
     log: list[dict] = []
 
-    async def deliver(
-        speaker: str, instruction: str, progress: ProgressLedger
-    ) -> DelegationResult:
+    async def deliver(speaker: str, instruction: str, progress: ProgressLedger) -> DelegationResult:
         log.append({"speaker": speaker, "instruction": instruction})
         return DelegationResult(
             success=success_default,

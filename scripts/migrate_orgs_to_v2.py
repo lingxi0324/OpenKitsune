@@ -144,7 +144,6 @@ def _migrate_orgs_from_legacy(
 
     if manager is None:
         from openkitsune.config import settings
-
         from openkitsune.orgs.manager import OrgManager
         from openkitsune.orgs.store import set_default_org_manager
 

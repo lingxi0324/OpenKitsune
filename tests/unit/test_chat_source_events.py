@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from openkitsune.api.routes.chat import (
+from openkitsune.api.routes.chat import _org_file_attachments_to_chat_attachments
+from openkitsune.api.routes.chat_events import (
     _extract_mcp_call,
     _extract_source_used,
-    _org_file_attachments_to_chat_attachments,
 )
 
 
@@ -34,7 +34,8 @@ def test_extract_source_used_from_openkitsune_marker():
 
 def test_extract_source_used_ignores_regular_tool_result():
     assert (
-        _extract_source_used({"type": "tool_call_end", "tool": "run_shell", "result": "ok"}) is None
+        _extract_source_used({"type": "tool_call_end", "tool": "bash_start", "result": "ok"})
+        is None
     )
 
 
@@ -72,7 +73,11 @@ def test_extract_mcp_call_ignores_other_tools():
     )
     assert (
         _extract_mcp_call(
-            {"type": "tool_call_end", "tool": "call_mcp_tool", "result": "[OPENKITSUNE_MCP] not-json"}
+            {
+                "type": "tool_call_end",
+                "tool": "call_mcp_tool",
+                "result": "[OPENKITSUNE_MCP] not-json",
+            }
         )
         is None
     )

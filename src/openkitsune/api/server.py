@@ -45,6 +45,7 @@ from .routes import (
     bug_report,
     chat,
     chat_models,
+    chat_tasks,
     config,
     desktop,
     diagnostics,
@@ -840,6 +841,13 @@ def create_app(
     app.state.gateway = gateway
     app.state.orchestrator = orchestrator
     app.state.agent_pool = agent_pool
+    from .routes.chat_tasks import MAX_CONCURRENT_CHAT_TASKS, ChatTaskRegistry
+
+    app.state.chat_task_registry = ChatTaskRegistry()
+    app.state.chat_task_runners = {}
+    app.state.chat_task_semaphore = asyncio.Semaphore(
+        MAX_CONCURRENT_CHAT_TASKS if agent_pool is not None else 1
+    )
     from openkitsune.runtime_config_coordinator import RuntimeConfigCoordinator
 
     app.state.runtime_config_coordinator = RuntimeConfigCoordinator(app.state)
@@ -1148,6 +1156,7 @@ def create_app(
     app.include_router(agents.router, tags=["智能体"])
     app.include_router(bug_report.router, tags=["反馈"])
     app.include_router(chat.router, tags=["对话"])
+    app.include_router(chat_tasks.router, tags=["对话"])
     app.include_router(chat_models.router, tags=["模型"])
     app.include_router(config.router, tags=["配置"])
     app.include_router(desktop.router, tags=["桌面"])
@@ -1483,6 +1492,15 @@ def create_app(
             await get_inbox_service().stop()
         except Exception as e:
             logger.debug("[Shutdown] Inbox service stop skipped: %s", e)
+
+    @app.on_event("shutdown")
+    async def _cancel_chat_task_runners():
+        try:
+            from .routes.chat_tasks import cancel_all_chat_tasks
+
+            cancel_all_chat_tasks(app)
+        except Exception as e:
+            logger.debug("[Shutdown] Chat task runner cancel skipped: %s", e)
 
     @app.on_event("startup")
     async def _startup_org_runtime():

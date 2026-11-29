@@ -1,9 +1,5 @@
 """L3 Integration Tests: IM channel adapter protocol compliance."""
 
-import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
-from pathlib import Path
-
 from openkitsune.channels.base import ChannelAdapter
 from openkitsune.channels.types import MessageContent, OutgoingMessage
 

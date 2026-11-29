@@ -94,9 +94,7 @@ def test_runtime_evidence_accepts_existing_declared_file(tmp_path: Path) -> None
             "state": "complete",
             "final": False,
             "summary": "document ready",
-            "artifacts": [
-                {"kind": "document", "status": "ready", "paths": [str(document)]}
-            ],
+            "artifacts": [{"kind": "document", "status": "ready", "paths": [str(document)]}],
         },
         org_id="org",
         command_id="cmd",

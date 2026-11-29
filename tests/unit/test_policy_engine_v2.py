@@ -314,10 +314,10 @@ class TestOwnerOnly:
 
 
 class TestShellIntegration:
-    def test_run_shell_critical_command(self, tmp_path: Path) -> None:
+    def test_bash_start_critical_command(self, tmp_path: Path) -> None:
         engine = PolicyEngineV2()
         decision = engine.evaluate_tool_call(
-            ToolCallEvent(tool="run_shell", params={"command": "rm -rf / "}),
+            ToolCallEvent(tool="bash_start", params={"command": "rm -rf / "}),
             _ctx(tmp_path),
         )
         # CRITICAL → DESTRUCTIVE
@@ -325,19 +325,19 @@ class TestShellIntegration:
         assert decision.shell_risk_level == "critical"
         assert decision.needs_checkpoint is True
 
-    def test_run_shell_blocked_command(self, tmp_path: Path) -> None:
+    def test_bash_start_blocked_command(self, tmp_path: Path) -> None:
         engine = PolicyEngineV2()
         decision = engine.evaluate_tool_call(
-            ToolCallEvent(tool="run_shell", params={"command": "regedit /s evil.reg"}),
+            ToolCallEvent(tool="bash_start", params={"command": "regedit /s evil.reg"}),
             _ctx(tmp_path),
         )
         assert decision.shell_risk_level == "blocked"
         assert decision.needs_sandbox is False
 
-    def test_run_shell_low_command_decides_via_matrix(self, tmp_path: Path) -> None:
+    def test_bash_start_low_command_decides_via_matrix(self, tmp_path: Path) -> None:
         engine = PolicyEngineV2()
         decision = engine.evaluate_tool_call(
-            ToolCallEvent(tool="run_shell", params={"command": "ls -la"}),
+            ToolCallEvent(tool="bash_start", params={"command": "ls -la"}),
             _ctx(tmp_path, mode=ConfirmationMode.TRUST),
         )
         # EXEC_CAPABLE 在 trust 模式 = ALLOW

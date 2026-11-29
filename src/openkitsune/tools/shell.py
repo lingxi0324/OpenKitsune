@@ -537,7 +537,7 @@ class ShellTool:
 
         # macOS GUI 应用 PATH 增强：Finder/Dock 启动的 .app 只继承
         # /usr/bin:/bin:/usr/sbin:/sbin，不含 Homebrew/NVM 等路径。
-        # 复用 path_helper 已缓存的 login shell PATH，使 run_shell
+        # 复用 path_helper 已缓存的 login shell PATH，使 bash_start
         # 能找到 brew/node/npm/python3 等用户已安装的工具。
         try:
             from ..utils.path_helper import resolve_macos_login_shell_path

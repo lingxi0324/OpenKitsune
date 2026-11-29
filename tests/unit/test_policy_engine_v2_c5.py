@@ -130,20 +130,20 @@ class TestSafetyImmuneFromConfig:
 
 class TestOwnerOnlyFromConfig:
     def test_config_owner_only_blocks_non_owner(self) -> None:
-        config = PolicyConfigV2(owner_only=OwnerOnlyConfig(tools=["run_shell"]))
+        config = PolicyConfigV2(owner_only=OwnerOnlyConfig(tools=["bash_start"]))
         engine = PolicyEngineV2(config=config)
         decision = engine.evaluate_tool_call(
-            _evt("run_shell", command="ls"),
+            _evt("bash_start", command="ls"),
             _ctx(is_owner=False, channel="im:telegram"),
         )
         assert decision.action == DecisionAction.DENY
         assert decision.is_owner_required is True
 
     def test_owner_can_use_owner_only_tool(self) -> None:
-        config = PolicyConfigV2(owner_only=OwnerOnlyConfig(tools=["run_shell"]))
+        config = PolicyConfigV2(owner_only=OwnerOnlyConfig(tools=["bash_start"]))
         engine = PolicyEngineV2(config=config)
         decision = engine.evaluate_tool_call(
-            _evt("run_shell", command="ls"),
+            _evt("bash_start", command="ls"),
             _ctx(is_owner=True),
         )
         # Not blocked by owner_only; will pass to subsequent steps
@@ -210,12 +210,12 @@ class TestApprovalOverrides:
         config = PolicyConfigV2(
             shell_risk=ShellRiskConfig(custom_high=[r"my_risky_cmd"]),
             approval_classes=ApprovalClassesConfig(
-                overrides={"run_shell": ApprovalClass.DESTRUCTIVE}
+                overrides={"bash_start": ApprovalClass.DESTRUCTIVE}
             ),
         )
         engine = build_engine_from_config(config)
         decision = engine.evaluate_tool_call(
-            _evt("run_shell", command="my_risky_cmd --x"),
+            _evt("bash_start", command="my_risky_cmd --x"),
             _ctx(),
         )
         assert decision.shell_risk_level == "high"
@@ -232,7 +232,7 @@ class TestShellRiskCustomsFlow:
         config = PolicyConfigV2(shell_risk=ShellRiskConfig(custom_critical=[r"my_dangerous_cmd"]))
         engine = build_engine_from_config(config)
         decision = engine.evaluate_tool_call(
-            _evt("run_shell", command="my_dangerous_cmd --force"),
+            _evt("bash_start", command="my_dangerous_cmd --force"),
             _ctx(mode=ConfirmationMode.TRUST),
         )
         # CRITICAL → DESTRUCTIVE → matrix CONFIRM in TRUST
@@ -244,7 +244,7 @@ class TestShellRiskCustomsFlow:
         config = PolicyConfigV2(shell_risk=ShellRiskConfig(blocked_commands=["only_my_blocker"]))
         engine = build_engine_from_config(config)
         decision = engine.evaluate_tool_call(
-            _evt("run_shell", command="only_my_blocker --x"),
+            _evt("bash_start", command="only_my_blocker --x"),
             _ctx(),
         )
         # Should hit BLOCKED → DESTRUCTIVE
@@ -254,7 +254,7 @@ class TestShellRiskCustomsFlow:
         config = PolicyConfigV2(shell_risk=ShellRiskConfig(enabled=False))
         engine = build_engine_from_config(config)
         decision = engine.evaluate_tool_call(
-            _evt("run_shell", command="rm -rf /"),  # would normally be CRITICAL
+            _evt("bash_start", command="rm -rf /"),  # would normally be CRITICAL
             _ctx(mode=ConfirmationMode.TRUST),
         )
         # Without shell_risk: classifier returns base EXEC_CAPABLE; matrix in trust = CONFIRM
@@ -473,7 +473,7 @@ class TestBuildEngineFactory:
         )
         engine = build_engine_from_config(config)
         decision = engine.evaluate_tool_call(
-            _evt("run_shell", command="factory_dangerous --x"),
+            _evt("bash_start", command="factory_dangerous --x"),
             _ctx(),
         )
         assert decision.shell_risk_level == "critical"

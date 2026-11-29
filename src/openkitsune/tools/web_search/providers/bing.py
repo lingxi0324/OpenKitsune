@@ -32,7 +32,9 @@ def _fetch_html(query: str, max_results: int, timeout_seconds: float) -> str:
     """抓取 Bing 搜索页 HTML。"""
     params = urllib.parse.urlencode({"q": query, "count": max_results, "setlang": "zh-hans"})
     url = f"https://www.bing.com/search?{params}"
-    req = urllib.request.Request(url, headers={"User-Agent": _UA, "Accept-Language": "zh-CN,zh;q=0.9"})
+    req = urllib.request.Request(
+        url, headers={"User-Agent": _UA, "Accept-Language": "zh-CN,zh;q=0.9"}
+    )
     timeout = timeout_seconds if timeout_seconds and timeout_seconds > 0 else 15
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read().decode("utf-8", errors="replace")
@@ -135,9 +137,7 @@ class BingProvider:
         timeout_seconds: float = 0.0,
     ) -> list[SearchResult]:
         try:
-            raw = await asyncio.to_thread(
-                _sync_search, query, max_results, timeout_seconds
-            )
+            raw = await asyncio.to_thread(_sync_search, query, max_results, timeout_seconds)
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError) as exc:
             raise NetworkUnreachableError(
                 f"Bing request failed: {type(exc).__name__}: {exc}",

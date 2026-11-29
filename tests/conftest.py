@@ -4,12 +4,11 @@ Global pytest fixtures for OpenKitsune test suite.
 
 from __future__ import annotations
 
+import asyncio
 import os
 import platform
 import sys
 from pathlib import Path
-
-import asyncio
 
 # ---------------------------------------------------------------------------
 # Workaround: On Windows, platform._wmi_query() can hang when the WMI

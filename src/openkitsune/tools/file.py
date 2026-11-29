@@ -489,17 +489,29 @@ class FileTool:
             resolved = dir_path.resolve()
         except OSError:
             resolved = dir_path
-        path_str = str(resolved)
-        path_norm = path_str.replace("\\", "/").lower()
+        try:
+            # Keep the caller-supplied spelling as a second candidate: on
+            # Windows ``~/.openkitsune`` is a junction, so ``resolve()``
+            # rewrites the protected ``.openkitsune/runtime`` fragment away
+            # and would silently defeat the guard.
+            literal = dir_path.absolute()
+        except OSError:
+            literal = dir_path
 
-        for fragment in GREP_HARD_FORBIDDEN_PATH_FRAGMENTS:
-            if fragment.replace("\\", "/").lower() in path_norm:
+        forbidden_norm = tuple(
+            f.replace("\\", "/").lower() for f in GREP_HARD_FORBIDDEN_PATH_FRAGMENTS
+        )
+        for candidate in (literal, resolved):
+            path_str = str(candidate)
+            path_norm = path_str.replace("\\", "/").lower()
+            if any(fragment in path_norm for fragment in forbidden_norm):
                 return (
                     f"path '{path_str}' is under a protected runtime/workspaces "
                     f"directory; refuse to scan recursively. Use a project-local "
                     f"path or read specific files instead."
                 )
 
+        path_str = str(resolved)
         if resolved.parent == resolved:
             return f"path '{path_str}' is a filesystem root; too broad for {tool_name}."
         try:

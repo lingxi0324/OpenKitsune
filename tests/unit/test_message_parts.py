@@ -13,10 +13,10 @@ from openkitsune.api.message_parts import (
     project_progress_events_to_todo,
     serialize_plan_to_chat_todo,
 )
-from openkitsune.api.routes.chat import (
+from openkitsune.api.routes.chat import _backfill_ask_user_answer
+from openkitsune.api.routes.chat_events import _extract_artifact_events
+from openkitsune.api.routes.chat_todo_projection import (
     _attach_todo_snapshot_meta,
-    _backfill_ask_user_answer,
-    _extract_artifact_events,
     _observe_todo_snapshot_event,
 )
 from openkitsune.api.routes.sessions import router

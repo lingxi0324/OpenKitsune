@@ -89,11 +89,7 @@ def _tracked_files(inputs: tuple[str, ...]) -> list[Path]:
                 stderr=subprocess.DEVNULL,
                 timeout=30,
             )
-            files = sorted(
-                (ROOT / item.decode()).resolve()
-                for item in output.split(b"\0")
-                if item
-            )
+            files = sorted((ROOT / item.decode()).resolve() for item in output.split(b"\0") if item)
             files = [path for path in files if path.is_file()]
         except (subprocess.SubprocessError, OSError) as exc:
             logger.warning("git ls-files 失败，退化为 glob 收集: %s", exc)

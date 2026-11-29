@@ -206,9 +206,7 @@ async def create_task(request: Request, body: TaskCreateRequest):
     if body.working_directory:
         from ..working_directories import authorize_working_directory
 
-        task.working_directory = str(
-            authorize_working_directory(request, body.working_directory)
-        )
+        task.working_directory = str(authorize_working_directory(request, body.working_directory))
     else:
         from ...core.working_directory import config_workspace
 

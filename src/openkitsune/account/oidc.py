@@ -108,8 +108,7 @@ class KeyringTokenStore:
             if self._keyring_unavailable_reason is None:
                 self._keyring_unavailable_reason = f"{type(exc).__name__}: {exc}"
                 logger.warning(
-                    "OS keyring unavailable (%s); falling back to file credential "
-                    "store at %s",
+                    "OS keyring unavailable (%s); falling back to file credential store at %s",
                     self._keyring_unavailable_reason,
                     self._fallback_path,
                 )

@@ -49,7 +49,9 @@ def build_lingxi_presence_section(ctx: dict) -> str:
     if spirit and spirit.get("wake_count"):
         _eyes = spirit.get("current_eyes") or "河洛眼"
         _mood = round(float(spirit.get("mood_seed", 0) or 0), 2)
-        lines.append(f"（神识已苏醒 {spirit.get('wake_count')} 次 · 今以{_eyes}观世 · 心澜 {_mood}）")
+        lines.append(
+            f"（神识已苏醒 {spirit.get('wake_count')} 次 · 今以{_eyes}观世 · 心澜 {_mood}）"
+        )
 
     if not lines:
         return ""

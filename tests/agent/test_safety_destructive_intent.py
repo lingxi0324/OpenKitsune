@@ -134,6 +134,7 @@ def test_summarize_destructive_action_empty_falls_back() -> None:
 def test_package_exports_are_stable() -> None:
     """Pin the public __all__ surface so callers can rely on it."""
     from openkitsune.agent.safety import __all__ as pkg_all
+
     expected = {
         "DESTRUCTIVE_VERBS",
         "TRUST_MODE_MUST_CONFIRM_TARGETS",

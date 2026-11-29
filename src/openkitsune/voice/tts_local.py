@@ -43,8 +43,15 @@ def _tts_cache_get_or_load(cache: dict[str, Any], key: str, load: Callable[[], A
 
 
 def _run_helper(cmd: list, timeout: int) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", timeout=timeout, stdin=subprocess.DEVNULL)
+    return subprocess.run(
+        cmd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+        stdin=subprocess.DEVNULL,
+    )
 
 
 def _section(tts_config: Any, key: str) -> dict[str, Any]:
@@ -64,10 +71,14 @@ def _finalize_wav_output(wav_path: str, output_path: str) -> str:
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         import os
+
         os.rename(wav_path, output_path)
         return output_path
     from .audio import _ffmpeg_run, _remove_quietly
-    _ffmpeg_run(ffmpeg, ["-i", wav_path, "-y", "-loglevel", "error", output_path], check=True, capture=False)
+
+    _ffmpeg_run(
+        ffmpeg, ["-i", wav_path, "-y", "-loglevel", "error", output_path], check=True, capture=False
+    )
     _remove_quietly(wav_path)
     return output_path
 
@@ -90,23 +101,36 @@ def _generate_neutts(text: str, output_path: str, tts_config: dict[str, Any]) ->
     if not ref_audio or not os.path.isfile(ref_audio):
         raise RuntimeError(
             "NeuTTS needs tts.neutts.ref_audio in data/voice_config.json "
-            "(a short recording of the voice to clone)")
+            "(a short recording of the voice to clone)"
+        )
     if not ref_text or not os.path.isfile(ref_text):
         raise RuntimeError(
-            "NeuTTS needs tts.neutts.ref_text in data/voice_config.json "
-            "(transcript of ref_audio)")
+            "NeuTTS needs tts.neutts.ref_text in data/voice_config.json (transcript of ref_audio)"
+        )
     cmd = [
-        sys.executable, script,
-        "--text", text,
-        "--out", wav_path,
-        "--ref-audio", ref_audio,
-        "--ref-text", ref_text,
-        "--model", str(neutts_config.get("model") or DEFAULT_NEUTTS_MODEL),
-        "--device", str(neutts_config.get("device") or "cpu")]
+        sys.executable,
+        script,
+        "--text",
+        text,
+        "--out",
+        wav_path,
+        "--ref-audio",
+        ref_audio,
+        "--ref-text",
+        ref_text,
+        "--model",
+        str(neutts_config.get("model") or DEFAULT_NEUTTS_MODEL),
+        "--device",
+        str(neutts_config.get("device") or "cpu"),
+    ]
     result = _run_helper(cmd, 120)
     if result.returncode != 0:
-        error_lines = [line for line in result.stderr.strip().splitlines() if not line.startswith("OK:")]
-        raise RuntimeError(f"NeuTTS synthesis failed: {chr(10).join(error_lines) or 'unknown error'}")
+        error_lines = [
+            line for line in result.stderr.strip().splitlines() if not line.startswith("OK:")
+        ]
+        raise RuntimeError(
+            f"NeuTTS synthesis failed: {chr(10).join(error_lines) or 'unknown error'}"
+        )
     return _finalize_wav_output(wav_path, output_path)
 
 
@@ -115,6 +139,7 @@ def _get_piper_voices_dir() -> Path:
     """``<project_root>/data/piper-voices/``（音色下载随工作区走）。"""
     try:
         from openkitsune.config import settings
+
         root = Path(settings.project_root) / "data" / "piper-voices"
     except Exception:
         root = Path.cwd() / "data" / "piper-voices"
@@ -134,7 +159,16 @@ def _resolve_piper_voice_path(voice: str, download_dir: Path) -> str:
     logger.info("[Piper] Downloading voice '%s' to %s (first use)", voice, download_dir)
     try:
         result = _run_helper(
-            [sys.executable, "-m", "piper.download_voices", voice, "--download-dir", str(download_dir)], 300)
+            [
+                sys.executable,
+                "-m",
+                "piper.download_voices",
+                voice,
+                "--download-dir",
+                str(download_dir),
+            ],
+            300,
+        )
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(f"Piper voice download timed out after 300s for '{voice}'") from exc
     if result.returncode != 0:
@@ -143,12 +177,14 @@ def _resolve_piper_voice_path(voice: str, download_dir: Path) -> str:
     if not cached.exists():
         raise RuntimeError(
             f"Piper voice download completed but {cached} is missing — "
-            "check voice name (https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/VOICES.md)")
+            "check voice name (https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/VOICES.md)"
+        )
     return str(cached)
 
 
 def _import_piper():
     from piper import PiperVoice
+
     return PiperVoice
 
 
@@ -171,8 +207,14 @@ def _load_piper_voice_for_config(tts_config: dict[str, Any]) -> tuple[Any, dict[
     return _tts_cache_get_or_load(_piper_voice_cache, cache_key, _load_piper_voice), piper_config
 
 
-_PIPER_ADVANCED_KNOBS = ("length_scale", "noise_scale", "noise_w_scale", "volume",
-                         "normalize_audio", "speaker_id")
+_PIPER_ADVANCED_KNOBS = (
+    "length_scale",
+    "noise_scale",
+    "noise_w_scale",
+    "volume",
+    "normalize_audio",
+    "speaker_id",
+)
 
 
 def _generate_piper_tts(text: str, output_path: str, tts_config: dict[str, Any]) -> str:
@@ -183,13 +225,15 @@ def _generate_piper_tts(text: str, output_path: str, tts_config: dict[str, Any])
     if any(k in piper_config for k in _PIPER_ADVANCED_KNOBS):
         try:
             from piper import SynthesisConfig  # type: ignore
+
             syn_config = SynthesisConfig(
                 length_scale=float(piper_config.get("length_scale", 1.0)),
                 noise_scale=float(piper_config.get("noise_scale", 0.667)),
                 noise_w_scale=float(piper_config.get("noise_w_scale", 0.8)),
                 volume=float(piper_config.get("volume", 1.0)),
                 normalize_audio=bool(piper_config.get("normalize_audio", True)),
-                speaker_id=speaker_id)
+                speaker_id=speaker_id,
+            )
         except ImportError:
             logger.warning("[Piper] SynthesisConfig not available — advanced knobs ignored")
     wav_path = _wav_sidecar_path(output_path)
@@ -204,6 +248,7 @@ def _generate_piper_tts(text: str, output_path: str, tts_config: dict[str, Any])
 # ---- KittenTTS（本地 ONNX，25-80MB 模型，CPU only）----
 def _import_kittentts():
     from kittentts import KittenTTS
+
     return KittenTTS
 
 
@@ -218,15 +263,21 @@ def _load_kittentts_model_for_config(tts_config: dict[str, Any]) -> tuple[Any, d
         logger.info("[KittenTTS] Model loaded successfully")
         return m
 
-    return _tts_cache_get_or_load(_kittentts_model_cache, model_name, _load_kittentts_model), kt_config
+    return _tts_cache_get_or_load(
+        _kittentts_model_cache, model_name, _load_kittentts_model
+    ), kt_config
 
 
 def _generate_kittentts(text: str, output_path: str, tts_config: dict[str, Any]) -> str:
     model, kt_config = _load_kittentts_model_for_config(tts_config)
     audio_arr = model.generate(  # numpy 24kHz
-        text, voice=kt_config.get("voice", DEFAULT_KITTENTTS_VOICE),
-        speed=kt_config.get("speed", 1.0), clean_text=kt_config.get("clean_text", True))
+        text,
+        voice=kt_config.get("voice", DEFAULT_KITTENTTS_VOICE),
+        speed=kt_config.get("speed", 1.0),
+        clean_text=kt_config.get("clean_text", True),
+    )
     import soundfile as sf
+
     wav_path = _wav_sidecar_path(output_path)
     sf.write(wav_path, audio_arr, 24000)
     return _finalize_wav_output(wav_path, output_path)

@@ -1,4 +1,4 @@
-from openkitsune.api.routes.chat import _should_emit_resume_task_idle
+from openkitsune.api.routes.chat_session_context import _should_emit_resume_task_idle
 
 
 def test_resume_task_idle_requires_terminal_event() -> None:

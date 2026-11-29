@@ -41,6 +41,7 @@ def _pin_intent_analyzer_llm_mode():
     finally:
         settings.intent_analyzer_mode = old
 
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -78,7 +79,7 @@ def _sample_tools() -> list[dict]:
             "input_schema": {"type": "object", "properties": {"url": {"type": "string"}}},
         },
         {
-            "name": "run_shell",
+            "name": "bash_start",
             "category": "File System",
             "description": "Run shell command",
             "input_schema": {"type": "object", "properties": {"cmd": {"type": "string"}}},

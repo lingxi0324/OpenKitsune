@@ -56,8 +56,11 @@ def test_prepare_task_context_extracts_goal_and_tail() -> None:
     ]
     spans = [{"start_index": 0, "end_index": 2, "op": "DROP"}]
     snap = prepare_task_context(
-        messages, spans, estimate_tokens=_estimate,
-        tail_protect_fraction=0.4, recent_protect=1,
+        messages,
+        spans,
+        estimate_tokens=_estimate,
+        tail_protect_fraction=0.4,
+        recent_protect=1,
     )
     assert "端口扫描" in snap.task_goal
     assert len(snap.recent_process) >= 2  # 尾部进程原文备份
@@ -85,7 +88,6 @@ def test_cm_prepare_persists_and_restore_roundtrip(tmp_path, monkeypatch) -> Non
     assert saved is not None
     assert saved["task_goal"]
     # 快照文件已落盘
-    base = Path(cm._brain and "" or ".")  # 占位
     from openkitsune.config import settings
 
     prep_dir = Path(settings.data_dir) / settings.context_preparation_dir
@@ -114,9 +116,7 @@ def test_cm_prepare_returns_none_without_spans(tmp_path, monkeypatch) -> None:
 def test_gap_drain_prepares_snapshot_before_stop(tmp_path, monkeypatch) -> None:
     cm = _make_cm(tmp_path, monkeypatch)
     cm.gap_evict_pending = True
-    cm.kv_gap_evict_callback = mock.MagicMock(
-        return_value={"ok": True, "action": "gap_pause_stop"}
-    )
+    cm.kv_gap_evict_callback = mock.MagicMock(return_value={"ok": True, "action": "gap_pause_stop"})
     asyncio.run(cm.drain_gap_kv_evict())
     # stop 前已固话快照 + 恢复标记已置位（下次请求自动注入恢复卡）
     from openkitsune.config import settings

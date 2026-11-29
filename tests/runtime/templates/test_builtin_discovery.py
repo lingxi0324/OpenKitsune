@@ -27,11 +27,7 @@ def _builtin_module_names() -> set[str]:
     not start with ``_`` and is a ``*.py`` file in the directory.
     """
     pkg_path = Path(registry_mod.__file__).parent / "builtin"
-    return {
-        p.stem
-        for p in pkg_path.glob("*.py")
-        if not p.name.startswith("_")
-    }
+    return {p.stem for p in pkg_path.glob("*.py") if not p.name.startswith("_")}
 
 
 def test_discovery_imports_every_builtin_module(monkeypatch) -> None:

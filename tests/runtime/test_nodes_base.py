@@ -31,9 +31,7 @@ class _Echo(BaseNode):
 
     node_type = "echo"
 
-    async def handle_message(
-        self, ctx: NodeContext, msg: NodeMessage
-    ) -> DelegationResult:
+    async def handle_message(self, ctx: NodeContext, msg: NodeMessage) -> DelegationResult:
         return DelegationResult(
             success=True,
             speaker=self.node_id,
@@ -51,9 +49,7 @@ class _Crash(BaseNode):
         super().__init__(**kwargs)
         self._exc = exc
 
-    async def handle_message(
-        self, ctx: NodeContext, msg: NodeMessage
-    ) -> DelegationResult:
+    async def handle_message(self, ctx: NodeContext, msg: NodeMessage) -> DelegationResult:
         raise self._exc
 
 
@@ -62,9 +58,7 @@ class _Slow(BaseNode):
 
     node_type = "slow"
 
-    async def handle_message(
-        self, ctx: NodeContext, msg: NodeMessage
-    ) -> DelegationResult:
+    async def handle_message(self, ctx: NodeContext, msg: NodeMessage) -> DelegationResult:
         await self.emit_progress({"phase": "started"})
         for _ in range(5):
             ctx.cancel_token.raise_if_cancelled()
@@ -72,9 +66,7 @@ class _Slow(BaseNode):
         return DelegationResult(success=True, speaker=self.node_id, message="done")
 
 
-def _make_ctx(
-    *, cancel: CancellationToken | None = None
-) -> tuple[StreamBus, NodeContext]:
+def _make_ctx(*, cancel: CancellationToken | None = None) -> tuple[StreamBus, NodeContext]:
     stream = StreamBus()
     ctx = NodeContext(
         node_id="n-1",
@@ -150,9 +142,7 @@ def test_basenode_is_drop_in_messenger_node() -> None:
 
 def test_registration_record_carries_role_and_workbench() -> None:
     plain = _Echo(node_id="n-1", org_id="org-1", role="r")
-    assert plain.registration() == NodeRegistration(
-        node_id="n-1", role="r", workbench=None
-    )
+    assert plain.registration() == NodeRegistration(node_id="n-1", role="r", workbench=None)
     wb = _Echo(
         node_id="wb-1",
         org_id="org-1",

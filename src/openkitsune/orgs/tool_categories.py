@@ -6,4 +6,5 @@ the module body as the private shard ``openkitsune.orgs._runtime_tool_categories
 src/openkitsune/ keep importing ``openkitsune.orgs.tool_categories.<symbol>`` via
 this shim.
 """
+
 from ._runtime_tool_categories import *  # noqa: F401,F403

@@ -318,7 +318,7 @@ class TestLoadAndMerge:
             {
                 "role": "assistant",
                 "content": [
-                    {"type": "tool_use", "id": "orphan-x", "name": "run_shell", "input": {}},
+                    {"type": "tool_use", "id": "orphan-x", "name": "bash_start", "input": {}},
                 ],
             },
         ]

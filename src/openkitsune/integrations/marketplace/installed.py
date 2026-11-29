@@ -68,8 +68,11 @@ def inspect_installation(job: dict[str, Any]) -> dict[str, Any]:
         try:
             current, requested = Version(version), Version(str(job["version"]))
             action = (
-                "already_installed" if current == requested
-                else "upgrade" if current < requested else "downgrade"
+                "already_installed"
+                if current == requested
+                else "upgrade"
+                if current < requested
+                else "downgrade"
             )
         except InvalidVersion:
             action = "replace"

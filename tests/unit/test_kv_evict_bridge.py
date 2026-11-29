@@ -1,9 +1,6 @@
 """KV 驱逐桥接测试：attach_kv_evict_callback 的成功/禁用/失败降级路径。"""
 
-import sys
 from pathlib import Path
-
-import pytest
 
 from openkitsune.integrations.kv_evict import attach_kv_evict_callback
 
@@ -70,4 +67,6 @@ def test_attach_success_with_stub_adapter(tmp_path: Path, monkeypatch) -> None:
     cm = _FakeCM()
     assert attach_kv_evict_callback(cm, settings) is True
     assert cm.kv_cache_evict_callback is not None
-    assert cm.kv_cache_evict_callback({"spans": [], "messages": []})["action"] == "cache_prompt_false"
+    assert (
+        cm.kv_cache_evict_callback({"spans": [], "messages": []})["action"] == "cache_prompt_false"
+    )

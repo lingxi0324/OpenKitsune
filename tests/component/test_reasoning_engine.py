@@ -1,12 +1,7 @@
 """L2 Component Tests: ReasoningEngine decision routing and loop detection."""
 
-import asyncio
-from unittest.mock import AsyncMock, MagicMock, patch
-
-import pytest
-
-from openkitsune.core.agent_state import AgentState, TaskState, TaskStatus
 from openkitsune.agent.reasoning import DecisionType
+from openkitsune.core.agent_state import AgentState, TaskState, TaskStatus
 
 
 class TestDecisionType:
@@ -106,7 +101,7 @@ class TestAgentState:
 
     def test_cancel_task(self):
         state = AgentState()
-        ts = state.begin_task(session_id="s1")
+        state.begin_task(session_id="s1")
         state.cancel_task("user stopped")
         assert state.is_task_cancelled is True
         assert state.task_cancel_reason == "user stopped"

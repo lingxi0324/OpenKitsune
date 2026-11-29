@@ -42,6 +42,7 @@ def skill_catalog_name(skill: object) -> str:
         return f"{official} ({sid})"
     return name
 
+
 DEFAULT_SKILL_METADATA_TOKEN_BUDGET = 800
 MAX_SKILL_METADATA_TOKEN_BUDGET = 1_000
 SKILL_METADATA_CONTEXT_WINDOW_PERCENT = 2
@@ -355,33 +356,198 @@ Do not infer filesystem paths from the workspace map; `get_skill_info` is author
     _STOP_GRAMS = frozenset(
         {
             # 中文泛用功能词
-            "帮我", "帮我写", "我写", "写一", "写一篇", "一篇", "一下", "查一下",
-            "给我", "我想", "我要", "可以", "请问", "怎么", "如何", "什么", "哪些",
-            "一个", "一些", "这个", "那个", "今天", "内容", "时候", "还有", "然后",
-            "因为", "所以", "关于", "为你", "需要", "进行", "操作", "使用",
-            "帮我做", "帮我查", "帮我把", "做一", "做一份", "一份",
+            "帮我",
+            "帮我写",
+            "我写",
+            "写一",
+            "写一篇",
+            "一篇",
+            "一下",
+            "查一下",
+            "给我",
+            "我想",
+            "我要",
+            "可以",
+            "请问",
+            "怎么",
+            "如何",
+            "什么",
+            "哪些",
+            "一个",
+            "一些",
+            "这个",
+            "那个",
+            "今天",
+            "内容",
+            "时候",
+            "还有",
+            "然后",
+            "因为",
+            "所以",
+            "关于",
+            "为你",
+            "需要",
+            "进行",
+            "操作",
+            "使用",
+            "帮我做",
+            "帮我查",
+            "帮我把",
+            "做一",
+            "做一份",
+            "一份",
             # 英文泛用功能词/动作词
-            "use", "uses", "used", "using", "this", "that", "these", "those",
-            "with", "without", "for", "the", "and", "or", "not", "when", "you",
-            "your", "yours", "can", "could", "will", "would", "should", "need",
-            "needs", "want", "make", "makes", "making", "create", "creates",
-            "creating", "write", "writes", "writing", "read", "reads", "reading",
-            "into", "from", "within", "through", "about", "based", "provide",
-            "provides", "providing", "support", "supports", "supporting", "such",
-            "also", "via", "both", "all", "each", "any", "way", "ways", "input",
-            "output", "file", "files", "data", "info", "information", "tool",
-            "tools", "skill", "skills", "task", "tasks", "user", "users",
-            "model", "models", "time", "times", "do", "does", "done", "get",
-            "gets", "getting", "set", "sets", "setting", "new", "old", "one",
-            "two", "more", "most", "some", "thing", "things", "part", "parts",
-            "kind", "types", "type", "example", "examples", "please", "help",
+            "use",
+            "uses",
+            "used",
+            "using",
+            "this",
+            "that",
+            "these",
+            "those",
+            "with",
+            "without",
+            "for",
+            "the",
+            "and",
+            "or",
+            "not",
+            "when",
+            "you",
+            "your",
+            "yours",
+            "can",
+            "could",
+            "will",
+            "would",
+            "should",
+            "need",
+            "needs",
+            "want",
+            "make",
+            "makes",
+            "making",
+            "create",
+            "creates",
+            "creating",
+            "write",
+            "writes",
+            "writing",
+            "read",
+            "reads",
+            "reading",
+            "into",
+            "from",
+            "within",
+            "through",
+            "about",
+            "based",
+            "provide",
+            "provides",
+            "providing",
+            "support",
+            "supports",
+            "supporting",
+            "such",
+            "also",
+            "via",
+            "both",
+            "all",
+            "each",
+            "any",
+            "way",
+            "ways",
+            "input",
+            "output",
+            "file",
+            "files",
+            "data",
+            "info",
+            "information",
+            "tool",
+            "tools",
+            "skill",
+            "skills",
+            "task",
+            "tasks",
+            "user",
+            "users",
+            "model",
+            "models",
+            "time",
+            "times",
+            "do",
+            "does",
+            "done",
+            "get",
+            "gets",
+            "getting",
+            "set",
+            "sets",
+            "setting",
+            "new",
+            "old",
+            "one",
+            "two",
+            "more",
+            "most",
+            "some",
+            "thing",
+            "things",
+            "part",
+            "parts",
+            "kind",
+            "types",
+            "type",
+            "example",
+            "examples",
+            "please",
+            "help",
             # 短功能词（介词/连词/be 动词等），在 derive 的"纯功能词查询"判定
             # 里同样需要剔除（"When to use this skill" 这类标题无主题词）
-            "to", "of", "in", "on", "at", "by", "is", "be", "it", "as", "so",
-            "but", "if", "then", "than", "am", "are", "was", "were", "been",
-            "has", "have", "had", "did", "its", "our", "their", "them",
-            "him", "her", "his", "she", "he", "they", "we", "who", "whom",
-            "which", "what", "where", "why", "how", "too",
+            "to",
+            "of",
+            "in",
+            "on",
+            "at",
+            "by",
+            "is",
+            "be",
+            "it",
+            "as",
+            "so",
+            "but",
+            "if",
+            "then",
+            "than",
+            "am",
+            "are",
+            "was",
+            "were",
+            "been",
+            "has",
+            "have",
+            "had",
+            "did",
+            "its",
+            "our",
+            "their",
+            "them",
+            "him",
+            "her",
+            "his",
+            "she",
+            "he",
+            "they",
+            "we",
+            "who",
+            "whom",
+            "which",
+            "what",
+            "where",
+            "why",
+            "how",
+            "too",
         }
     )
 
@@ -402,7 +568,9 @@ Do not infer filesystem paths from the workspace map; `get_skill_info` is author
             try:
                 from ..config import settings as _s
 
-                cls._BODY_WINDOW = max(300, int(getattr(_s, "skills_intent_body_window", 2000) or 2000))
+                cls._BODY_WINDOW = max(
+                    300, int(getattr(_s, "skills_intent_body_window", 2000) or 2000)
+                )
             except Exception:
                 cls._BODY_WINDOW = 2000
         return cls._BODY_WINDOW
@@ -652,9 +820,7 @@ Do not infer filesystem paths from the workspace map; `get_skill_info` is author
         if not skills:
             return "## Available Skills\n\nNo skills available for model invocation."
 
-        scored = [
-            (s, self._score_skill(query_lower, priority_set, s)) for s in skills
-        ]
+        scored = [(s, self._score_skill(query_lower, priority_set, s)) for s in skills]
         scored.sort(
             key=lambda t: (
                 -t[1],
@@ -995,7 +1161,7 @@ Do not infer filesystem paths from the workspace map; `get_skill_info` is author
                 "",
                 "Use `get_skill_info(skill_name)` to load full instructions.",
                 "Most external skills are **instruction-only** (no pre-built scripts) "
-                "\u2014 read instructions via get_skill_info, then write code and execute via run_shell.",
+                "\u2014 read instructions via get_skill_info, then write code and execute via bash_start.",
                 "Only use `run_skill_script` when a skill explicitly lists executable scripts.",
                 SKILL_INSTRUCTION_ADVISORY,
             ]
@@ -1238,7 +1404,9 @@ Do not infer filesystem paths from the workspace map; `get_skill_info` is author
             if mt == 0:
                 catalogs[exposure if exposure is not None else ""] = v
         payload = {
-            "version": 1, "manifest": manifest, "catalogs": catalogs,
+            "version": 1,
+            "manifest": manifest,
+            "catalogs": catalogs,
             "marketplace_names": self._marketplace_name_snapshot(),
         }
 
@@ -1260,7 +1428,8 @@ Do not infer filesystem paths from the workspace map; `get_skill_info` is author
 
     def _marketplace_name_snapshot(self) -> dict[str, str]:
         return {
-            entry.skill_id: entry.marketplace_name for entry in self.registry.list_all()
+            entry.skill_id: entry.marketplace_name
+            for entry in self.registry.list_all()
             if isinstance(getattr(entry, "marketplace_name", None), str) and entry.marketplace_name
         }
 

@@ -41,6 +41,7 @@ _FAIL_CLOSED_TOOL_PREFIXES = (
     "browser_",
     "desktop_",
 )
+_FAIL_CLOSED_EXACT_TOOLS = frozenset({"bash_start", "bash_stdin", "bash_kill"})
 
 EDIT_TOOLS = frozenset(
     {
@@ -251,7 +252,7 @@ class PermissionDecision:
 
 
 def _should_fail_closed(tool_name: str) -> bool:
-    if tool_name in EDIT_TOOLS:
+    if tool_name in EDIT_TOOLS or tool_name in _FAIL_CLOSED_EXACT_TOOLS:
         return True
     return tool_name.startswith(_FAIL_CLOSED_TOOL_PREFIXES)
 
@@ -427,7 +428,11 @@ PLAN_MODE_RULESET: Ruleset = from_config(
             "data/plans/*.md": "allow",
             "data\\plans\\*.md": "allow",
         },
-        "run_shell": "deny",
+        "bash_start": "deny",
+        "bash_stdin": "deny",
+        "bash_kill": "deny",
+        "bash_status": "allow",
+        "bash_list": "allow",
         "create_plan_file": "allow",
         "exit_plan_mode": "allow",
         "get_todo_status": "allow",
@@ -459,7 +464,11 @@ ASK_MODE_RULESET: Ruleset = from_config(
         "*": "deny",
         "read": "allow",
         "edit": "deny",
-        "run_shell": "deny",
+        "bash_start": "deny",
+        "bash_stdin": "deny",
+        "bash_kill": "deny",
+        "bash_status": "allow",
+        "bash_list": "allow",
         "ask_user": "allow",
         "web_search": "allow",
         "news_search": "allow",

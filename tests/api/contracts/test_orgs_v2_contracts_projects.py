@@ -23,7 +23,6 @@ from fastapi.testclient import TestClient
 
 from tests.api.contracts.conftest import _async_return, fake_project, fake_task
 
-
 # ---------------------------------------------------------------------------
 # B68-B72: project CRUD
 # ---------------------------------------------------------------------------

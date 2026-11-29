@@ -54,8 +54,7 @@ DEFAULT_BUS_PORT = 8641  # brain-bus 已退役（主程序进程内直读 okmem 
 
 _SERVICE_BINARY = "okmem.exe" if os.name == "nt" else "okmem"
 _CREATION_FLAGS = (
-    getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     if os.name == "nt"
     else 0
 )
@@ -313,9 +312,7 @@ class OkmemStackSupervisor:
                 logger.debug("[OkmemStack] autostart disabled by OPENKITSUNE_OKMEM_AUTOSTART")
                 return self.status()
             if not self.config.home.is_dir():
-                logger.warning(
-                    "[OkmemStack] home not found: %s (记忆栈未启动)", self.config.home
-                )
+                logger.warning("[OkmemStack] home not found: %s (记忆栈未启动)", self.config.home)
                 return self.status()
 
             self._start_service()
@@ -336,9 +333,7 @@ class OkmemStackSupervisor:
         if _port_open(service.port):
             service.external = True
             service.health = "external"
-            logger.info(
-                "[OkmemStack] okmem-service already listening on :%d (reuse)", service.port
-            )
+            logger.info("[OkmemStack] okmem-service already listening on :%d (reuse)", service.port)
             return
         binary = service_binary(self.config)
         if not binary.exists():
@@ -435,8 +430,7 @@ class OkmemStackSupervisor:
         if self._probe is not None and self._probe.is_alive():
             return
         if not any(
-            service.process is not None or service.external
-            for service in self._services.values()
+            service.process is not None or service.external for service in self._services.values()
         ):
             return
         self._probe = threading.Thread(
@@ -478,7 +472,9 @@ class OkmemStackSupervisor:
             service = self._services[name]
             if service.health == "starting":
                 service.health = "timeout"
-        logger.info("[OkmemStack] health: %s", {name: s.health for name, s in self._services.items()})
+        logger.info(
+            "[OkmemStack] health: %s", {name: s.health for name, s in self._services.items()}
+        )
 
     def status(self) -> dict[str, Any]:
         services: dict[str, dict[str, Any]] = {}

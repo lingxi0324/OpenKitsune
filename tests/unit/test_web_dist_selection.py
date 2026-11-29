@@ -28,7 +28,10 @@ def test_select_web_dist_falls_back_to_package_assets(tmp_path: Path) -> None:
 
 
 def test_select_web_dist_returns_none_when_assets_are_missing(tmp_path: Path) -> None:
-    assert _select_web_dist(
-        pkg_web=tmp_path / "src" / "openkitsune" / "web",
-        dev_web=tmp_path / "apps" / "setup-center" / "dist-web",
-    ) is None
+    assert (
+        _select_web_dist(
+            pkg_web=tmp_path / "src" / "openkitsune" / "web",
+            dev_web=tmp_path / "apps" / "setup-center" / "dist-web",
+        )
+        is None
+    )

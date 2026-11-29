@@ -362,7 +362,7 @@ class TestAuditLoggerIntegration:
         try:
             audit = AuditLogger(path=str(audit_path), enabled=True, include_chain=True)
             audit.log(
-                tool_name="run_shell",
+                tool_name="bash_start",
                 decision="allow",
                 reason="test path",
                 params_preview="ls",
@@ -398,13 +398,13 @@ class TestAuditLoggerIntegration:
         reset_for_testing()
         audit = AuditLogger(path=str(audit_path), enabled=True, include_chain=True)
         audit.log(
-            tool_name="run_shell",
+            tool_name="bash_start",
             decision="allow",
             reason="sync path",
             params_preview="echo hello",
         )
         audit.log(
-            tool_name="run_shell",
+            tool_name="bash_start",
             decision="deny",
             reason="sync path",
             params_preview="rm -rf /",

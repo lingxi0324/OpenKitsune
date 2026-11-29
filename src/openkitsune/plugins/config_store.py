@@ -58,9 +58,10 @@ class PluginConfigStore:
         return self._require_object(data)
 
     def _read_locked(self) -> dict[str, Any]:
-        if self.config_path.is_file() or self.config_path.with_suffix(
-            self.config_path.suffix + ".bak"
-        ).is_file():
+        if (
+            self.config_path.is_file()
+            or self.config_path.with_suffix(self.config_path.suffix + ".bak").is_file()
+        ):
             data = read_json_safe(self.config_path)
             if data is None:
                 raise PluginConfigError("plugin config and backup are unreadable")

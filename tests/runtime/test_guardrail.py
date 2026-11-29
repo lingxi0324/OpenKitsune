@@ -102,9 +102,7 @@ def test_one_retry_among_passes_returns_retry() -> None:
 
 
 def test_hard_fail_trumps_retry_but_collects_both() -> None:
-    runner = GuardrailRunner(
-        [_AlwaysRetry(reason="r1"), _AlwaysHardFail(reason="hf"), _AlwaysOK()]
-    )
+    runner = GuardrailRunner([_AlwaysRetry(reason="r1"), _AlwaysHardFail(reason="hf"), _AlwaysOK()])
     decision = runner.evaluate(_result(), _ctx())
     assert decision.verdict is GuardrailVerdict.HARD_FAIL
     failure_names = [name for name, _ in decision.failures]
@@ -161,9 +159,7 @@ def test_required_fields_hard_fail_when_top_level_array() -> None:
 def test_required_fields_retry_when_field_missing() -> None:
     g = RequiredFieldsGuardrail(fields=("title", "shots"))
     runner = GuardrailRunner([g])
-    decision = runner.evaluate(
-        _result(message=json.dumps({"title": "ok"})), _ctx()
-    )
+    decision = runner.evaluate(_result(message=json.dumps({"title": "ok"})), _ctx())
     assert decision.verdict is GuardrailVerdict.RETRY
     assert "shots" in decision.failures[0][1]
 
@@ -171,9 +167,7 @@ def test_required_fields_retry_when_field_missing() -> None:
 def test_required_fields_ok_when_all_present() -> None:
     g = RequiredFieldsGuardrail(fields=("title",))
     runner = GuardrailRunner([g])
-    decision = runner.evaluate(
-        _result(message=json.dumps({"title": "ok", "extra": 1})), _ctx()
-    )
+    decision = runner.evaluate(_result(message=json.dumps({"title": "ok", "extra": 1})), _ctx())
     assert decision.verdict is GuardrailVerdict.OK
 
 

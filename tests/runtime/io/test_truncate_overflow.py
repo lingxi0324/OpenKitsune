@@ -45,18 +45,14 @@ def test_smart_truncate_invokes_save_overflow_callback() -> None:
         return f"/tmp/fake_{label}.txt"
 
     src = "x" * 1000
-    out, was = smart_truncate(
-        src, limit=100, label="my_tool", save_overflow_fn=fake_save
-    )
+    out, was = smart_truncate(src, limit=100, label="my_tool", save_overflow_fn=fake_save)
     assert was is True
     assert calls == [("my_tool", 1000)]
     assert "/tmp/fake_my_tool.txt" in out
 
 
 def test_save_overflow_writes_file_and_returns_path(tmp_path: Path) -> None:
-    path_str = save_overflow(
-        "my_tool", "hello there", directory=tmp_path, max_files=10
-    )
+    path_str = save_overflow("my_tool", "hello there", directory=tmp_path, max_files=10)
     assert path_str
     p = Path(path_str)
     assert p.exists()

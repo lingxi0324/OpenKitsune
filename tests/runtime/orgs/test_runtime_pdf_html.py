@@ -11,12 +11,14 @@ from openkitsune.orgs._runtime_pdf import (
 
 
 def test_pipe_table_renders_as_html_table() -> None:
-    md = "\n".join([
-        "| 项目 | 预算 | 负责人 |",
-        "| --- | ---: | :---: |",
-        "| 场地 | 5000 | 张三 |",
-        "| 物料 | 1200 | 李四 |",
-    ])
+    md = "\n".join(
+        [
+            "| 项目 | 预算 | 负责人 |",
+            "| --- | ---: | :---: |",
+            "| 场地 | 5000 | 张三 |",
+            "| 物料 | 1200 | 李四 |",
+        ]
+    )
     html = markdown_to_html(md)
     assert "<table>" in html and "</table>" in html
     assert "<thead>" in html and "<th" in html
@@ -28,20 +30,22 @@ def test_pipe_table_renders_as_html_table() -> None:
 
 
 def test_headings_lists_hr_and_code() -> None:
-    md = "\n".join([
-        "# 标题一",
-        "## 标题二",
-        "普通段落 **加粗** 与 `代码`。",
-        "- 列表项 A",
-        "- 列表项 B",
-        "1. 有序一",
-        "2. 有序二",
-        "---",
-        "> 引用一句",
-        "```",
-        "code block",
-        "```",
-    ])
+    md = "\n".join(
+        [
+            "# 标题一",
+            "## 标题二",
+            "普通段落 **加粗** 与 `代码`。",
+            "- 列表项 A",
+            "- 列表项 B",
+            "1. 有序一",
+            "2. 有序二",
+            "---",
+            "> 引用一句",
+            "```",
+            "code block",
+            "```",
+        ]
+    )
     html = markdown_to_html(md)
     assert "<h1>标题一</h1>" in html
     assert "<h2>标题二</h2>" in html
@@ -55,7 +59,8 @@ def test_headings_lists_hr_and_code() -> None:
 
 def test_build_report_html_wraps_body_with_table_css() -> None:
     html = build_report_html(
-        title="交付报告", meta="主编 · 2026",
+        title="交付报告",
+        meta="主编 · 2026",
         markdown_body="| a | b |\n| - | - |\n| 1 | 2 |",
     )
     assert "<!DOCTYPE html>" in html

@@ -102,9 +102,7 @@ class TestRuntimeState:
         assert writes == ["light", "dark"]
         assert settings.ui_theme == "dark"
 
-    def test_separate_instances_merge_updates_from_latest_disk_state(
-        self, state_file, monkeypatch
-    ):
+    def test_separate_instances_merge_updates_from_latest_disk_state(self, state_file, monkeypatch):
         from openkitsune.config import settings
 
         monkeypatch.setattr(settings, "ui_theme", "system")
@@ -141,9 +139,7 @@ class TestRuntimeState:
         assert settings.ui_theme == "light"
         assert settings.ui_language == "en"
 
-    def test_load_rejects_invalid_snapshot_without_partial_mutation(
-        self, state_file, monkeypatch
-    ):
+    def test_load_rejects_invalid_snapshot_without_partial_mutation(self, state_file, monkeypatch):
         from openkitsune.config import settings
 
         monkeypatch.setattr(settings, "ui_theme", "light")

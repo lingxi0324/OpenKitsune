@@ -11,9 +11,12 @@ from openkitsune.runtime_channel_deps import (
 
 
 def test_channel_deps_no_enabled_channels_is_ok(monkeypatch):
-    monkeypatch.setattr("openkitsune.runtime_channel_deps.inject_module_paths_runtime", lambda: None)
     monkeypatch.setattr(
-        "openkitsune.runtime_channel_deps.patch_simplejson_jsondecodeerror", lambda logger=None: False
+        "openkitsune.runtime_channel_deps.inject_module_paths_runtime", lambda: None
+    )
+    monkeypatch.setattr(
+        "openkitsune.runtime_channel_deps.patch_simplejson_jsondecodeerror",
+        lambda logger=None: False,
     )
 
     result = ensure_channel_dependencies(workspace_env={})
@@ -23,9 +26,12 @@ def test_channel_deps_no_enabled_channels_is_ok(monkeypatch):
 
 
 def test_channel_deps_packaged_mode_rejects_frozen_sys_executable(monkeypatch):
-    monkeypatch.setattr("openkitsune.runtime_channel_deps.inject_module_paths_runtime", lambda: None)
     monkeypatch.setattr(
-        "openkitsune.runtime_channel_deps.patch_simplejson_jsondecodeerror", lambda logger=None: False
+        "openkitsune.runtime_channel_deps.inject_module_paths_runtime", lambda: None
+    )
+    monkeypatch.setattr(
+        "openkitsune.runtime_channel_deps.patch_simplejson_jsondecodeerror",
+        lambda logger=None: False,
     )
     monkeypatch.setattr("openkitsune.runtime_channel_deps.IS_FROZEN", True)
     monkeypatch.setattr("openkitsune.runtime_channel_deps.get_app_python_executable", lambda: None)
@@ -75,9 +81,7 @@ def test_purge_incompatible_websockets_missing_dir_is_noop(tmp_path):
 
 def test_pip_raw_progress_exposes_current_download_eta(monkeypatch):
     clock = iter([100.0, 102.0])
-    monkeypatch.setattr(
-        "openkitsune.runtime_channel_deps.time.monotonic", lambda: next(clock)
-    )
+    monkeypatch.setattr("openkitsune.runtime_channel_deps.time.monotonic", lambda: next(clock))
     state: dict = {"current_package": "lark-oapi"}
 
     started = _parse_pip_progress_line(
@@ -152,7 +156,9 @@ def test_streaming_pip_runner_reports_intermediate_phases():
 def test_ensure_channel_deps_returns_install_errors(monkeypatch, tmp_path):
     """模拟 pip 始终失败的场景，验证返回值中 ``errors`` 透传逐包错误尾巴。"""
 
-    monkeypatch.setattr("openkitsune.runtime_channel_deps.inject_module_paths_runtime", lambda: None)
+    monkeypatch.setattr(
+        "openkitsune.runtime_channel_deps.inject_module_paths_runtime", lambda: None
+    )
     monkeypatch.setattr(
         "openkitsune.runtime_channel_deps.patch_simplejson_jsondecodeerror",
         lambda logger=None: False,
@@ -212,5 +218,6 @@ def test_ensure_channel_deps_returns_install_errors(monkeypatch, tmp_path):
     assert "errors" in result
     assert "definitely-missing-openkitsune-dep-for-test" in result["errors"]
     assert (
-        "Could not find a version" in result["errors"]["definitely-missing-openkitsune-dep-for-test"]
+        "Could not find a version"
+        in result["errors"]["definitely-missing-openkitsune-dep-for-test"]
     )

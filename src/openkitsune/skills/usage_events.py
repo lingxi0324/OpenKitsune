@@ -129,7 +129,8 @@ class SkillUsageEventLog:
             day_key = datetime.fromtimestamp(ts, tz=UTC).strftime("%Y-%m-%d")
 
             day_bucket = per_day.setdefault(
-                day_key, {"load": 0, "edit": 0, "skills": defaultdict(lambda: {"load": 0, "edit": 0})}
+                day_key,
+                {"load": 0, "edit": 0, "skills": defaultdict(lambda: {"load": 0, "edit": 0})},
             )
 
             if action == "load":

@@ -96,8 +96,13 @@ class SkillsHandler:
         """处理工具调用"""
         try:
             if tool_name in {
-                "get_skill_info", "run_skill_script", "get_skill_reference",
-                "reload_skill", "manage_skill_enabled", "execute_skill", "uninstall_skill",
+                "get_skill_info",
+                "run_skill_script",
+                "get_skill_reference",
+                "reload_skill",
+                "manage_skill_enabled",
+                "execute_skill",
+                "uninstall_skill",
             }:
                 key = params.get("skill_name")
                 if isinstance(key, str):
@@ -565,7 +570,7 @@ class SkillsHandler:
                     f"**This skill is instruction-only (no scripts).** "
                     f"DO NOT retry run_skill_script.\n"
                     f'Use `get_skill_info("{skill_name}")` to read instructions, '
-                    f"then write Python code via `write_file` and execute via `run_shell`."
+                    f"then write Python code via `write_file` and execute via `bash_start`."
                 )
             elif "not found" in output_lower and "available scripts:" in output_lower:
                 return (
@@ -586,7 +591,7 @@ class SkillsHandler:
                 return (
                     f"❌ 脚本执行失败:\n{output}\n\n"
                     f'**建议**: 如果不确定用法，使用 `get_skill_info("{skill_name}")` 查看技能完整指令。\n'
-                    f"对于指令型技能，应改用 write_file + run_shell 方式执行代码。"
+                    f"对于指令型技能，应改用 write_file + bash_start 方式执行代码。"
                 )
             elif "timed out" in output_lower or "超时" in output:
                 return (

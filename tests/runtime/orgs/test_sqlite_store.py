@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 
-from openkitsune.runtime.models import OrgV2, new_org_id
 from openkitsune.orgs.sqlite_store import OrgNotFound, SqliteOrgStore
+from openkitsune.runtime.models import OrgV2, new_org_id
 
 
 def _mk_org(name: str = "Test", org_id: str | None = None) -> OrgV2:
@@ -116,7 +116,14 @@ def test_corrupted_row_is_tolerated_in_list(tmp_path: Path) -> None:
     raw.execute(
         "INSERT INTO orgs (id, name, description, payload, created_at,"
         " updated_at, version) VALUES (?, ?, ?, ?, ?, ?, 1)",
-        ("org_bad", "bad", "", "not json at all", "2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00+00:00"),
+        (
+            "org_bad",
+            "bad",
+            "",
+            "not json at all",
+            "2026-01-01T00:00:00+00:00",
+            "2026-01-01T00:00:00+00:00",
+        ),
     )
     raw.close()
     listing = store.list()

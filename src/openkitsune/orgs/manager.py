@@ -112,6 +112,7 @@ def _serialize_profile_reference_changes(func):
 
     return _wrapped
 
+
 # v1 ``manager._init_dirs`` README body (Chinese; user-facing). Lifted
 # verbatim so the persisted ``policies/README.md`` is byte-equal
 # across v1 and v2 (P-RC-9-PLAN section 5.2 dir-layout parity).
@@ -482,9 +483,7 @@ class OrgManager:
         for org_id in self._persistence.list_org_ids():
             raw = self._load_org_dict_with_migrations(org_id)
             if raw is None:
-                raise FileNotFoundError(
-                    f"Organization disappeared during reference scan: {org_id}"
-                )
+                raise FileNotFoundError(f"Organization disappeared during reference scan: {org_id}")
             organizations.append(Organization.from_dict(raw))
         return organizations
 

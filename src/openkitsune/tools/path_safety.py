@@ -36,7 +36,9 @@ def resolve_within_root(
     try:
         candidate = Path(raw)
         if not candidate.is_absolute():
-            candidate = Path(base_dir) / candidate if base_dir is not None else Path.cwd() / candidate
+            candidate = (
+                Path(base_dir) / candidate if base_dir is not None else Path.cwd() / candidate
+            )
         resolved = candidate.resolve(strict=False)
     except (OSError, RuntimeError, ValueError) as exc:
         return PathSafetyResult(False, reason=f"resolve_error:{exc}")

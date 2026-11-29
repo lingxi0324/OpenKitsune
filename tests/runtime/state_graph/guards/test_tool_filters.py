@@ -29,13 +29,13 @@ def test_get_mode_ruleset_dispatch(legacy_aliases) -> None:
 
 
 def test_filter_tools_by_mode_agent_passes_through() -> None:
-    tools = [{"name": "run_shell"}, {"name": "write_file"}]
+    tools = [{"name": "bash_start"}, {"name": "write_file"}]
     assert tf.filter_tools_by_mode(tools, "agent") is tools
 
 
 def test_filter_tools_by_mode_ask_drops_writes(legacy_aliases) -> None:
     tools = [
-        {"name": "run_shell"},
+        {"name": "bash_start"},
         {"name": "write_file"},
         {"name": "read_file"},
         {"name": "ask_user"},
@@ -63,7 +63,7 @@ def test_is_shell_write_behaviour(cmd: str, expected: bool) -> None:
 
 
 def test_should_block_tool_returns_none_when_unrestricted() -> None:
-    assert tf.should_block_tool("run_shell", {"command": "ls"}, None, "agent") is None
+    assert tf.should_block_tool("bash_start", {"command": "ls"}, None, "agent") is None
 
 
 def test_should_block_tool_blocks_unknown_tool_in_mode() -> None:
@@ -74,18 +74,18 @@ def test_should_block_tool_blocks_unknown_tool_in_mode() -> None:
 
 
 def test_should_block_tool_allows_readonly_shell_in_ask() -> None:
-    assert tf.should_block_tool("run_shell", {"command": "ls -la"}, {"run_shell"}, "ask") is None
+    assert tf.should_block_tool("bash_start", {"command": "ls -la"}, {"bash_start"}, "ask") is None
 
 
 def test_should_block_tool_blocks_write_shell_in_ask() -> None:
-    msg = tf.should_block_tool("run_shell", {"command": "rm -rf /tmp"}, {"run_shell"}, "ask")
+    msg = tf.should_block_tool("bash_start", {"command": "rm -rf /tmp"}, {"bash_start"}, "ask")
     assert msg is not None
     assert "ask" in msg
 
 
 def test_should_block_tool_parses_json_string_input() -> None:
     args = json.dumps({"command": "rm file"})
-    msg = tf.should_block_tool("run_shell", args, {"run_shell"}, "plan")
+    msg = tf.should_block_tool("bash_start", args, {"bash_start"}, "plan")
     assert msg is not None
 
 

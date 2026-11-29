@@ -25,9 +25,9 @@ logger = logging.getLogger(__name__)
 class RuleAudit:
     """单次规则触发的审计记录。"""
 
-    rule: str                    # 规则名（todo_policy / preflight / ...）
-    action: str                  # 动作（suggest / block / check / arbitrate / classify ...）
-    outcome: str                 # 结果（applied / skipped / degraded / blocked）
+    rule: str  # 规则名（todo_policy / preflight / ...）
+    action: str  # 动作（suggest / block / check / arbitrate / classify ...）
+    outcome: str  # 结果（applied / skipped / degraded / blocked）
     detail: str = ""
     tool_name: str = ""
     duration_ms: float = 0.0

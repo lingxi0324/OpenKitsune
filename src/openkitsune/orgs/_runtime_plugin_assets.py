@@ -322,6 +322,7 @@ class PluginAssetRecorder:
             _LOGGER.exception("plugin_asset event emit failed")
         return asset
 
+
 # P-RC-10 P10.5a re-export: keep the public import path stable.
 from ._runtime_plugin_assets_outputs import (  # noqa: E402
     FileOutput,

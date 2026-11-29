@@ -90,7 +90,7 @@ _SHELL_CONTEXT_RE = re.compile(
     r"脚本\s*(?:文件|路径|name|执行|运行|跑)|"
     r"\.(?:sh|ps1|bat|cmd|py|js|ts|rb|pl|zsh|fish)\b|"
     r"#!\s*/(?:bin|usr)|"
-    r"命令\s|这条命令|这段命令|这个命令|run_shell|run_powershell)",
+    r"命令\s|这条命令|这段命令|这个命令|bash_start|bash_stdin|run_powershell)",
     re.IGNORECASE,
 )
 

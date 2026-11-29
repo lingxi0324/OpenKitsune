@@ -47,9 +47,7 @@ from openkitsune.runtime.supervisor import DelegationResult
 
 
 def _ok(message: str = "ok", **metadata) -> DelegationResult:
-    return DelegationResult(
-        success=True, speaker="src", message=message, metadata=metadata
-    )
+    return DelegationResult(success=True, speaker="src", message=message, metadata=metadata)
 
 
 def _build_demo_graph() -> StateGraph:
@@ -132,9 +130,7 @@ class TestTopology:
         g.add_node("a")
         g.add_node("b")
         with pytest.raises(StateGraphError, match="not a registered node"):
-            g.add_conditional_edges(
-                "a", lambda _r: "x", {"x": "b", "y": "ghost"}
-            )
+            g.add_conditional_edges("a", lambda _r: "x", {"x": "b", "y": "ghost"})
 
     def test_conditional_edges_require_mapping(self) -> None:
         g = StateGraph()
@@ -202,9 +198,7 @@ class TestRouting:
         def router(result: DelegationResult) -> str:
             return result.metadata["mood"]
 
-        g.add_conditional_edges(
-            "decide", router, {"happy": "happy", "sad": "sad"}
-        )
+        g.add_conditional_edges("decide", router, {"happy": "happy", "sad": "sad"})
 
         nxt = await g.route("decide", _ok(mood="happy"))
         assert nxt == "happy"
@@ -221,14 +215,15 @@ class TestRouting:
         async def router(result: DelegationResult) -> str:
             return "done" if result.success else "fail"
 
-        g.add_conditional_edges(
-            "decide", router, {"done": "done", "fail": END}
-        )
+        g.add_conditional_edges("decide", router, {"done": "done", "fail": END})
         assert await g.route("decide", _ok()) == "done"
-        assert await g.route(
-            "decide",
-            DelegationResult(success=False, speaker="x", message="bad"),
-        ) is None
+        assert (
+            await g.route(
+                "decide",
+                DelegationResult(success=False, speaker="x", message="bad"),
+            )
+            is None
+        )
 
     @pytest.mark.asyncio
     async def test_unknown_branch_label_raises(self) -> None:
@@ -273,9 +268,7 @@ class TestValidate:
             g.add_node(n)
         g.set_entry_point("a")
         g.add_edge("a", "b")
-        g.add_conditional_edges(
-            "b", lambda _r: "left", {"left": "c", "right": "d"}
-        )
+        g.add_conditional_edges("b", lambda _r: "left", {"left": "c", "right": "d"})
         assert g.successors("a") == ["b"]
         assert sorted(g.successors("b")) == ["c", "d"]
 
@@ -405,9 +398,7 @@ class TestCompileFromOrg:
         )
         g = compile_from_org(
             org,
-            conditional_routers={
-                "a": (lambda _r: "yes", {"yes": "b", "no": "c"})
-            },
+            conditional_routers={"a": (lambda _r: "yes", {"yes": "b", "no": "c"})},
         )
         assert "a" not in g.static_edges
         assert "a" in g.conditional_edges

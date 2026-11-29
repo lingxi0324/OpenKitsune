@@ -200,7 +200,9 @@ async def test_tokens_use_existing_identity_and_keyring_storage(monkeypatch):
     manager = AccountOIDCManager(store=store, token_store=tokens)
     manager._refresh_entitlements_locked = AsyncMock()
     tokens.load_refresh_token.return_value = None
-    await manager._accept_tokens({"access_token": "access", "refresh_token": "refresh"}, manager._generation)
+    await manager._accept_tokens(
+        {"access_token": "access", "refresh_token": "refresh"}, manager._generation
+    )
     tokens.save_refresh_token.assert_awaited_once_with("refresh")
     store.save_authenticated.assert_awaited_once()
 

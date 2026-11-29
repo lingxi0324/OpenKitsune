@@ -21,8 +21,6 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-import pytest
-
 from openkitsune.orgs.runtime import OrgRuntime
 
 
@@ -60,9 +58,7 @@ def test_command_done_is_persisted_to_event_store() -> None:
 
     rt = _make_runtime()
     asyncio.run(
-        rt.emit_command_done(
-            "o-done", "cmd-1", status="done", result={"final_message": "ok"}
-        )
+        rt.emit_command_done("o-done", "cmd-1", status="done", result={"final_message": "ok"})
     )
     store = rt.get_event_store("o-done")
     assert store is not None
@@ -89,9 +85,7 @@ def test_command_done_is_idempotent() -> None:
     asyncio.run(main())
     store = rt.get_event_store("o-idem")
     done = [
-        e
-        for e in store.query(limit=20)
-        if (e.get("type") or e.get("event_type")) == "command_done"
+        e for e in store.query(limit=20) if (e.get("type") or e.get("event_type")) == "command_done"
     ]
     assert len(done) == 1
 

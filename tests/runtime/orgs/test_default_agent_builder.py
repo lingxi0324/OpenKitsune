@@ -252,9 +252,7 @@ def test_structured_upstream_coordinator_exposes_only_declarative_tools() -> Non
 
     token = current_upstream_context_var.set(
         UpstreamContext(
-            dependencies=(
-                {"step_id": "source", "node_id": "writer", "output": "ready"},
-            )
+            dependencies=({"step_id": "source", "node_id": "writer", "output": "ready"},)
         )
     )
     try:

@@ -128,6 +128,7 @@ async def force_close_ws(
         with contextlib.suppress(Exception):
             _abort_ws_transport(ws, logger_=log)
 
+
 # Windows 文件名非法字符 (: * ? " < > |)
 _UNSAFE_FILENAME_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _UNSAFE_INSTANCE_RE = re.compile(r"[^A-Za-z0-9_.:@-]+")

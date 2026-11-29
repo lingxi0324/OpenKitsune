@@ -206,9 +206,7 @@ class ConfigChangePlan:
 
     @property
     def component_reload_keys(self) -> set[str]:
-        return {
-            key for key, mode in self.modes.items() if mode is ConfigApplyMode.COMPONENT_RELOAD
-        }
+        return {key for key, mode in self.modes.items() if mode is ConfigApplyMode.COMPONENT_RELOAD}
 
 
 def _settings_field_for_env_key(key: str) -> str | None:

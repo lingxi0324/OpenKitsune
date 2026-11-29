@@ -15,9 +15,9 @@ from pathlib import Path
 
 import pytest
 
-from openkitsune.skills.parser import SkillMetadata, SkillParser
-from openkitsune.skills.loader import SkillLoader
 from openkitsune.skills.catalog import SkillCatalog
+from openkitsune.skills.loader import SkillLoader
+from openkitsune.skills.parser import SkillParser
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -139,8 +139,8 @@ def test_desktop_tools_registered_in_base_tools():
     if not _desktop_runtime_available():
         pytest.skip("desktop tools require desktop extras (mss/pyautogui/pywinauto)")
     from openkitsune.tools.definitions import (
-        BASE_TOOLS,
         _TOOL_DEFINITIONS_BY_NAME,
+        BASE_TOOLS,
         get_tool_definition,
     )
 

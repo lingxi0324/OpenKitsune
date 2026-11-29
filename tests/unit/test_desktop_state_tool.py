@@ -63,9 +63,7 @@ def test_state_refresh_clears_cache_and_trims_windows(monkeypatch):
     monkeypatch.setattr(state_mod, "clear_prompt_context_cache", fake_clear)
     monkeypatch.setattr(state_mod, "collect_state", fake_collect)
 
-    payload = DesktopToolHandler()._collect_state_payload(
-        {"refresh": True, "max_windows": 2}
-    )
+    payload = DesktopToolHandler()._collect_state_payload({"refresh": True, "max_windows": 2})
 
     assert calls["clear"] == 2
     assert payload["success"] is True
@@ -188,4 +186,3 @@ def test_click_api_rejects_out_of_bounds_without_clicking():
     result = asyncio.run(desktop_click(DesktopClickBody(x=-1, y=-1)))
     assert result["ok"] is False
     assert "out of screen bounds" in result["error"]
-

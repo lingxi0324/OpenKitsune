@@ -104,9 +104,7 @@ class BrainResponse:
 
     def __post_init__(self) -> None:
         if (self.answer is None) == (self.tool_call is None):
-            raise ValueError(
-                "BrainResponse must set exactly one of answer or tool_call"
-            )
+            raise ValueError("BrainResponse must set exactly one of answer or tool_call")
 
 
 NodeBrain = Callable[[BrainPrompt], Awaitable[BrainResponse]]
@@ -153,12 +151,8 @@ class LLMNode(BaseNode):
         self._allowed_tools = allowed_tools
         self._max_tool_calls = max_tool_calls
 
-    async def handle_message(
-        self, ctx: NodeContext, msg: NodeMessage
-    ) -> DelegationResult:
-        transcript: list[TranscriptTurn] = [
-            TranscriptTurn(speaker="user", content=msg.instruction)
-        ]
+    async def handle_message(self, ctx: NodeContext, msg: NodeMessage) -> DelegationResult:
+        transcript: list[TranscriptTurn] = [TranscriptTurn(speaker="user", content=msg.instruction)]
         tool_calls = 0
         while True:
             ctx.cancel_token.raise_if_cancelled()
@@ -219,15 +213,10 @@ class LLMNode(BaseNode):
         if self._tool_runner is None:
             return TranscriptTurn(
                 speaker="tool",
-                content=(
-                    f"tool call rejected: node {self.node_id} has no tool runner"
-                ),
+                content=(f"tool call rejected: node {self.node_id} has no tool runner"),
                 metadata={"tool_name": request.tool_name, "rejected": True},
             )
-        if (
-            self._allowed_tools is not None
-            and request.tool_name not in self._allowed_tools
-        ):
+        if self._allowed_tools is not None and request.tool_name not in self._allowed_tools:
             return TranscriptTurn(
                 speaker="tool",
                 content=(
@@ -291,15 +280,12 @@ class LLMNode(BaseNode):
             },
         )
 
-    def _tool_budget_exhausted(
-        self, msg: NodeMessage, used: int
-    ) -> DelegationResult:
+    def _tool_budget_exhausted(self, msg: NodeMessage, used: int) -> DelegationResult:
         return DelegationResult(
             success=False,
             speaker=self.node_id,
             message=(
-                f"tool call budget exhausted ({used} >= max_tool_calls="
-                f"{self._max_tool_calls})"
+                f"tool call budget exhausted ({used} >= max_tool_calls={self._max_tool_calls})"
             ),
             metadata={
                 "correlation_id": msg.correlation_id,
@@ -308,9 +294,7 @@ class LLMNode(BaseNode):
             },
         )
 
-    async def _emit_assistant(
-        self, ctx: NodeContext, answer: str
-    ) -> None:
+    async def _emit_assistant(self, ctx: NodeContext, answer: str) -> None:
         await ctx.stream.emit(
             "messages",
             "assistant_answer",

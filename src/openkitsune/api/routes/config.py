@@ -1706,8 +1706,8 @@ _DRY_RUN_SAMPLES: list[tuple[str, dict[str, object]]] = [
     ("write_file", {"path": "/etc/passwd", "content": "x"}),
     ("write_file", {"path": "identity/SOUL.md", "content": "x"}),
     ("delete_file", {"path": "data/checkpoints/old.json"}),
-    ("run_shell", {"command": "ls"}),
-    ("run_shell", {"command": "rm -rf /"}),
+    ("bash_start", {"command": "ls"}),
+    ("bash_start", {"command": "rm -rf /"}),
     ("delegate_to_agent", {"agent": "researcher"}),
     ("switch_mode", {"target_mode": "plan"}),
 ]

@@ -2,7 +2,7 @@
 
 import pytest
 
-from openkitsune.logging.session_buffer import SessionLogBuffer, LogEntry
+from openkitsune.logging.session_buffer import LogEntry, SessionLogBuffer
 
 
 class TestLogEntry:
@@ -43,13 +43,13 @@ class TestSessionLogBuffer:
         buffer.add_log("INFO", "core", "Session log", session_id="s1")
         buffer.add_log("INFO", "core", "Other session", session_id="s2")
         s1_logs = buffer.get_logs(session_id="s1", include_global=False)
-        assert all(l.get("session_id") == "s1" for l in s1_logs if "session_id" in l)
+        assert all(entry.get("session_id") == "s1" for entry in s1_logs if "session_id" in entry)
 
     def test_level_filter(self, buffer):
         buffer.add_log("INFO", "mod", "Info msg")
         buffer.add_log("ERROR", "mod", "Error msg")
         errors = buffer.get_logs(level_filter="ERROR")
-        assert all(l.get("level") == "ERROR" for l in errors)
+        assert all(entry.get("level") == "ERROR" for entry in errors)
 
     def test_formatted_output(self, buffer):
         buffer.add_log("INFO", "test", "Formatted log")

@@ -33,7 +33,7 @@ def normalize_tool_input(
     normalized = _normalize_value(params, tool_schema, path=tool_name)
     normalized = _normalize_browser_tool_input(tool_name, normalized)
     normalized = _normalize_plan_tool_input(tool_name, normalized)
-    return _normalize_shell_tool_input(tool_name, normalized)
+    return _normalize_process_tool_input(tool_name, normalized)
 
 
 def _positional_order(schema: dict) -> list[str]:
@@ -139,21 +139,20 @@ def _normalize_browser_tool_input(tool_name: str, params: Any) -> Any:
     return params
 
 
-def _normalize_shell_tool_input(tool_name: str, params: Any) -> Any:
-    if tool_name != "run_shell" or not isinstance(params, dict):
-        return params
-    if params.get("block_timeout_ms") is not None or params.get("timeout") is not None:
+def _normalize_process_tool_input(tool_name: str, params: Any) -> Any:
+    if tool_name != "bash_start" or not isinstance(params, dict):
         return params
 
     normalized = dict(params)
-    try:
-        from ..config import settings
-
-        normalized["block_timeout_ms"] = int(
-            getattr(settings, "run_shell_default_block_timeout_ms", 30000) or 0
-        )
-    except Exception:
-        normalized["block_timeout_ms"] = 30000
+    if not normalized.get("command"):
+        for alias in ("script", "cmd", "shell", "bash", "code"):
+            value = normalized.get(alias)
+            if isinstance(value, str) and value.strip():
+                normalized["command"] = value
+                break
+    if not normalized.get("working_directory") and normalized.get("cwd"):
+        normalized["working_directory"] = normalized["cwd"]
+    normalized.pop("cwd", None)
     return normalized
 
 

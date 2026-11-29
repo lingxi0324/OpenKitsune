@@ -188,9 +188,7 @@ def _slow_supervisor_factory(_rt: _StubRuntime) -> Any:
     class _SlowSupervisor:
         def __init__(self) -> None:
             self.cancel_token = CancellationToken()
-            self.stall_detector = type(
-                "_SD", (), {"n_turns": 0, "n_stalls": 0}
-            )()
+            self.stall_detector = type("_SD", (), {"n_turns": 0, "n_stalls": 0})()
             self.history: list[Any] = []
             self.n_replans = 0
             self.last_checkpoint_id = "cp-slow"
@@ -215,7 +213,7 @@ def _slow_supervisor_factory(_rt: _StubRuntime) -> Any:
                 n_replans=0,
             )
 
-        async def resume_from_checkpoint(self, cp: str) -> "_SlowSupervisor":
+        async def resume_from_checkpoint(self, cp: str) -> _SlowSupervisor:
             return self
 
     def _factory(*, org_id, command_id, root_node_id, task, **_kw):
