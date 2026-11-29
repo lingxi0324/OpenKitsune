@@ -1,9 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import "../../i18n";
 import { Sidebar } from "../Sidebar";
-import { connectOpenKitsuneAccount, loadAccountCapability } from "../../utils/accountLogin";
+import { loadAccountCapability } from "../../utils/accountLogin";
 import { patchInstall, trackInstall } from '../../marketplace/installTasks';
 
 vi.mock("../../utils/accountLogin", () => ({
@@ -69,37 +69,18 @@ describe("Sidebar account distribution mode", () => {
     expect(closeSidebar).not.toHaveBeenCalled();
   });
 
-  it("closes mobile navigation during device preparation and keeps login alive until cancelled", async () => {
+  it("keeps the account entry hidden even when the capability reports enabled", async () => {
+    // 账户登录体系已强制关闭，侧边栏统一使用本地应用菜单。这条测试锁定该开关：
+    // 若将来重新启用账户 UI，必须同时更新这里的断言与 Sidebar 的 accountEnabled。
     vi.mocked(loadAccountCapability).mockResolvedValue({
       enabled: true, mode: "openkitsune", provider: "openkitsune",
       display_name: "OpenKitsune", supports_entitlements: true,
     });
-    let loginOptions: Parameters<typeof connectOpenKitsuneAccount>[1];
-    vi.mocked(connectOpenKitsuneAccount).mockImplementation((_base, options = {}) => {
-      loginOptions = options;
-      options.onDevicePreparing?.();
-      return new Promise((_resolve, reject) => {
-        options.signal?.addEventListener("abort", () => reject(new Error("account_login_cancelled")));
-      });
-    });
-    const onCloseMobile = vi.fn();
-    const { container, unmount } = renderSidebar(onCloseMobile);
-    const menuButton = await screen.findByRole("button", { name: /未登录|Signed out/i });
-    fireEvent.click(menuButton);
-    fireEvent.click(container.querySelector<HTMLButtonElement>(".sidebarAccountMenuProfile")!);
-    await waitFor(() => expect(onCloseMobile).toHaveBeenCalledOnce());
-    expect(screen.getByRole("dialog")).toBeVisible();
-    expect(loginOptions!.signal!.aborted).toBe(false);
-    act(() => loginOptions!.onDeviceAuthorization?.({
-      userCode: "ABCD-EFGH", verificationUri: "https://account.example/device",
-      authorizationUrl: "https://account.example/device?user_code=ABCD-EFGH",
-      openAuthorization: vi.fn(async () => undefined),
-    }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("ABCD-EFGH");
-    fireEvent.click(screen.getByRole("button", { name: /取消登录|Cancel sign-in/i }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(loginOptions!.signal!.aborted).toBe(true);
-    unmount();
+
+    renderSidebar();
+
+    expect(await screen.findByRole("button", { name: /应用菜单|App menu/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /未登录|Signed out/i })).toBeNull();
   });
 
   it("renders an account-free application menu when the capability is disabled", async () => {
@@ -125,7 +106,7 @@ describe("Sidebar account distribution mode", () => {
     expect(screen.queryByText(/退出登录|Sign out/i)).not.toBeInTheDocument();
   });
 
-  it("uses neutral account branding for a custom provider", async () => {
+  it("does not render third-party account branding while account UI is disabled", async () => {
     vi.mocked(loadAccountCapability).mockResolvedValue({
       enabled: true,
       mode: "custom",
@@ -142,7 +123,8 @@ describe("Sidebar account distribution mode", () => {
 
     const { container } = renderSidebar();
 
-    expect((await screen.findAllByText("Vendor Account")).length).toBeGreaterThan(0);
+    expect(await screen.findByRole("button", { name: /应用菜单|App menu/i })).toBeInTheDocument();
+    expect(screen.queryByText("Vendor Account")).toBeNull();
     expect(container.querySelector("img.sidebarAccountAvatar")).toBeNull();
   });
 });

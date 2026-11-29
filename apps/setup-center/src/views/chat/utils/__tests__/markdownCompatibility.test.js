@@ -10,6 +10,11 @@ let preprocessMath;
 let autolink;
 let bundleSource;
 
+// This hook bundles the real markdown dependency graph with esbuild and then
+// compiles it, so its duration tracks runner CPU contention rather than any
+// assertion. The default 10s hook budget is not enough when the full suite runs
+// 70 files in parallel (observed timeouts on 2-core machines), so give the
+// build step its own budget instead of shrinking the work it does.
 beforeAll(async () => {
   // Use the real dependency graph and production lowering: esbuild converts
   // unsupported regex literals to RegExp constructors, not a regex polyfill.
@@ -54,7 +59,7 @@ beforeAll(async () => {
     module, module.exports, require, oldRegExp,
   );
   ({ render, preprocessMath, autolink } = module.exports);
-});
+}, 60_000);
 
 describe("Markdown on engines without regex lookbehind", () => {
   it("renders plain text, GFM tables, tasks and strikethrough", () => {
