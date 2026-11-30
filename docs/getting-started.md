@@ -150,7 +150,7 @@ Watch as OpenKitsune:
 
 ## Next Steps
 
-- [Architecture Overview](architecture.md) - Understand how OpenKitsune works
+- [Architecture Overview](architecture/README.md) - Understand how OpenKitsune works
 - [Configuration Guide](configuration.md) - All configuration options
 - [Skills System](skills.md) - Create custom skills
 - [IM Channels](im-channels.md) - Set up Telegram, etc.

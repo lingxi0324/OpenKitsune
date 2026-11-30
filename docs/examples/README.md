@@ -21,5 +21,5 @@ python docs/examples/api_converter_example.py
 
 ## 相关文档
 
-详细的 API 差异对比文档请参考: [api-comparison-openai-anthropic.md](../api-comparison-openai-anthropic.md)
+Provider 与端点配置请参考: [configuration.md](../configuration.md)
 

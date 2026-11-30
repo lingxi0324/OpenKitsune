@@ -505,7 +505,6 @@ Cursor 中的 Agent Skills 可以从以下位置加载：
 - [Cursor Agent Skills 使用教程](https://cursor.zone/faq/cursor-agent-skills-guide.html)
 - [手把手教你配置 Skills 技能库](https://index.zshipu.com/ai002/post/20251125/)
 - [Cursor 2.4: Skills 官方公告](https://forum.cursor.com/t/cursor-2-4-skills/149402)
-- [OpenKitsune 技能加载架构文档](./skill-loading-architecture.md)
 - [OpenKitsune 技能系统文档](./skills.md)
 
 ---

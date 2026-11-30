@@ -7,7 +7,7 @@ Welcome to the OpenKitsune documentation.
 | Document | Description |
 |----------|-------------|
 | [Getting Started](getting-started.md) | Installation and first steps |
-| [Architecture](architecture.md) | System design and components |
+| [Architecture](architecture/README.md) | System design and components |
 | [Configuration](configuration.md) | All configuration options |
 
 ## Setup Tutorials
@@ -24,10 +24,10 @@ Welcome to the OpenKitsune documentation.
 |-------|-------------|
 | [Skills System](skills.md) | Creating and using skills |
 | [IM Channels Reference](im-channels.md) | IM channels technical reference (media matrix, architecture) |
-| [MCP Integration](mcp-integration.md) | Connect external services |
-| [Persona & Liveness](persona-and-liveness.md) | Persona system and proactive engine |
+| [MCP Tools](configuration-guide.md) | MCP tool configuration (see the MCP tools section) |
+| [Agent Architecture & Persona](adr/0003-agent-architecture.md) | Agent layering, persona compilation and runtime boundaries |
 | [Testing](testing.md) | Test framework and coverage |
-| [Account and Marketplace Sessions](openkitsune-account-pkce.md) | Desktop login, identity continuation, storage and installation behavior |
+| [Account and Marketplace Sessions](openakita-account-pkce.md) | Desktop login, identity continuation, storage and installation behavior |
 
 ## Additional Resources
 
@@ -45,18 +45,24 @@ Welcome to the OpenKitsune documentation.
 docs/
 ├── README.md                        # This file
 ├── getting-started.md               # Quick start guide
-├── architecture.md                  # System architecture
+├── architecture/                    # Runtime architecture and design docs
+│   └── README.md                    # Architecture index
+├── adr/                             # Architecture decision records
 ├── configuration.md                 # Configuration reference
 ├── configuration-guide.md           # Desktop app setup walkthrough
-├── llm-provider-setup-tutorial.md   # ⭐ LLM provider setup tutorial
-├── im-channel-setup-tutorial.md     # ⭐ IM channel setup tutorial
+├── llm-provider-setup-tutorial.md   # LLM provider setup tutorial
+├── im-channel-setup-tutorial.md     # IM channel setup tutorial
 ├── im-channels.md                   # IM channels technical reference
 ├── skills.md                        # Skills system guide
-├── mcp-integration.md               # MCP guide
-├── deploy.md                        # Deployment guide
 ├── testing.md                       # Testing guide
+├── deploy.md                        # Deployment guide
+├── api/                             # API reference
+├── follow-ups/                      # Deferred work roadmap
+├── analysis/                        # Retrospective and sync reports
+├── release-notes/                   # Version release notes
+├── revamp/                          # Refactor records
+├── troubleshooting/                 # Troubleshooting guides
 └── assets/                          # Images and diagrams
-    └── logo.png
 ```
 
 ## Contributing to Docs
