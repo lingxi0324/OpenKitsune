@@ -349,6 +349,10 @@ jobs:
           pip install -e ".[dev]"
           pip install -e ./openkitsune-plugin-sdk
 
+      - name: Install Windows desktop test dependencies
+        if: matrix.os == 'windows-latest'
+        run: pip install -e ".[windows]"
+
       - name: Run all tests
         if: ${{ hashFiles('tests/**') != '' }}
         shell: bash
