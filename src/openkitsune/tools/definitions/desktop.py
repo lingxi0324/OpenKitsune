@@ -13,9 +13,12 @@
 
 from __future__ import annotations
 
-try:
-    from ..desktop.tools import DESKTOP_TOOLS  # Windows-only（自带平台守卫）
-except Exception:  # pragma: no cover - 非 Windows 平台
-    DESKTOP_TOOLS = []
+import sys
+from typing import Any
+
+if sys.platform == "win32":
+    from ..desktop.tools import DESKTOP_TOOLS
+else:  # pragma: no cover - 非 Windows 平台
+    DESKTOP_TOOLS: list[dict[str, Any]] = []
 
 __all__ = ["DESKTOP_TOOLS"]
