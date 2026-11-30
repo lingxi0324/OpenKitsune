@@ -271,6 +271,7 @@
   <p class="sub">
     从 <code>src/openkitsune</code> 与 <code>docs/architecture</code> 抽取的运行时分層与 9 条主业务流。
     每个节点附带代码位置、已知问题与优化动作，优先级来自 2026-11-29 质量审计，可直接作为逐项整改的看板。
+    指标如无特别说明为 2026-11-29 基线；整改状态与文件行数按 2026-11-30 审计更新。
   </p>
   <div class="metrics">
     <span class="chip"><b>866</b> Python 文件</span>
@@ -342,7 +343,7 @@
     <section class="view" id="view-flows">
       <div class="view-head">
         <h2>业务流程</h2>
-        <p>9 条主链路：启动、桌面聊天、IM、工具审批、记忆、压缩恢复、子 Agent、演进调度、中断续跑。</p>
+        <p>9 条主链路：启动、桌面聊天、IM、工具审批、记忆、压缩恢复、子 Agent、演进调度、中断续跑。流程图描述现状与风险，不作为整改完成证明。</p>
       </div>
       <div class="flows" id="flows"></div>
     </section>
@@ -369,7 +370,7 @@
     <section class="view" id="view-roadmap">
       <div class="view-head">
         <h2>推进路线</h2>
-        <p>按依赖顺序推进，不按工期。每个阶段有明确退出条件，未满足不进入下一阶段。</p>
+        <p>按依赖顺序推进，不按工期。每个阶段有明确退出条件，未满足不进入下一阶段。完成口径依次分为：代码/配置落地、本地验证、远程 CI/分支保护验证、阶段退出条件满足；前一项不替代后一项。</p>
       </div>
       <div class="roadmap">
         <article class="phase" style="--c:var(--danger)">
@@ -390,34 +391,35 @@
             <li>mypy 分层真检查：<code>config</code> / <code>llm</code> / <code>tools.definitions</code> / <code>utils</code> 已启用（含无类型函数体）；<code>llm</code> 存量 151 错已燃烧归零并纳入门禁，全量 872 文件 Success。</li>
             <li>CI 已加 <code>--cov-fail-under=45</code>、docs link check（冻结历史稿除外）、<code>ruff format --check src/ tests/ scripts/</code> 与前端 <code>vitest</code>；<code>ruff format</code> 统一 353 文件，vitest 349 条全绿（2 条账号开关断言已对齐“账户 UI 强制关闭”现状）。</li>
             <li><code>pip-audit</code>（0 漏洞）+ gitleaks 已进 CI；<code>shell=True</code> / <code>eval</code> 审查转 Phase 2。</li>
-            <li>分支保护把 python_lint / unit_tests / python_test / security_audit 设为 required（需仓库管理员操作）。</li>
+            <li>远程闭环（2026-11-30 审计）：本地 <code>main</code> 领先 <code>origin/main</code> 17 个提交，最新整改尚未经远程 CI；<code>python_lint</code> / <code>unit_tests</code> / <code>python_test</code> / <code>security_audit</code> 的 required checks 需仓库管理员设置并核验。</li>
           </ul>
-          <div class="exit">已完成：mypy 分层、覆盖率阈值、docs 链接门禁、依赖与密钥扫描、格式化与前端测试门禁。待办：分支保护。</div>
+          <div class="exit">状态：本地门禁已落地，阶段未闭环。待办：推送当前提交并确认远程 CI 全绿；完成分支保护设置与核验。</div>
         </article>
         <article class="phase" style="--c:var(--accent)">
           <h3>Phase 2 · 结构治理</h3>
           <div class="goal">把“能跑”变成“能长期改”。</div>
           <ul>
             <li>为 4 个上帝模块补 characterization tests，再 move-only 拆分，单文件 ≤1,500 行。</li>
-            <li>已完成四刀：<code>chat.py</code> 4,482 → 3,923；抽出 <code>chat_events.py</code>（208 行）、<code>chat_todo_projection.py</code>（123 行）、<code>chat_session_context.py</code>（159 行）、<code>chat_background_save.py</code>（143 行）；31 条相关单测与 46 条集成测试全通过。</li>
-            <li>已为 <code>_stream_chat</code> 建立 characterization：6 条 SSE 契约测试（text_replace、ask_user、approval、异常、空回复、done 帧）+ 5 条取消/断点恢复测试（取消占位符落库、resume 404、ringbuffer 重放 + <code>task_idle</code> 收尾、<code>since_seq</code> 去重、跨 turn replay floor），全部通过；<code>done</code> 帧的 usage 汇总已抽为 <code>chat_usage_projection.collect_turn_usage()</code>，落库 payload 已抽为 <code>chat_message_payload</code>（<code>resolve_assistant_text</code> + <code>build_assistant_message_meta</code>，103 行），合计 17 条单测；<code>chat.py</code> 4,482 → 3,847。</li>
+            <li>已完成首轮四刀：抽出 <code>chat_events.py</code>（208 行）、<code>chat_todo_projection.py</code>（123 行）、<code>chat_session_context.py</code>（159 行）、<code>chat_background_save.py</code>（143 行）；31 条相关单测与 46 条集成测试已在本地通过。</li>
+            <li>已为 <code>_stream_chat</code> 建立 characterization：6 条 SSE 契约测试（text_replace、ask_user、approval、异常、空回复、done 帧）+ 5 条取消/断点恢复测试（取消占位符落库、resume 404、ringbuffer 重放 + <code>task_idle</code> 收尾、<code>since_seq</code> 去重、跨 turn replay floor），全部通过；<code>done</code> 帧的 usage 汇总已抽为 <code>chat_usage_projection.collect_turn_usage()</code>，落库 payload 已抽为 <code>chat_message_payload</code>（<code>resolve_assistant_text</code> + <code>build_assistant_message_meta</code>，103 行），合计 17 条单测。</li>
+            <li>当前规模（2026-11-30）：<code>chat.py</code> 4,482 → 3,863 行；<code>_agent_runtime.py</code> 9,599 行、<code>_reasoning_runtime.py</code> 8,643 行、<code>gateway.py</code> 7,294 行，均未达到单文件 ≤1,500 行。</li>
             <li>下一刀：提取 <code>_stream_chat</code> 内的 tool-trace / 连接治理分段，或转向 <code>_reasoning_runtime.py</code>。</li>
-            <li>删除 legacy agent 路径，保留单一运行时入口。</li>
-            <li><code>cloud/</code>、<code>auth_api/</code>、<code>knowledge/</code> 归位 <code>services/</code> 或 <code>data/</code> 并纳入 CI。</li>
-            <li>对 <code>except Exception</code>、<code>print</code>、TODO 建立 ratchet，只降不升。</li>
+            <li>待完成：删除 legacy agent 路径，保留单一运行时入口。</li>
+            <li>待完成：<code>cloud/</code>、<code>auth_api/</code>、<code>knowledge/</code> 归位 <code>services/</code> 或 <code>data/</code> 并纳入 CI。</li>
+            <li>待完成：对 <code>except Exception</code>、<code>print</code>、TODO 建立 ratchet，只降不升。</li>
           </ul>
-          <div class="exit">退出条件：单文件 ≤1,500 行；顶层包 ≤25；新增债务为 0。</div>
+          <div class="exit">状态：进行中，未达到退出条件。退出条件：单文件 ≤1,500 行；顶层包 ≤25；新增债务为 0。</div>
         </article>
         <article class="phase" style="--c:var(--accent2)">
           <h3>Phase 3 · 文档与流程体系</h3>
           <div class="goal">让知识、评审与性能都有单一事实源。</div>
           <ul>
-            <li>文档迁移到 <code>docs/features/&lt;feature&gt;/tech-design.md</code>，索引自动生成。</li>
-            <li>引入七维自检与 must / should / note 三级评审。</li>
-            <li>nightly 性能基线，输出 P50/P95 报告与阈值。</li>
-            <li><code>requirements.txt</code> 由 pyproject 生成，CI 校验无 diff。</li>
+            <li>待落地：文档迁移到 <code>docs/features/&lt;feature&gt;/tech-design.md</code>，索引自动生成。</li>
+            <li>待落地：引入七维自检与 must / should / note 三级评审；当前仅有通用 PR 模板，不能视为该流程已生效。</li>
+            <li>待落地：nightly 性能基线，输出 P50/P95 报告与阈值。</li>
+            <li>待落地：<code>requirements.txt</code> 由 pyproject 生成，CI 校验无 diff。</li>
           </ul>
-          <div class="exit">退出条件：死链 0；PR 模板实际生效；nightly 有可比较报告。</div>
+          <div class="exit">状态：大部分未落地。退出条件：死链 0；PR 模板实际生效；nightly 有可比较报告。</div>
         </article>
       </div>
       <div class="notice">
@@ -425,7 +427,7 @@
         ruff 21 → 0，导航文档死链 3 → 0，pre-commit 钩子已启用。
         历史研究稿与 ADR 仍有 36 条指向重构前路径的链接，Phase 3 统一做“归档标注或路径重写”，不反向修改 ADR 结论。
         <br><br>
-        <b>下一步：</b>Phase 2 —— 上帝模块补 characterization tests 后 move-only 拆分；同时燃烧 llm 的 143 个 mypy 错误、format/vitest 债务。
+        <b>下一步：</b>先完成 Phase 1 远程闭环（当前提交 CI 全绿 + required checks 核验）；随后继续 Phase 2 上帝模块拆分与债务治理，最后补齐 Phase 3 文档、评审、性能基线和依赖单源产物。llm mypy、format 与 vitest 的本地门禁债务已清理，不再列为待办。
       </div>
     </section>
   </main>
@@ -460,13 +462,13 @@ const ARCH = {
       name:'入口层', layer:'l1', status:'p0',
       role:'7 个入口：CLI、HTTP API、Desktop、IM 网关、MCP Server、调度器、游离云服务。',
       code:'main.py · api/ · apps/setup-center/ · channels/gateway.py',
-      issues:['main.py 2,579 行，入口 + 交互 + IM 启动混杂','HTTP 路由 60+，chat.py 单文件 4,058 行','cloud/ 与 auth_api/ 不在 src 也不在 CI'],
+      issues:['main.py 3,021 行，入口 + 交互 + IM 启动混杂','HTTP 路由 60+，chat.py 单文件 3,863 行','cloud/ 与 auth_api/ 不在 src 也不在 CI'],
       actions:['拆 cli/bootstrap 与 server bootstrap','路由只做协议转换，业务下沉 service','游离服务归位 services/ 并纳入 CI'],
       children:[
-        {name:'CLI 入口',layer:'l1',status:'p1',role:'openkitsune / run / serve / init，交互式 REPL 与命令分发。',code:'main.py（2,579 行）· cli/ · commands/',issues:['入口、交互循环、IM 启动、状态展示混在一个文件'],actions:['拆为 cli/bootstrap.py、cli/repl.py、cli/commands/*','把 IM 启动移动到 channels 启动器']},
-        {name:'HTTP API',layer:'l1',status:'p1',role:'FastAPI 服务：chat SSE、sessions、memory、skills、config、desktop 等 60+ 路由。',code:'api/server.py · api/routes/*.py',issues:['chat.py 4,058 行，流式、审批、组织命令、附件都在其中','路由层直接持有运行时细节，难以单测'],actions:['抽出 ChatStreamService / ApprovalService / AttachmentService','路由仅保留参数校验与 SSE 适配']},
-        {name:'Desktop 桌面端',layer:'l1',status:'p0',role:'React 18 + TypeScript + Vite 6 + Tauri 2，聊天、设置、看板、终端。',code:'apps/setup-center/',issues:['eslint 使用 --max-warnings=9999，告警等于放行','CI 只跑 rules-of-hooks，未跑 vitest'],actions:['warnings 锁定现值后逐阶段递减','CI 接入 test:run，build 前强制类型检查']},
-        {name:'IM 网关',layer:'l1',status:'p1',role:'Telegram / 飞书 / 钉钉 / 企微 / 微信 / QQ / OneBot 的统一接入与命令处理。',code:'channels/gateway.py（6,440 行）· channels/adapters/',issues:['单文件承载会话切换、中断、命令、回复格式化','通道差异逻辑容易回流到网关'],actions:['拆 command / session-switch / interrupt / reply 四个模块','通道差异下沉 adapter，网关只做路由']},
+        {name:'CLI 入口',layer:'l1',status:'p1',role:'openkitsune / run / serve / init，交互式 REPL 与命令分发。',code:'main.py（3,021 行）· cli/ · commands/',issues:['入口、交互循环、IM 启动、状态展示混在一个文件'],actions:['拆为 cli/bootstrap.py、cli/repl.py、cli/commands/*','把 IM 启动移动到 channels 启动器']},
+        {name:'HTTP API',layer:'l1',status:'p1',role:'FastAPI 服务：chat SSE、sessions、memory、skills、config、desktop 等 60+ 路由。',code:'api/server.py · api/routes/*.py',issues:['chat.py 3,863 行；事件、todo、会话上下文、后台保存、usage 与落库 payload 已抽出，流式、审批、组织命令、附件仍在其中','路由层直接持有运行时细节，难以单测'],actions:['继续抽离 tool-trace / 连接治理与 ChatStreamService / ApprovalService / AttachmentService','路由仅保留参数校验与 SSE 适配']},
+        {name:'Desktop 桌面端',layer:'l1',status:'p0',role:'React 18 + TypeScript + Vite 6 + Tauri 2，聊天、设置、看板、终端。',code:'apps/setup-center/',issues:['eslint 使用 --max-warnings=9999，告警等于放行','lint 告警尚无锁定基线与递减 ratchet'],actions:['warnings 锁定现值后逐阶段递减','保持 test:run 与 tsc build 强制门禁']},
+        {name:'IM 网关',layer:'l1',status:'p1',role:'Telegram / 飞书 / 钉钉 / 企微 / 微信 / QQ / OneBot 的统一接入与命令处理。',code:'channels/gateway.py（7,294 行）· channels/adapters/',issues:['单文件承载会话切换、中断、命令、回复格式化','通道差异逻辑容易回流到网关'],actions:['拆 command / session-switch / interrupt / reply 四个模块','通道差异下沉 adapter，网关只做路由']},
         {name:'MCP Server',layer:'l1',status:'p2',role:'把 OpenKitsune 能力以 MCP 协议暴露给外部宿主。',code:'mcp_server.py · mcp_servers/',issues:['与内置 MCP 客户端共用命名空间，边界易混'],actions:['明确 server / client 目录与协议契约测试']},
         {name:'调度器',layer:'l1',status:'p2',role:'cron 风格任务调度、系统任务注册与执行。',code:'scheduler/ · api/routes/scheduler.py',issues:['任务失败与重试语义未在架构文档统一'],actions:['补调度状态机文档与失败重试契约测试']},
         {name:'游离云服务',layer:'l1',status:'p0',role:'阿里云反馈函数、bug-report worker、独立 auth_api。',code:'cloud/（1,363 行）· auth_api/（248 行）',issues:['不在 src/，不受主 CI 检查','依赖清单与主项目分离，易漂移'],actions:['归位 services/cloud-feedback、services/auth-api','每个服务独立 lint/test job']}
@@ -491,11 +493,11 @@ const ARCH = {
       name:'核心运行时',layer:'l3',status:'p0',
       role:'Agent 回合编排、推理循环、上下文、工具执行、提示词、身份与中断生命周期。',
       code:'core/_agent_runtime.py · core/_reasoning_runtime.py · prompt/ · agent/',
-      issues:['_agent_runtime.py 8,519 行','_reasoning_runtime.py 8,016 行','中断/取消分支散落在多个运行时文件'],
+      issues:['_agent_runtime.py 9,599 行','_reasoning_runtime.py 8,643 行','中断/取消分支散落在多个运行时文件'],
       actions:['先补 characterization tests，再按切缝 move-only 拆分','把中断/生命周期收敛为独立模块','单文件目标 ≤1,500 行'],
       children:[
-        {name:'Agent Runtime',layer:'l3',status:'p0',role:'初始化、会话上下文准备、chat / stream 入口、工具循环、持久化与回顾。',code:'core/_agent_runtime.py（8,519 行）',issues:['上帝模块：初始化、提示词、工具循环、压缩、回顾混在一起','chat_with_session_stream 与 _chat_with_tools_and_context 边界模糊'],actions:['拆 turn orchestration / tool dispatch / prompt assembly / persistence','为每个切缝补行为锁定测试']},
-        {name:'Reasoning Runtime',layer:'l3',status:'p0',role:'reason_stream、决策解析、工具阶段、最终回答、回滚与压缩触发。',code:'core/_reasoning_runtime.py（8,016 行）',issues:['_reason_stream_impl 单函数约 3,700 行','决策解析与工具执行耦合，难单测'],actions:['抽 DecisionLoop / ToolPhase / FinalAnswerPhase','决策解析改为纯函数并补表驱动测试']},
+        {name:'Agent Runtime',layer:'l3',status:'p0',role:'初始化、会话上下文准备、chat / stream 入口、工具循环、持久化与回顾。',code:'core/_agent_runtime.py（9,599 行）',issues:['上帝模块：初始化、提示词、工具循环、压缩、回顾混在一起','chat_with_session_stream 与 _chat_with_tools_and_context 边界模糊'],actions:['拆 turn orchestration / tool dispatch / prompt assembly / persistence','为每个切缝补行为锁定测试']},
+        {name:'Reasoning Runtime',layer:'l3',status:'p0',role:'reason_stream、决策解析、工具阶段、最终回答、回滚与压缩触发。',code:'core/_reasoning_runtime.py（8,643 行）',issues:['_reason_stream_impl 单函数约 3,700 行','决策解析与工具执行耦合，难单测'],actions:['抽 DecisionLoop / ToolPhase / FinalAnswerPhase','决策解析改为纯函数并补表驱动测试']},
         {name:'Context Runtime',layer:'l3',status:'p1',role:'上下文准备、token 估算、压缩、硬截断与恢复。',code:'core/_context_runtime.py（3,300 行）',issues:['压缩与恢复逻辑跨 runtime 多处调用'],actions:['收敛为 ContextManager 门面，补充压缩前后不变量测试']},
         {name:'Tool Runtime',layer:'l3',status:'p1',role:'工具执行、结果预算、并行/串行调度、错误归类。',code:'core/_tool_runtime.py（2,251 行）',issues:['工具结果截断与预算策略分散'],actions:['抽出 ResultBudgetPolicy，统一截断与日志']},
         {name:'Kitsune Loop',layer:'l3',status:'p2',role:'永不放弃循环：任务状态、停止钩子、失败分析与重试。',code:'agent/kitsune.py（293 行）',issues:['与 Reasoning Runtime 的重试边界需明确'],actions:['补循环状态机文档与边界测试']},
@@ -552,15 +554,15 @@ const ARCH = {
       name:'平台支撑',layer:'l7',status:'p1',
       role:'配置、存储、日志追踪、安全认证、自演进、打包与 CI。',
       code:'config.py · tracing/ · evolution/ · pyproject.toml · .github/workflows/',
-      issues:['mypy 仅 config/definitions/utils 真检查，llm 余 143 错','覆盖率 45.28%（tests/unit）且无 fail-under','requirements.txt 与 pyproject 双源'],
-      actions:['门禁先真起来','依赖单一事实源','安全扫描进 CI'],
+      issues:['mypy 仅 config/llm/tools.definitions/utils 真检查，其余包仍有存量豁免','requirements.txt 与 pyproject 双源'],
+      actions:['逐步扩大 mypy 真检查范围','依赖单一事实源','保持安全扫描门禁'],
       children:[
         {name:'Config / RuntimeEnv',layer:'l7',status:'p1',role:'配置加载、环境变量、可选模块与运行时协调。',code:'config.py（2,212 行）· runtime_env*.py · optional_modules.json',issues:['配置来源多，优先级需文档化'],actions:['补配置优先级表与示例校验']},
         {name:'存储 / 日志 / 追踪',layer:'l7',status:'p2',role:'SQLite、事件、trace、诊断日志。',code:'storage/ · logging/ · tracing/ · events.py',issues:['trace 字段与前端事件契约未集中定义'],actions:['建立事件 schema 与版本兼容测试']},
         {name:'安全与认证',layer:'l7',status:'p1',role:'权限策略、审计、API auth、OIDC 账号。',code:'agent/permission.py · agent/audit.py · api/auth.py · api/routes/account_oidc.py',issues:['权限判定与工具执行分散在两处'],actions:['统一 SecurityGate，补越权回归用例']},
         {name:'自演进',layer:'l7',status:'p2',role:'失败分析、turn review、self check、生成与安装。',code:'evolution/',issues:['演进产物缺少统一质量门禁'],actions:['演进生成物必须过 lint/test 才能安装']},
         {name:'打包与发布',layer:'l7',status:'p1',role:'pyproject / hatch / Docker / install.ps1 / release workflows。',code:'pyproject.toml · hatch_build.py · Dockerfile · install.ps1',issues:['requirements.txt 手工同步','可选 extra 冲突需人工记忆'],actions:['由 pyproject 生成 requirements 并校验','冲突写进文档与安装器提示']},
-        {name:'测试与 CI',layer:'l7',status:'p0',role:'713 个测试文件、7,973 个测试函数，L0–L5 分层与跨平台矩阵。',code:'tests/ · .github/workflows/ci.yml',issues:['mypy 分层覆盖 3 个包，其余豁免','覆盖率 45.28% 且无阈值','前端 vitest 未进 CI'],actions:['mypy 分层启用 + 覆盖率阈值','前端测试接入 CI']}
+        {name:'测试与 CI',layer:'l7',status:'p0',role:'713 个测试文件、7,973 个测试函数，L0–L5 分层与跨平台矩阵。',code:'tests/ · .github/workflows/ci.yml',issues:['mypy 真检查覆盖 4 个包，其余豁免','本地最新 17 个提交尚未经远程 CI','required checks 尚未核验'],actions:['逐步扩大 mypy 真检查范围','推送后确认当前 HEAD 远程 CI 全绿','由管理员配置并核验分支保护']}
       ]
     },
     {
@@ -616,7 +618,7 @@ const FLOWS = [
     meta:'adapter → gateway → 中断分类 → Agent → 回复/媒体',
     steps:[
       {t:'接收',d:'Webhook 或长连接收到平台消息。',c:'channels/adapters/*.py'},
-      {t:'路由与去重',d:'网关识别会话、命令与媒体。',c:'channels/gateway.py（6,440 行）',i:'网关单文件过大'},
+      {t:'路由与去重',d:'网关识别会话、命令与媒体。',c:'channels/gateway.py（7,294 行）',i:'网关单文件过大'},
       {t:'中断分类',d:'stop / skip / queue，决定抢占或排队。',c:'gateway InterruptPriority'},
       {t:'执行',d:'复用 Agent 运行时，按 IM 上下文注入。',c:'Agent.chat_with_session_stream'},
       {t:'回复格式化',d:'文本、卡片、图片、语音与分片。',c:'channels/adapters/'},
