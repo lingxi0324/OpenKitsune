@@ -189,13 +189,23 @@ def configure_playwright_driver() -> tuple[str, str] | None:
     if resolved is None:
         return None
 
-    from playwright._impl import _driver, _transport
+    from importlib import import_module
+    from importlib.util import find_spec
+
+    from playwright._impl import _driver
+
+    transport_name = (
+        "playwright._impl._transport"
+        if find_spec("playwright._impl._transport") is not None
+        else "playwright._impl.transport"
+    )
+    transport = import_module(transport_name)
 
     def compute() -> tuple[str, str]:
         return resolved
 
     _driver.compute_driver_executable = compute
-    _transport.compute_driver_executable = compute
+    transport.compute_driver_executable = compute
     return resolved
 
 
