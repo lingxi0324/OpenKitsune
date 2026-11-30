@@ -254,7 +254,7 @@ class FilesystemHandler:
                     params = merged
             except (json.JSONDecodeError, TypeError):
                 pass
-        elif tool_name == "write_file":
+        if tool_name == "write_file":
             return await self._write_file(params)
         elif tool_name == "read_file":
             return await self._read_file(params)

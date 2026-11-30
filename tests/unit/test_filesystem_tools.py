@@ -712,3 +712,19 @@ class TestPathAliasAndNonDictDefense:
         params = normalize_tool_input("write_file", {"raw_args": '"/tmp/x.py", "print(1)"'})
         assert params.get("path") == "/tmp/x.py"
         assert params.get("content") == "print(1)"
+
+
+class TestRawPayloadDispatch:
+    async def test_recovered_raw_payload_reaches_write_file(self, handler, tmp_path):
+        target = str(tmp_path / "recovered_raw.txt")
+        result = await handler.handle(
+            "write_file",
+            {"_raw": json.dumps({"path": target, "content": "recovered body"})},
+        )
+        assert "已写入" in result
+        assert (tmp_path / "recovered_raw.txt").read_text(encoding="utf-8") == "recovered body"
+
+    async def test_invalid_raw_payload_reaches_guided_error(self, handler):
+        result = await handler.handle("write_file", {"_raw": '{"path":'})
+        assert "工具参数不完整" in result
+        assert "max_tokens" in result
