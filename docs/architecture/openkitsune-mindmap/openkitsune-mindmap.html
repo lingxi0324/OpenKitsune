@@ -391,9 +391,9 @@
             <li>mypy 分层真检查：<code>config</code> / <code>llm</code> / <code>tools.definitions</code> / <code>utils</code> 已启用（含无类型函数体）；<code>llm</code> 存量 151 错已燃烧归零并纳入门禁，全量 872 文件 Success。</li>
             <li>CI 已加 <code>--cov-fail-under=45</code>、docs link check（冻结历史稿除外）、<code>ruff format --check src/ tests/ scripts/</code> 与前端 <code>vitest</code>；<code>ruff format</code> 统一 353 文件，vitest 349 条全绿（2 条账号开关断言已对齐“账户 UI 强制关闭”现状）。</li>
             <li><code>pip-audit</code>（0 漏洞）+ gitleaks 已进 CI；<code>shell=True</code> / <code>eval</code> 审查转 Phase 2。</li>
-            <li>远程闭环（2026-11-30 审计）：本地 <code>main</code> 领先 <code>origin/main</code> 17 个提交，最新整改尚未经远程 CI；<code>python_lint</code> / <code>unit_tests</code> / <code>python_test</code> / <code>security_audit</code> 的 required checks 需仓库管理员设置并核验。</li>
+            <li>远程闭环（2026-11-30）：本地整改已推送到 <code>origin/main</code>；当前 HEAD 的远程 CI 需跟踪至全绿，状态以 GitHub Actions 当前 <code>main</code> run 为准；<code>python_lint</code> / <code>unit_tests</code> / <code>python_test</code> / <code>security_audit</code> 的 required checks 需仓库管理员设置并核验。</li>
           </ul>
-          <div class="exit">状态：本地门禁已落地，阶段未闭环。待办：推送当前提交并确认远程 CI 全绿；完成分支保护设置与核验。</div>
+          <div class="exit">状态：本地门禁已落地，整改提交已推送，阶段未闭环。待办：确认当前 HEAD 远程 CI 全绿；完成分支保护设置与核验。</div>
         </article>
         <article class="phase" style="--c:var(--accent)">
           <h3>Phase 2 · 结构治理</h3>
@@ -562,7 +562,7 @@ const ARCH = {
         {name:'安全与认证',layer:'l7',status:'p1',role:'权限策略、审计、API auth、OIDC 账号。',code:'agent/permission.py · agent/audit.py · api/auth.py · api/routes/account_oidc.py',issues:['权限判定与工具执行分散在两处'],actions:['统一 SecurityGate，补越权回归用例']},
         {name:'自演进',layer:'l7',status:'p2',role:'失败分析、turn review、self check、生成与安装。',code:'evolution/',issues:['演进产物缺少统一质量门禁'],actions:['演进生成物必须过 lint/test 才能安装']},
         {name:'打包与发布',layer:'l7',status:'p1',role:'pyproject / hatch / Docker / install.ps1 / release workflows。',code:'pyproject.toml · hatch_build.py · Dockerfile · install.ps1',issues:['requirements.txt 手工同步','可选 extra 冲突需人工记忆'],actions:['由 pyproject 生成 requirements 并校验','冲突写进文档与安装器提示']},
-        {name:'测试与 CI',layer:'l7',status:'p0',role:'713 个测试文件、7,973 个测试函数，L0–L5 分层与跨平台矩阵。',code:'tests/ · .github/workflows/ci.yml',issues:['mypy 真检查覆盖 4 个包，其余豁免','本地最新 17 个提交尚未经远程 CI','required checks 尚未核验'],actions:['逐步扩大 mypy 真检查范围','推送后确认当前 HEAD 远程 CI 全绿','由管理员配置并核验分支保护']}
+        {name:'测试与 CI',layer:'l7',status:'p0',role:'713 个测试文件、7,973 个测试函数，L0–L5 分层与跨平台矩阵。',code:'tests/ · .github/workflows/ci.yml',issues:['mypy 真检查覆盖 4 个包，其余豁免','当前 main 远程 CI 尚需确认全绿','required checks 尚未核验'],actions:['逐步扩大 mypy 真检查范围','跟踪当前 HEAD 远程 CI 至全绿','由管理员配置并核验分支保护']}
       ]
     },
     {
