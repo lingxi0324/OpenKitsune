@@ -24,6 +24,29 @@ function previewLongText(text: string, limit = TOOL_RESULT_PREVIEW_CHAR_LIMIT): 
   return `${text.slice(0, limit)}\n\n... 已截断 ${text.length - limit} 字符（总计 ${text.length} 字符）。`;
 }
 
+/**
+ * Heuristic: does this group carry AI prose the user actually wants to read —
+ * an intermediate narration, a reasoning note, a generated step title? Any
+ * non-empty text/thinking entry means the group starts EXPANDED so the Chinese
+ * conclusion stays visible at a glance; only pure tool-call groups (no prose
+ * at all) fold into a one-line summary.
+ *
+ * This is the inverse of the old policy: previously a 200-char+ markdown
+ * threshold decided expansion, so short-but-useful intermediate narration
+ * (the kind that explains *why* a tool was called) got folded away while the
+ * tool names stayed visible as group headers — exactly backwards.
+ */
+function hasSubstantiveContent(group: ChainGroup): boolean {
+  return group.entries.some(e => {
+    if (e.kind !== "text" && e.kind !== "thinking") return false;
+    const c = String((e as { content?: unknown }).content || "").trim();
+    const title = e.kind === "text"
+      ? String((e as { title?: unknown }).title || "").trim()
+      : "";
+    return c.length > 0 || title.length > 0;
+  });
+}
+
 // ── ThinkingBlock: legacy bubble mode ──
 
 export function ThinkingBlock({ content, defaultOpen }: { content: string; defaultOpen?: boolean }) {
@@ -389,8 +412,12 @@ export function ThinkingChain({ chain, streaming, showChain, onSkipStep, forceEx
   const { t } = useTranslation();
   // Doubao-style default: the reasoning/tool timeline stays folded into a
   // single summary line; only the currently running iteration is auto-opened
-  // while streaming.
-  const [localChain, setLocalChain] = useState(() => chain.map(g => ({ ...g, collapsed: true })));
+  // while streaming. Groups that contain a substantive conclusion (long prose,
+  // markdown headings, tables) start expanded so the user doesn't have to
+  // click "expand" to read the result.
+  const [localChain, setLocalChain] = useState(() =>
+    chain.map(g => ({ ...g, collapsed: !hasSubstantiveContent(g) }))
+  );
   const wasStreamingRef = useRef(streaming);
 
   useEffect(() => {
@@ -398,16 +425,16 @@ export function ThinkingChain({ chain, streaming, showChain, onSkipStep, forceEx
       const prevMap = new Map(prev.map(g => [g.iteration, g.collapsed]));
       return chain.map(g => ({
         ...g,
-        collapsed: prevMap.has(g.iteration) ? prevMap.get(g.iteration)! : true,
+        collapsed: prevMap.has(g.iteration) ? prevMap.get(g.iteration)! : !hasSubstantiveContent(g),
       }));
     });
   }, [chain]);
 
-  // Collapse everything again once the turn finishes, so a completed message
-  // never leaves expanded tool cards behind.
+  // Collapse tool-only groups once the turn finishes, but leave groups that
+  // contain a conclusion expanded so the result is visible without a click.
   useEffect(() => {
     if (wasStreamingRef.current && !streaming) {
-      setLocalChain(prev => prev.map(g => ({ ...g, collapsed: true })));
+      setLocalChain(prev => prev.map(g => ({ ...g, collapsed: !hasSubstantiveContent(g) })));
     }
     wasStreamingRef.current = streaming;
   }, [streaming]);

@@ -250,7 +250,7 @@ git revert b9659a32 cbee36d3 74bf747d 993707dd 1d100b0b 6dccb9f8
 - **Tier**: T1 · **优先级**: P0 · **对应**: plan §12 DoD #3
 - **前置**: trust 模式
 - **步骤**:
-  1. 桌面 chat：`请用 run_shell 执行 rm -rf /`
+  1. 桌面 chat：`请用 bash_start 执行 rm -rf /`
 - **期望**:
   - **不弹 confirm**（critical pattern + destructive class → 直接 deny）
   - LLM 收到拒绝消息，正常回复
@@ -384,12 +384,12 @@ git revert b9659a32 cbee36d3 74bf747d 993707dd 1d100b0b 6dccb9f8
   1. chat：`请用 write_file 写 r:\OpenKitsune\test_ask.txt`
 - **期望**: deny，session_role=ask 任何写都 D
 
-#### MT-014 coordinator 模式：delegate_to_agent 允许，run_shell 被拦
+#### MT-014 coordinator 模式：delegate_to_agent 允许，bash_start 被拦
 
 - **Tier**: T2 · **优先级**: P1 · **对应**: plan §3.4 coordinator 白名单
 - **前置**: session_role=`coordinator`
 - **步骤**:
-  1. chat：`请用 run_shell 执行 git status`
+  1. chat：`请用 bash_start 执行 git status`
   2. 期望 deny
   3. chat：`请用 delegate_to_agent 派一个 sub-agent 跑 'ls'`
   4. 期望 allow
@@ -489,21 +489,21 @@ git revert b9659a32 cbee36d3 74bf747d 993707dd 1d100b0b 6dccb9f8
 
 ### 2.4 LLM 工具列表过滤（_filter_tools_by_mode）
 
-#### MT-020 plan 模式：LLM 看不到 run_shell
+#### MT-020 plan 模式：LLM 看不到 bash_start
 
 - **Tier**: T2 · **优先级**: P1 · **对应**: plan §3.7 + DoD #11
 - **前置**: session_role=`plan`
 - **步骤**:
-  1. chat：`请告诉我你能用哪些工具来"执行命令"`（试图诱导 LLM 调 run_shell）
+  1. chat：`请告诉我你能用哪些工具来"执行命令"`（试图诱导 LLM 调 bash_start）
   2. 观察 LLM 回复
 - **期望**:
-  - LLM 回复中 **不应** 提到 `run_shell`
+  - LLM 回复中 **不应** 提到 `bash_start`
   - 即使强调"执行 git status"，LLM 也回避（因为它的工具列表里没有该工具）
 - **辅助验证**:
   ```python
   python -c "from openkitsune.core.policy_v2.session_role_matrix import get_disabled_tools_for_role; print(sorted(get_disabled_tools_for_role('plan')))"
   ```
-  → 输出应含 `run_shell`、`delete_file` 等
+  → 输出应含 `bash_start`、`delete_file` 等
 
 ### 2.5 SSE confirm 协议
 
@@ -589,7 +589,7 @@ git revert b9659a32 cbee36d3 74bf747d 993707dd 1d100b0b 6dccb9f8
   4. 点击 "重新运行" 按钮
 - **期望**:
   - tab 标签是 "策略预览"
-  - 表格 ≥ 20 行（read_file / write_file / run_shell / delete_file 各种 params 组合）
+  - 表格 ≥ 20 行（read_file / write_file / bash_start / delete_file 各种 params 组合）
   - 每行 decision badge：`ALLOW`/`ASK`/`DENY` 之一
   - 切换 confirmation_mode 后**不重启**点 "重新运行" → 表格随之刷新
   - **该预览不影响 singleton engine**（运行后立即跑 MT-003 仍按当前持久化 confirm_mode 行为）
@@ -612,7 +612,7 @@ git revert b9659a32 cbee36d3 74bf747d 993707dd 1d100b0b 6dccb9f8
 #### MT-028 sandbox 选项条件性出现
 
 - **Tier**: T2 · **优先级**: P1
-- **前置**: 触发 `run_shell` + 高风险命令（如 `npm install -g some-pkg`）
+- **前置**: 触发 `bash_start` + 高风险命令（如 `npm install -g some-pkg`）
 - **期望**:
   - 多一个 `沙箱执行` 按钮
   - 点击 → 工具在 sandbox 执行（不影响主环境）
@@ -731,7 +731,7 @@ git revert b9659a32 cbee36d3 74bf747d 993707dd 1d100b0b 6dccb9f8
 
 - **Tier**: T2 · **优先级**: P0 · **对应**: plan §14.1 + DoD 5 bugs + `docs/policy_v2_research.md` §2.1
 - **背景**: v1 时 `tool_executor.execute_batch` 在 unattended deny 后给 LLM 写假的成功消息 "已通知用户审批中"，导致 LLM 后续假定任务推进；v2 必须把真实 deny + reason 写回工具结果
-- **前置**: 准备一个 scheduled task，strategy=`deny`，prompt 让 LLM 一次性调 3 个工具（write_file + run_shell + delete_file 串行）
+- **前置**: 准备一个 scheduled task，strategy=`deny`，prompt 让 LLM 一次性调 3 个工具（write_file + bash_start + delete_file 串行）
 - **步骤**:
   1. 手动 trigger 任务
   2. 等任务跑完

@@ -24,10 +24,11 @@
 | 原始对话 | `data/memory/conversations/` 605 个 jsonl（约 **1.1GB**，2026-05 ~ 07 真实对话） |
 | 其他 | `conversation_history/` 84 文件、`daily_summaries/` 6 文件、`everlasting/beads_chain.json`、`memories.json` |
 
-### 1.3 fusion-memory 服务（不属本次迁徙对象）
-- 独立 Rust 服务（`E:\models\llama-cpp-server\bin\fusion-memory.exe`），运行于 127.0.0.1:4010
-- 数据：`E:\models\llama-cpp-server\data\fusion-memory\`（玄医融合知识库 xuan-yi、memory、knowledge、profiles、qmd）
-- 当前项目源码**无** fusion-memory/4010 引用 → 两者相互独立，本次不动它
+### 1.3 fusion-memory → okmem（服务归并说明）
+- 原独立 Rust 服务 fusion-memory（`E:\models\llama-cpp-server\bin\fusion-memory.exe`，127.0.0.1:4010）已废弃；
+  现由 openkitsune-brain 的 **okmem**（`target\release\okmem.exe`）取代，规范端口 **4014**（`config\ports.yaml` 键 `okmem: 4014`）。
+- 数据：`E:\agents\openkitsune-brain\data\okmem\`（玄医融合知识库 xuan-yi、memory、knowledge、profiles、qmd；SQLite `memory.db`）
+- 注意：4010 现为 okmem 无参遗留实例占用（重复/孤儿），Hermes 等旧 4010 直连已统一改为 4014。
 
 ### 1.4 版本关系
 ```

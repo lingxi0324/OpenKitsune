@@ -141,8 +141,14 @@ if (Test-Path $StateFile) {
 # ---------- 5. 启动 Windows 原生服务 ----------
 if (-not $already) {
     Write-Host "  [..] 启动 openkitsune serve（Windows，端口 $Port，工作区：$WorkspaceLabel）..." -ForegroundColor Cyan
-    if (Test-Path $ServeLog) { Remove-Item $ServeLog -Force -ErrorAction SilentlyContinue }
-    if (Test-Path $ServeErr) { Remove-Item $ServeErr -Force -ErrorAction SilentlyContinue }
+    # 保留上一轮的 stdout/stderr 而不是直接删除：进程若在对话生成中途被强杀，
+    # serve_win.log 是唯一的现场；覆盖后只能依赖 logs/openkitsune.log 还原。
+    if (Test-Path $ServeLog) {
+        Move-Item -LiteralPath $ServeLog -Destination "$ServeLog.prev" -Force -ErrorAction SilentlyContinue
+    }
+    if (Test-Path $ServeErr) {
+        Move-Item -LiteralPath $ServeErr -Destination "$ServeErr.prev" -Force -ErrorAction SilentlyContinue
+    }
 
     # 工作区模式配置合并：服务以工作区目录为 cwd 启动时，pydantic 只读取
     # 工作区 .env（由 Setup Center 管理，仅含用户显式设置的键），项目根 .env 的

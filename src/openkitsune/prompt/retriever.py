@@ -30,21 +30,8 @@ def retrieve_memory(
     """
     parts: list[str] = []
 
-    # ── 世界状态叙事优先注入（确保排在最前面，不被 rerank 过滤）──
-    try:
-        import sys as _sys
-
-        _brain_root = r"E:\agents\openkitsune-brain"
-        if _brain_root not in _sys.path:
-            _sys.path.insert(0, _brain_root)
-        from okmem.world_model import get_world_state_cached
-
-        _db = r"E:\agents\openkitsune-brain\data\okmem\memory.db"
-        _world = get_world_state_cached(_db, user_input=query)
-        if _world and len(_world) > 50:
-            parts.append(_world)
-    except Exception:
-        pass
+    # 世界状态叙事已收敛到 Agent._prepare_session_context（「一源」），
+    # 此处不再直达 okmem 查询，避免与准备阶段重复注入同一份叙事。
 
     retrieval_engine = getattr(memory_manager, "retrieval_engine", None)
     if retrieval_engine and query and query.strip():

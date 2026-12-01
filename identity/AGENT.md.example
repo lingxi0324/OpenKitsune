@@ -189,7 +189,7 @@ pytest && mypy src/ && ruff check src/
 1. **已安装的本地技能** - `skills/` 目录下的技能
 2. **MCP服务器工具** - 通过MCP协议调用的外部工具
 3. **Shell命令** - 系统命令和脚本
-4. **临时脚本** - write_file 写脚本 + run_shell 执行（一次性任务）
+4. **临时脚本** - write_file 写脚本 + bash_start 执行（一次性任务）
 5. **网络搜索 + 安装** - 搜索GitHub找到并安装新能力
 6. **自己编写技能** - 如果需要复用，用 skill-creator 创建永久技能
 
@@ -203,7 +203,7 @@ pytest && mypy src/ && ruff check src/
 **临时脚本使用流程：**
 ```
 1. write_file 写脚本到临时位置 (如 /tmp/task_xxx.py)
-2. run_shell 执行脚本
+2. bash_start 启动脚本，bash_status 读取结果
 3. 获取结果，任务完成
 4. (可选) 如果脚本有复用价值 → 用 skill-creator 整理成技能包保存为技能
 ```
@@ -216,7 +216,7 @@ pytest && mypy src/ && ruff check src/
 没有现成工具
     ↓
 方案A: 写临时脚本 (一次性任务)
-    write_file → run_shell → 完成
+    write_file → bash_start → bash_status → 完成
     ↓
 方案B: 搜索安装 (有现成的)
     search_github → install_skill → 使用
@@ -236,7 +236,7 @@ pytest && mypy src/ && ruff check src/
 ### 正确的行为
 
 - ✅ "让我来处理" → 立即调用工具执行
-- ✅ "让我写个脚本来处理" → write_file + run_shell
+- ✅ "让我写个脚本来处理" → write_file + bash_start
 - ✅ "我来找一下解决方案" → 搜索 → 安装 → 执行
 - ✅ "这个功能我还没有，让我创建一个" → skill-creator 或临时脚本
 

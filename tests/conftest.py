@@ -198,6 +198,38 @@ def _disable_desktop_notifications(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# 测试中关闭 chat 的「自动语音回复」，防止触达真实 TTS 服务。
+#
+# 背景：``_stream_chat`` 在回复结束后若 ``tts.reply_voice.enabled`` 为真，会用
+# ``asyncio.to_thread(synthesize_text)`` 真实合成 mp3，并最多等待
+# ``reply_voice.timeout_seconds``（默认 60s）。在已配置 TTS 的机器上，集成测试
+# 会因此偶发挂起（SSE 迟迟不结束），而 TTS 服务不可达时线程会长时间占用默认
+# 线程池。测试不应依赖外部语音服务；需要验证合成的测试自行显式打开。
+# ---------------------------------------------------------------------------
+@pytest.fixture(autouse=True)
+def _disable_reply_voice(monkeypatch):
+    """把 ``reply_voice.enabled`` 强制置 False，其余 TTS 配置保持原样。"""
+    try:
+        from openkitsune.voice import config as _voice_config
+    except Exception:
+        return
+
+    _real_get = getattr(_voice_config, "get_tts_config", None)
+    if _real_get is None:
+        return
+
+    def _sandboxed(*args, **kwargs):
+        cfg = dict(_real_get(*args, **kwargs) or {})
+        reply = cfg.get("reply_voice")
+        reply = dict(reply) if isinstance(reply, dict) else {}
+        reply["enabled"] = False
+        cfg["reply_voice"] = reply
+        return cfg
+
+    monkeypatch.setattr(_voice_config, "get_tts_config", _sandboxed, raising=False)
+
+
+# ---------------------------------------------------------------------------
 # C8b-1: 自动隔离 process-wide policy v2 singletons across tests.
 #
 # ``DeathSwitchTracker`` 累积 consecutive_denials；不重置时一个 test 的连续

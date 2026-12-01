@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# pre-commit
+#
+# Fast local gate for the two failure modes that used to reach CI:
+#   1. ruff violations in staged Python files
+#   2. whitespace errors (trailing spaces, conflict markers, CRLF noise)
+#
+# Design notes:
+#   - Only staged Python files are checked, so the hook stays fast.
+#   - If ruff is not installed in the local environment, the lint step is
+#     skipped with a warning instead of blocking the commit. CI still runs
+#     `ruff check src/`, so the gate is never lost entirely.
+#   - Enable per clone with: git config core.hooksPath .githooks
+
+set -euo pipefail
+
+ROOT=$(git rev-parse --show-toplevel)
+cd "$ROOT"
+
+# Whitespace / conflict-marker check for the whole staged diff.
+if ! git diff --cached --quiet --; then
+  git diff --cached --check
+fi
+
+PY=""
+for candidate in "$ROOT/.venv/Scripts/python.exe" "$ROOT/.venv/bin/python"; do
+  if [ -x "$candidate" ]; then
+    PY="$candidate"
+    break
+  fi
+done
+if [ -z "$PY" ]; then
+  if command -v python >/dev/null 2>&1; then
+    PY=python
+  elif command -v python3 >/dev/null 2>&1; then
+    PY=python3
+  fi
+fi
+
+if [ -n "$PY" ] && "$PY" -m ruff --version >/dev/null 2>&1; then
+  while IFS= read -r -d '' file; do
+    "$PY" -m ruff check --force-exclude "$file"
+  done < <(git diff --cached --name-only --diff-filter=ACM -z -- '*.py')
+else
+  echo "pre-commit: ruff not available; skipping Python lint (CI still enforces it)." >&2
+fi

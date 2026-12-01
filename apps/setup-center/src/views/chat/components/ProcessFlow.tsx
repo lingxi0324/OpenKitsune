@@ -61,7 +61,7 @@ function normalizeStepLabel(label: string, running: boolean): string {
   if (!running) {
     text = text.replace(/^正在/, "");
     text = text.replace(/(\.\.\.|…)$/, "").trim();
-    // `调用 run_shell(command, description, timeout)` → `调用 run_shell`
+    // `调用 bash_start(command, description, timeout)` → `调用 bash_start`
     text = text.replace(/^(调用 [\w.-]+)\(.*\)$/, "$1");
   }
   return text || label;

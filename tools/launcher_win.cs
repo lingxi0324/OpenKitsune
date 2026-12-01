@@ -5,8 +5,8 @@
 //      彩色启动检查（[OK]/[WARN]/[FAIL]）→ 实时日志跟随（窗口常驻，Ctrl+C 或关闭窗口不影响后台 serve）
 //   3) exe 自身立即退出；PowerShell 窗口由 manage.ps1 持有
 // 编译（在 PowerShell 5.1 中，UTF-8 读取源码避免中文乱码）：
-//   $winCs = [IO.File]::ReadAllText("D:\ai\OpenKitsune-main\tools\launcher_win.cs", [Text.Encoding]::UTF8)
-//   Add-Type -TypeDefinition $winCs -OutputAssembly "D:\ai\OpenKitsune-main\OpenKitsunewinLauncher.exe" -OutputType WindowsApplication
+//   $winCs = [IO.File]::ReadAllText("E:\agents\OpenKitsune-main\tools\launcher_win.cs", [Text.Encoding]::UTF8)
+//   Add-Type -TypeDefinition $winCs -OutputAssembly "E:\agents\OpenKitsune-main\OpenKitsunewinLauncher.exe" -OutputType WindowsApplication
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -15,7 +15,7 @@ using System.Windows.Forms;
 public static class OpenKitsuneWinLauncher
 {
     // 硬编码常量：仓库迁移后必须同步修改并重新编译，否则启动器会去旧路径找 manage.ps1
-    private static readonly string ProjectRoot = @"D:\ai\OpenKitsune-main";
+    private static readonly string ProjectRoot = @"E:\agents\OpenKitsune-main";
     private static readonly string ManagePs1 = Path.Combine(ProjectRoot, "manage.ps1");
 
     [STAThread]

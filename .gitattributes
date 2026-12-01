@@ -1,0 +1,4 @@
+# Keep repository-shipped hooks and shell entrypoints LF so they run on
+# Windows (Git for Windows) and Unix without a CRLF shebang failure.
+.githooks/* text eol=lf
+*.sh text eol=lf

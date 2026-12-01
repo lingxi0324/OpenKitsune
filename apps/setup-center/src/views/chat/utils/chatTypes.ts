@@ -340,6 +340,9 @@ export type StreamContext = {
   isDelegating: boolean;
   pollingTimer: ReturnType<typeof setInterval> | null;
   _hadError: boolean;
+  /** Async task mode: backend task id and the poll-loop abort handle. */
+  asyncTaskId?: string | null;
+  asyncPollAbort?: AbortController | null;
   /**
    * The composer mode (agent/plan/ask) this turn was started with. Used to
    * decide whether a new submission while this turn is streaming can be

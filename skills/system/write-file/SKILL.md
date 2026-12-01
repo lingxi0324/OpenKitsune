@@ -45,5 +45,4 @@ category: File System
 ## Related Skills
 
 - `read-file`: 读取文件
-- `run-shell`: 执行脚本
 

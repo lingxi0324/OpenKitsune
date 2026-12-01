@@ -103,15 +103,14 @@ source venv/bin/activate  # Windows: venv\Scripts\activate
 
 # Install with development dependencies
 pip install -e ".[dev]"
-
-# Install pre-commit hooks (optional but recommended)
-pip install pre-commit
-pre-commit install
 ```
 
 ### Project-level git hooks (opt-in)
 
-The repository ships a small set of opt-in git hooks under `.githooks/`. The one currently included strips AI co-author trailers (such as `Co-authored-by: Cursor <cursoragent@cursor.com>`) that some AI coding tools auto-inject, so the git history attribution stays with the human contributor's `git config` rather than the assisting tool.
+The repository ships opt-in git hooks under `.githooks/`:
+
+- `prepare-commit-msg` strips AI co-author trailers (such as `Co-authored-by: Cursor <cursoragent@cursor.com>`) that some AI coding tools auto-inject, so attribution stays with the human contributor's `git config`.
+- `pre-commit` runs `ruff check` on staged Python files and `git diff --cached --check` before the commit is created. If ruff is missing locally, lint is skipped with a warning; CI still enforces it.
 
 To enable for this clone:
 

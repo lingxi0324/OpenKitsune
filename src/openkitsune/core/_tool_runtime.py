@@ -233,6 +233,7 @@ class ToolExecutor:
         "list_files",
         "search_files",
         "web_fetch",
+        "web_search",
         "get_time",
         "read_resource",
         "list_resources",
@@ -325,6 +326,31 @@ class ToolExecutor:
         if handler_name in self._handler_locks:
             return False
         return False
+
+    def _parallel_enabled(self, allow_interrupt_checks: bool) -> bool:
+        """判断本批工具是否允许并行执行。
+
+        - ``tool_max_parallel`` <= 1 → 始终串行；
+        - 未启用中断检查 → 允许并行；
+        - 已启用中断检查 → 需显式放开（``allow_parallel_tools_with_interrupt_checks``）
+          或启用白名单模式（只有并发安全的只读工具会被 ``_partition_tool_calls``
+          合批并行，其余工具仍逐条串行）。
+        """
+        if self._max_parallel <= 1:
+            return False
+        if not allow_interrupt_checks:
+            return True
+        if getattr(settings, "allow_parallel_tools_with_interrupt_checks", False):
+            return True
+        return bool(getattr(settings, "tool_parallel_whitelist_enabled", True))
+
+    def is_concurrency_safe(self, tool_name: str, tool_input: dict | None = None) -> bool:
+        """公开判定：工具是否属于并发安全白名单（或 handler 显式声明）。"""
+        return self._is_concurrency_safe(tool_name, tool_input or {})
+
+    def parallel_enabled(self, allow_interrupt_checks: bool = True) -> bool:
+        """公开判定：当前配置下是否允许工具并行。"""
+        return self._parallel_enabled(allow_interrupt_checks)
 
     def _partition_tool_calls(self, tool_calls: list[dict]) -> list[dict]:
         """将工具调用分区为并发安全批次和串行批次。
@@ -1319,8 +1345,11 @@ class ToolExecutor:
         执行一批工具调用，返回 tool_results。
 
         并行策略：
-        - 默认串行（max_parallel=1 或启用中断检查时）
-        - 当 max_parallel>1 时允许并行执行
+        - ``tool_max_parallel`` <= 1 → 始终串行
+        - 未启用中断检查 → 允许并行
+        - 启用中断检查 → 仅当 ``allow_parallel_tools_with_interrupt_checks`` 或
+          ``tool_parallel_whitelist_enabled`` 打开时并行；白名单模式下只有
+          并发安全（只读）工具合批并行，其余工具逐条串行
         - browser/desktop/mcp handler 默认互斥锁
 
         Args:
@@ -1339,13 +1368,9 @@ class ToolExecutor:
         if not tool_calls:
             return [], executed_tool_names, delivery_receipts
 
-        # 并行策略决策
-        allow_parallel_with_interrupts = bool(
-            getattr(settings, "allow_parallel_tools_with_interrupt_checks", False)
-        )
-        parallel_enabled = self._max_parallel > 1 and (
-            (not allow_interrupt_checks) or allow_parallel_with_interrupts
-        )
+        # 并行策略决策：白名单（只读并发安全工具）默认允许在中断检查开启时并行，
+        # 非白名单工具仍串行，保证副作用顺序与工具链连续性。
+        parallel_enabled = self.parallel_enabled(allow_interrupt_checks)
 
         session_id = state.session_id if state else None
 

@@ -440,6 +440,95 @@ async def test_real_reasoning_loop_replays_normal_turns_and_completed_retries(
     assert retry == [{"type": "text_delta", "content": "visible answer"}, {"type": "done"}]
 
 
+async def test_occupancy_baseline_uses_post_normalization_projection(tmp_path, monkeypatch):
+    """「归一」：占用基线必须基于真正发给 provider 的最终投影。
+
+    归一化会合并/搬移运行期上下文块（这里用「返回新列表」模拟），
+    基线必须重算在这份新列表上，而不是沿用归一化前的估算。
+    """
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from openkitsune.config import settings
+    from openkitsune.core._reasoning_runtime import Decision, DecisionType, ReasoningEngine
+    from openkitsune.core.agent_state import AgentState
+
+    monkeypatch.setattr(settings, "project_root", tmp_path)
+    monkeypatch.setattr("openkitsune.tools.handlers.plan.get_active_todo_prompt", lambda _: "")
+
+    normalized: list[dict] = []
+
+    def _normalize(messages, **_):
+        normalized.clear()
+        normalized.extend(messages)
+        # 模拟合并：多出一条归一化后的投影（内容不同 → 估算必须重算）。
+        normalized.append({"role": "user", "content": "merged runtime context"})
+        return list(normalized)
+
+    context = Mock()
+    context.estimate_tokens = lambda text: len(text) // 4
+    context.estimate_messages_tokens = (
+        lambda msgs: 111 if msgs == normalized else 999
+    )
+    context.estimate_tools_tokens.return_value = 0
+    context.get_max_context_tokens.return_value = 10000
+    context.compress_if_needed = AsyncMock(side_effect=lambda messages, **_: messages)
+    context.calculate_context_pressure.return_value = SimpleNamespace(
+        messages_tokens=0,
+        system_tokens=0,
+        tools_tokens=0,
+        trigger_tokens=0,
+        soft_limit=10000,
+        hard_limit=12000,
+        max_tokens=16000,
+    )
+    context.context_preparation_pending = False
+    context.normalize_turn_roles = _normalize
+
+    instance = ReasoningEngine(
+        brain=SimpleNamespace(
+            model="test", max_tokens=4096, get_current_endpoint_info=lambda: {}
+        ),
+        tool_executor=SimpleNamespace(),
+        context_manager=context,
+        response_handler=Mock(),
+        agent_state=AgentState(),
+    )
+    instance._save_react_trace = Mock()
+    instance._handle_final_answer = AsyncMock(return_value="ok")
+
+    async def respond(messages, **kwargs):
+        yield {
+            "type": "decision",
+            "decision": Decision(
+                type=DecisionType.FINAL_ANSWER,
+                text_content="ok",
+                assistant_content=[{"type": "text", "text": "ok"}],
+                thinking_content="",
+            ),
+        }
+
+    instance._reason_stream_iter = respond
+
+    events = [
+        event
+        async for event in instance.reason_stream(
+            [user("hi")],
+            tools=[],
+            conversation_id="conv-occupancy",
+            turn_id="t1",
+            system_prompt="system prompt",
+            base_system_prompt="system prompt",
+            mode="ask",
+            force_tool_retries=0,
+        )
+    ]
+
+    first_usage = next(e for e in events if e["type"] == "context_usage")
+    # 111 只可能来自归一化后的列表；归一化前的估算为 999。
+    assert first_usage["context_tokens"] == len("system prompt") // 4 + 111
+
+
 async def test_session_reset_uses_empty_history_and_restart_retains_identity(tmp_path):
     from openkitsune.sessions.manager import SessionManager
     from openkitsune.sessions.session import Session
@@ -612,4 +701,23 @@ async def test_pending_question_is_answered_instead_of_cancelled(tmp_path):
     assert result["tool_use_id"] == "q1"
     assert result["content"] == "D:/work"
     assert result["is_error"] is False
+    store.close()
+
+
+async def test_sync_change_detection_is_structural_not_json(tmp_path):
+    """「归一」：变更判定用结构相等 —— 键序不同不算变更，内容变更必须落盘。"""
+    store = await opened(tmp_path)
+    messages = await store.admit([user()], {}, "", "1")
+    baseline_revision = store.revision
+
+    # 同一内容、键序不同：不产生任何新 revision（旧实现会重写 baseline）。
+    reordered = [dict(reversed(list(m.items()))) for m in messages]
+    await store.sync(reordered)
+    assert store.revision == baseline_revision
+
+    # 真正的内容变更仍必须被识别。
+    messages[-1]["content"] = "changed"
+    await store.sync(messages)
+    assert store.revision == baseline_revision + 1
+    assert store.messages[-1]["content"] == "changed"
     store.close()

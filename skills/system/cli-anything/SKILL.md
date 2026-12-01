@@ -77,11 +77,11 @@ CLI-Anything 社区已支持 9+ 软件：
 需要控制桌面软件？
 ├─ 有 cli-anything CLI → cli_anything_run（首选）
 ├─ 无 CLI + Windows → desktop_* 工具（GUI 自动化）
-└─ 无 CLI + 非 Windows → run_shell 尝试命令行工具
+└─ 无 CLI + 非 Windows → bash_start 尝试命令行工具
 ```
 
 ## 相关技能
 
 - `desktop_click` / `desktop_type` — 无 CLI 时的降级 GUI 方案
-- `run_shell` — 直接执行命令行
+- `bash_start` — 直接执行命令行
 

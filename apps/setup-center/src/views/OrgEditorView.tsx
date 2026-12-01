@@ -4449,7 +4449,7 @@ export function OrgEditorView({
                       "文件/命令"，只要打开这个开关就给节点放行 write_file /
                       read_file / edit_file / list_directory，让需要交付文件
                       的角色可以把交付物落盘后走 file_attachments 提交。
-                      run_shell / 删除等高风险工具仍由"文件/命令"类目控制。 */}
+                      bash_start / 删除等高风险工具仍由"文件/命令"类目控制。 */}
                   <div className="border-t px-3 py-3" style={{ borderColor: "var(--line)" }}>
                     {(() => {
                       const checked = selectedNode.enable_file_tools !== false;

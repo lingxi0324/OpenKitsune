@@ -2229,6 +2229,14 @@ def serve(
 
         _version_str = get_version_string()
         logger.info(f"OpenKitsune {_version_str} starting...")
+        # 上一进程若在对话生成中途被强杀/重启，in-flight 标记会残留；
+        # 这里统一报警并归档，避免「回答被截半」只能靠日志猜。
+        try:
+            from .core.inflight_turn import report_stale_turns
+
+            report_stale_turns()
+        except Exception:
+            logger.debug("Failed to report stale in-flight turns", exc_info=True)
         try:
             from .runtime_env import log_runtime_environment_report
 
@@ -2570,6 +2578,7 @@ def serve(
                     console.print("[cyan]✓[/cyan] 服务已停止，准备重启...")
                 else:
                     console.print("[green]✓[/green] 服务已停止")
+                logger.info("OpenKitsune stopped (restart=%s)", is_restart)
 
     def signal_handler(signum, frame):
         """信号处理器，用于优雅关闭"""
@@ -2578,6 +2587,13 @@ def serve(
             shutdown_triggered = True
             # 信号触发的是真正的关闭，不是重启
             cfg._restart_requested = False
+            # 生命周期证据：graceful 关闭必须留痕，才能和「强杀/崩溃」区分开
+            # （强杀不会走到这里，下次启动会由 in-flight 标记报警）。
+            try:
+                _sig_name = signal.Signals(signum).name
+            except Exception:
+                _sig_name = str(signum)
+            logger.warning("Shutdown signal received: %s — graceful shutdown starting", _sig_name)
             console.print("\n[yellow]收到停止信号，正在优雅关闭...[/yellow]")
             # 使用 call_soon_threadsafe 确保线程安全
             try:

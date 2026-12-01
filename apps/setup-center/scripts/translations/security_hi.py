@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Hindi (hi) — security section translations. LANG/EXTRA consumed by generate_core_i18n.py."""
 LANG = "hi"
 EXTRA = {"security": {
@@ -54,7 +53,7 @@ EXTRA = {"security": {
   "read_file": "फ़ाइल पढ़ें",
   "write_file": "फ़ाइल लिखें",
   "delete_file": "फ़ाइल हटाएँ",
-  "run_shell": "Shell कमांड चलाएँ",
+  "bash_start": "Shell कमांड चलाएँ",
   "delegate_to_agent": "Agent को सौंपें",
   "switch_mode": "मोड बदलें"
  },

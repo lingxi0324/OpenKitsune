@@ -339,9 +339,15 @@ class ModelTranscript:
         return copy.deepcopy(self.messages)
 
     async def sync(self, messages: list[dict], *, reason: str = "history_transform") -> None:
-        if _json(messages) == _json(self.messages):
+        # 「归一」：变更判定统一用结构相等，不再对整段历史做 json.dumps 比较。
+        # 推理循环每轮迭代 + 每次工具往返都会调用 sync（2~3 次/轮），历史里的
+        # 工具结果动辄数百 KB，原来每次比较都要把两份消息列表各序列化一遍
+        # （实测 161 条 / 173 KB 时 7~9 ms/次）。dict/list/str 的 == 在 C 层
+        # 比较、零分配，实测快 200~300 倍；判定口径与 admit() 保持一致。
+        # 键序差异不再算作变更 —— 模型可见内容相同，不必重写基线。
+        if messages == self.messages:
             return
-        if _json(messages[: len(self.messages)]) == _json(self.messages):
+        if messages[: len(self.messages)] == self.messages:
             additions = messages[len(self.messages) :]
             await self._commit(
                 "append",

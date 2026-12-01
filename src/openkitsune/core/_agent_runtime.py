@@ -56,8 +56,8 @@ from openkitsune.agent.kitsune import KitsuneLoop, Task, TaskResult
 from openkitsune.agent.skill_manager import SkillManager
 from openkitsune.agent.user_profile import get_profile_manager
 
-# 推理编排（十法协同）；reasoning_coop 模块级仅依赖标准库，导入安全
-from ..agent.reasoning_coop import has_reasoning_marker
+# 推理编排（十法协同）+ 记忆侧证据：生产代码统一从 reasoning_evidence 门面导入
+from ..agent.reasoning_evidence import build_reasoning_injection_async, has_reasoning_marker
 from ..config import settings
 
 # 记忆系统
@@ -203,25 +203,30 @@ def _ensure_desktop():
 
 logger = logging.getLogger(__name__)
 
+# 非正常结束原因（单一事实源）：TaskMonitor / TaskResult 的成功标记必须与
+# reasoning_engine 的 exit_reason 对齐，否则 verify_incomplete 这类被守卫
+# 终止的轮次会在监控里显示 success=True，掩盖真实失败。
+_TASK_FAILURE_EXIT_REASONS = frozenset(
+    {
+        "ask_user",
+        "budget_exceeded",
+        "budget_paused",
+        "cancelled",
+        "illegal_state",
+        "loop_terminated",
+        "max_iterations",
+        "run_error",
+        "stream_error",
+        "stream_incomplete",
+        "user_cancelled",
+        "verify_incomplete",
+        "waiting_user",
+    }
+)
 
-def _maybe_build_reasoning_injection(text: str) -> str:
-    """Build the cooperative reasoning plan for a user turn, or "" when the
-    feature is off / the turn is not an analysis task.
-
-    Lives here (not in api.routes.chat) so IM / desktop / CLI entry points,
-    which never pass through the API SSE route, get the same code-driven
-    reasoning injection on the main chat path. Imported lazily to keep the
-    bootstrap cycle (core <-> agent) tight.
-    """
-    if not text or not text.strip():
-        return ""
-    try:
-        from ..agent.reasoning_coop import build_reasoning_injection
-
-        return build_reasoning_injection(text)
-    except Exception as exc:  # noqa: BLE001 - injection must never break chat
-        logger.debug("[Reasoning] build_reasoning_injection failed: %s", exc)
-        return ""
+# 对话轮次（chat/session finalize）里，把控制权交还用户是正常收尾，不算失败；
+# 其余失败原因（尤其 verify_incomplete）必须如实反映到 TaskMonitor / hooks。
+_CHAT_FAILURE_EXIT_REASONS = _TASK_FAILURE_EXIT_REASONS - {"ask_user", "waiting_user"}
 
 
 def _resolve_force_tool_policy(intent: Any) -> tuple[int | None, bool]:
@@ -1017,6 +1022,10 @@ class Agent:
         # are no longer reused across turns; only builder assets are cached.
         self._system_prompt_cache: dict[tuple, str] = {}
         self._system_prompt_cache_dirty = True
+        # 本轮唯一一次装配的 system prompt；由 _prepare_session_context 写入，
+        # 供推理循环复用。每轮开始时置空，避免跨轮串用。
+        self._prepared_system_prompt: str | None = None
+        self._prepared_prompt_session_id: str | None = None
 
         # Sub-agent call flag: set by orchestrator._call_agent()
         self._is_sub_agent_call = False
@@ -4809,6 +4818,185 @@ class Agent:
         logger.info("[KnowledgePriority] enabled for current turn")
         return True
 
+    _WORLD_STATE_MARKER = "【世界状态上下文】"
+    _HISTORY_MEMORY_MARKERS = (
+        "【相关历史记忆】",
+        "【当前世界实体图谱】",
+        "【记忆演化时间线】",
+    )
+    # 「归一」：关联记忆是本轮唯一的 okmem 召回入口，其正文上限即本轮的
+    # 记忆预算。此前只把 500 传给 okmem 的 budget_chars，而 okmem 的层上限
+    # 被 layer_budgets 锁定（1200/1200/4000/4000），实测输出 4007 字并
+    # 标记 over_budget —— 声明预算形同虚设，等于每轮白付约 2000 token。
+    _HISTORY_MEMORY_RECALL_CHARS = 1200
+
+    @staticmethod
+    def _okmem_paths() -> tuple[str, str]:
+        """okmem 数据根与 memory.db 路径（复用 provider 的单一解析口径）。
+
+        此前 API 路由按 ``OPENKITSUNE_OKMEM_HOME`` / ``DEFAULT_OKMEM_HOME`` 解析，
+        Agent 侧却硬编码 ``E:\\agents\\openkitsune-brain``：数据盘迁移后两条记忆
+        入口会读到不同的库。
+        """
+        from ..memory.okmem_provider import okmem_memory_db_path, resolve_okmem_home
+
+        return resolve_okmem_home(), okmem_memory_db_path()
+
+    @classmethod
+    def _read_world_state_snapshot(cls, message: str) -> str:
+        """同步读取 okmem 世界状态快照（供线程池调用，不可在事件循环直接跑）。"""
+        _, _db = cls._okmem_paths()
+        from okmem.world_model import get_world_state_cached
+
+        return get_world_state_cached(_db, user_input=message) or ""
+
+    @staticmethod
+    def _trim_recall_items(text: str, budget_chars: int) -> tuple[str, bool]:
+        """按行边界把 okmem 结论记忆裁剪到预算内。返回 (文本, 是否截断)。
+
+        okmem 的 ``budget_chars`` 在 layer_budgets 被配置时不会收缩层上限
+        （实测 500 → 4007 字），所以预算必须由消费端兜底执行，否则每轮都会
+        注入远超声明的历史记忆。
+        """
+        text = (text or "").strip()
+        if not text or budget_chars <= 0 or len(text) <= budget_chars:
+            return text, False
+        kept: list[str] = []
+        used = 0
+        for line in text.splitlines():
+            cost = len(line) + 1
+            if used + cost > budget_chars:
+                break
+            kept.append(line)
+            used += cost
+        return "\n".join(kept).rstrip(), True
+
+    @classmethod
+    def _read_history_memory_snapshot(cls, message: str) -> str:
+        """同步构建「相关记忆 + 实体图谱 + 时间线」（供线程池调用）。
+
+        三条 okmem 查询都是同步 SQLite 读取，必须在工作线程里执行；
+        内容格式与旧 API 层注入保持逐字一致（L3 原文截断、前 12 实体、前 6 节点）。
+        """
+        _, _db = cls._okmem_paths()
+        from okmem.agent import AgentMemory
+
+        _budget = cls._HISTORY_MEMORY_RECALL_CHARS
+        _recall = AgentMemory(db_path=_db).recall_for(message, budget_chars=_budget)
+        _recall_text = _recall.get("text", "")
+        # 只保留 L2 结论记忆，去掉 L3 原文窗口（原始对话记录价值不高）
+        if "[L3 原文窗口]" in _recall_text:
+            _recall_text = _recall_text.split("[L3 原文窗口]")[0].strip()
+        _recall_text, _trimmed = cls._trim_recall_items(_recall_text, _budget)
+
+        from okmem.world_model import build_entity_graph, build_timeline
+
+        _graph = build_entity_graph(_db, limit=30)
+        _ents = _graph.get("entities", {})
+        _graph_lines = [
+            f"  - {name}（{info.get('category', '')}，提及{info.get('mentions', 0)}次）"
+            for name, info in list(_ents.items())[:12]
+        ]
+
+        content = ""
+        if _recall_text and len(_recall_text) > 50:
+            content += f"【相关历史记忆】\n{_recall_text}\n"
+            if _trimmed:
+                content += (
+                    f"（已按本轮记忆预算 {_budget} 字截断；"
+                    "需要更早的细节时用 memory_read / search_memory 继续取）\n"
+                )
+            content += "\n"
+        if _graph_lines:
+            content += "【当前世界实体图谱】\n" + "\n".join(_graph_lines) + "\n\n"
+
+        _timeline = build_timeline(_db, days=30, limit=8)
+        if _timeline:
+            _tl_lines = [
+                f"  - {t.get('date', '?')}：{(t.get('summary', '') or '')[:80]}"
+                for t in _timeline[:6]
+            ]
+            content += (
+                "【记忆演化时间线】\n"
+                + "\n".join(_tl_lines)
+                + "\n\n（以上是记忆随时间演化的关键节点，系统在持续生长和积累。）"
+            )
+        return content
+
+    @staticmethod
+    def _inject_after_leading_system(messages: list[dict], msg: dict) -> None:
+        """把系统消息插到头部连续 system 块末尾。
+
+        API 路径头部为 [推理骨架]，世界状态插到 0 后变成 [世界状态, 推理骨架]，
+        关联记忆落在这两者之后，最终顺序与旧 API 层 ``insert(1)`` 的结果一致；
+        IM/CLI 路径没有推理骨架时等价于紧随世界状态。
+        """
+        index = 0
+        for i, m in enumerate(messages):
+            if isinstance(m, dict) and m.get("role") == "system":
+                index = i + 1
+            else:
+                break
+        messages.insert(index, msg)
+
+    async def _inject_turn_memory_context(
+        self,
+        messages: list[dict],
+        message: str,
+        *,
+        session_id: str = "",
+    ) -> None:
+        """「归一」：世界状态与关联记忆（记忆/图谱/时间线）的唯一注入入口。
+
+        - 幂等：messages 已带对应标记则跳过，避免调用方重复注入。
+        - 非阻塞：okmem 读取是同步 SQLite，全部放入线程池；两路快照并发获取。
+        - 顺序：世界状态在头部，关联记忆紧随头部 system 块之后。
+        """
+        _has_world = any(
+            isinstance(m.get("content"), str) and self._WORLD_STATE_MARKER in m["content"]
+            for m in messages
+        )
+        _has_history = any(
+            isinstance(m.get("content"), str)
+            and any(k in m["content"] for k in self._HISTORY_MEMORY_MARKERS)
+            for m in messages
+        )
+        if _has_world and _has_history:
+            return
+        try:
+            world = ""
+            history = ""
+            if _has_world:
+                history = await asyncio.to_thread(self._read_history_memory_snapshot, message)
+            elif _has_history:
+                world = await asyncio.to_thread(self._read_world_state_snapshot, message)
+            else:
+                world, history = await asyncio.gather(
+                    asyncio.to_thread(self._read_world_state_snapshot, message),
+                    asyncio.to_thread(self._read_history_memory_snapshot, message),
+                )
+            if world and len(world) > 50:
+                messages.insert(
+                    0,
+                    {"role": "system", "content": f"{self._WORLD_STATE_MARKER}\n{world}"},
+                )
+                logger.info(
+                    "[WorldState] injected once (session=%s, chars=%d)",
+                    session_id,
+                    len(world),
+                )
+            if history:
+                self._inject_after_leading_system(
+                    messages, {"role": "system", "content": history}
+                )
+                logger.info(
+                    "[HistoryMem] injected once (session=%s, chars=%d)",
+                    session_id,
+                    len(history),
+                )
+        except Exception as exc:
+            logger.debug("[TurnMemory] injection skipped: %s", exc)
+
     async def _prepare_session_context(
         self,
         message: str,
@@ -4825,6 +5013,9 @@ class Agent:
         # 准备阶段用规则式默认意图快速驱动，首 token 不再等意图 LLM 调用。
         # 同步路径（IM/gateway）保持原内联行为（parallel_intent=False）。
         parallel_intent: bool = False,
+        # 「合链」：本轮 system prompt 只装配一次。压缩与推理循环共用同一份，
+        # 因此 ask_user_reply 等本轮上下文必须在这里一并参与装配。
+        ask_user_reply: Any = None,
     ) -> tuple[list[dict], str, TaskMonitor, str, Any]:
         """
         会话流水线 - 共享准备阶段。
@@ -5823,6 +6014,11 @@ class Agent:
             attachments,
         )
 
+        # 「归一」：世界状态与关联记忆（记忆/图谱/时间线）全链路只在这里
+        # 注入一次（桌面/IM/CLI 共用）。旧实现分散在 API 路由 + 准备阶段，
+        # 同一份快照被重复召回、重复占用 token。
+        await self._inject_turn_memory_context(messages, message, session_id=session_id)
+
         # Build the turn-specific prompt before pressure calculation. Reusing
         # the startup FULL prompt here overstates lightweight turns.
         _channel = getattr(session, "channel", None) if session else None
@@ -5844,7 +6040,12 @@ class Agent:
             session=session,
             mode=mode,
             conversation_id=conversation_id,
+            ask_user_reply=ask_user_reply,
         )
+        # 「合链」：本轮唯一一次全量装配。压缩与推理循环都复用这份 prompt，
+        # 避免同一轮二次装配（含二次记忆召回）造成的重复开销。
+        self._prepared_system_prompt = compression_system_prompt
+        self._prepared_prompt_session_id = session_id
         logger.info(
             "[ChatTiming] stage=prompt_ready session=%s duration_ms=%.1f "
             "elapsed_ms=%.1f prompt_chars=%d",
@@ -6095,7 +6296,18 @@ class Agent:
                 logger.debug(f"[ChainSummary] Failed to build chain summary: {e}")
 
         # 2. TaskMonitor complete + retrospect
-        metrics = task_monitor.complete(success=True, response=response_text)
+        # 成功标记跟随 reasoning_engine 的 exit_reason：verify_incomplete 等
+        # 非正常退出不能再记 success=True（2026-11-30 22:35 会话即此形态：
+        # G9 已回滚、任务已判失败，监控却报 Task completed success=True）。
+        _exit_reason = str(
+            getattr(getattr(self, "reasoning_engine", None), "_last_exit_reason", "") or "normal"
+        )
+        _turn_success = bool(response_text) and _exit_reason not in _CHAT_FAILURE_EXIT_REASONS
+        metrics = task_monitor.complete(
+            success=_turn_success,
+            response=response_text,
+            error="" if _turn_success else f"exit_reason={_exit_reason}",
+        )
         if metrics.retrospect_needed:
             asyncio.create_task(self._do_task_retrospect_background(task_monitor, session_id))
             logger.info(f"[Session:{session_id}] Task retrospect scheduled (background)")
@@ -6170,7 +6382,7 @@ class Agent:
             # 及时结束 memory session，触发记忆提取
             try:
                 task_desc = (getattr(self, "_current_task_query", "") or "").strip()[:200]
-                self.memory_manager.end_session(task_desc, success=True)
+                self.memory_manager.end_session(task_desc, success=_turn_success)
                 logger.debug(f"[Session:{session_id}] memory_manager.end_session() called")
             except Exception as e:
                 logger.debug(f"[Session:{session_id}] memory end_session failed: {e}")
@@ -6179,8 +6391,9 @@ class Agent:
             session_id=session_id,
             conversation_id=getattr(self, "_current_conversation_id", None),
             response_text=response_text,
-            success=True,
-            status="completed",
+            success=_turn_success,
+            error="" if _turn_success else f"exit_reason={_exit_reason}",
+            status="completed" if _turn_success else "failed",
         )
 
         # 灵汐真身·收尾钩子：情感感知 → 关系记录 → 神识苏醒 → 条件写日记/心笺
@@ -6484,6 +6697,30 @@ class Agent:
                 )
                 return "✅ 好的，已停止当前任务。"
 
+            # 「合链」：同步路径同样先确定本轮 endpoint，再把本轮 prompt
+            # 只装配一次；否则准备阶段与推理阶段的 prompt 落在不同模型预算上。
+            self._prepared_system_prompt = None
+            self._prepared_prompt_session_id = None
+            _sync_policy = endpoint_policy or "prefer"
+            if endpoint_override:
+                self._apply_endpoint_override_for_turn(
+                    endpoint_override=endpoint_override,
+                    endpoint_policy=_sync_policy,
+                    session=session,
+                    conversation_id=conversation_id,
+                    session_id=session_id,
+                    reason=f"chat endpoint override: {endpoint_override}",
+                )
+            else:
+                self._apply_endpoint_override_for_turn(
+                    endpoint_override=None,
+                    endpoint_policy=_sync_policy,
+                    session=session,
+                    conversation_id=conversation_id,
+                    session_id=session_id,
+                    reason="chat endpoint auto",
+                )
+
             # === 共享准备 ===
             try:
                 (
@@ -6499,6 +6736,7 @@ class Agent:
                     session=session,
                     gateway=gateway,
                     conversation_id=conversation_id,
+                    ask_user_reply=ask_user_reply,
                 )
             except UserCancelledError:
                 logger.info(
@@ -6909,32 +7147,8 @@ class Agent:
 
         # v1.28 conversation concurrency (S1.3 + S1.4)：与 chat_with_session 同源，
 
-        # ── P0: 会话启动轻量 recall —— 注入短背景注记（100-200 token）──
-        # 不是全量世界状态灌注，而是告诉 LLM：上次聊到哪里、有什么没说完
-        print(f"[P0 DEBUG] chat_with_session_stream reached, message={message[:30]!r}", flush=True)
-        try:
-            import sys as _sys
-
-            _brain_root = r"E:\agents\openkitsune-brain"
-            if _brain_root not in _sys.path:
-                _sys.path.insert(0, _brain_root)
-            from okmem.world_model import get_world_state_cached
-
-            _db = r"E:\agents\openkitsune-brain\data\okmem\memory.db"
-            _world = get_world_state_cached(_db, user_input=message)
-            if _world and len(_world) > 50:
-                # 只取前 300 字符（约 100-150 token），作为轻量背景注记
-                _brief = _world[:300]
-                if len(_world) > 300:
-                    _brief += "..."
-                _ctx_msg = {
-                    "role": "system",
-                    "content": f"【会话上下文摘要】\n{_brief}",
-                }
-                session_messages.insert(0, _ctx_msg)
-                logger.info(f"[WorldState] P0 lightweight recall injected: {len(_brief)} chars")
-        except Exception as e:
-            logger.debug(f"[WorldState] P0 recall failed: {e}")
+        # 世界状态注入已收敛到 _prepare_session_context（「一源」）：
+        # 桌面/IM/CLI 共用同一入口，此处不再单独召回，避免重复灌注。
         # 显式 preempt/queue 协议替换旧的隐式共享 TaskState。详见
         # :meth:`_preempt_or_queue_prev_task`。
         _preempt_decision = await self._preempt_or_queue_prev_task(
@@ -7015,6 +7229,32 @@ class Agent:
                 gateway=gateway,
             )
 
+            # 「合链」：先确定本轮 endpoint，再只装配一次 system prompt。
+            # 否则准备阶段与循环阶段的 prompt 会落在不同模型预算上，无法安全复用。
+            self._prepared_system_prompt = None
+            _endpoint_override_for_engine = endpoint_override
+            if endpoint_override:
+                self._apply_endpoint_override_for_turn(
+                    endpoint_override=endpoint_override,
+                    endpoint_policy=endpoint_policy,
+                    session=session,
+                    conversation_id=conversation_id,
+                    session_id=session_id,
+                    reason=f"chat endpoint override: {endpoint_override}",
+                )
+                # Already applied before prompt construction; avoid re-applying
+                # the same override in ReasoningEngine for this Agent path.
+                _endpoint_override_for_engine = None
+            else:
+                self._apply_endpoint_override_for_turn(
+                    endpoint_override=None,
+                    endpoint_policy="prefer",
+                    session=session,
+                    conversation_id=conversation_id,
+                    session_id=session_id,
+                    reason="chat endpoint auto",
+                )
+
             def _queue_prepare_stage(stage: str) -> None:
                 _prepare_events.put_nowait({"type": "preparation_stage", "stage": stage})
 
@@ -7031,6 +7271,7 @@ class Agent:
                     progress_callback=_queue_prepare_stage,
                     # [2026-10-09 并行化] 流式路径：意图分析后台跑，首 token 不等 LLM 意图
                     parallel_intent=True,
+                    ask_user_reply=ask_user_reply,
                 )
             )
             try:
@@ -7098,46 +7339,25 @@ class Agent:
                 yield {"type": "done"}
                 return
 
-            # === 构建 System Prompt（与 _chat_with_tools_and_context 一致） ===
-            # Pre-compute _effective_tools so the catalog's deferred annotations
-            # are up-to-date before the system prompt is built.
-            _ = self._effective_tools
-
+            # === 复用准备阶段已装配的 System Prompt（「合链」） ===
+            # 本轮 prompt 已在 _prepare_session_context 全量装配一次；
+            # 压缩与推理共用同一份，避免二次装配与二次记忆召回。
             task_description = (getattr(self, "_current_task_query", "") or "").strip()
             if not task_description:
                 task_description = self._get_last_user_request(messages).strip()
 
-            _endpoint_override_for_engine = endpoint_override
-            if endpoint_override:
-                self._apply_endpoint_override_for_turn(
-                    endpoint_override=endpoint_override,
-                    endpoint_policy=endpoint_policy,
+            system_prompt = self._prepared_system_prompt
+            if not system_prompt:
+                # 兜底：准备阶段异常未产出 prompt 时，按原逻辑重建一次。
+                _ = self._effective_tools
+                system_prompt = await self._build_system_prompt_compiled(
+                    task_description=task_description,
+                    session_type=session_type,
                     session=session,
+                    mode=mode,
                     conversation_id=conversation_id,
-                    session_id=session_id,
-                    reason=f"chat endpoint override: {endpoint_override}",
+                    ask_user_reply=ask_user_reply,
                 )
-                # Already applied before prompt construction; avoid re-applying
-                # the same override in ReasoningEngine for this Agent path.
-                _endpoint_override_for_engine = None
-            else:
-                self._apply_endpoint_override_for_turn(
-                    endpoint_override=None,
-                    endpoint_policy="prefer",
-                    session=session,
-                    conversation_id=conversation_id,
-                    session_id=session_id,
-                    reason="chat endpoint auto",
-                )
-
-            system_prompt = await self._build_system_prompt_compiled(
-                task_description=task_description,
-                session_type=session_type,
-                session=session,
-                mode=mode,
-                conversation_id=conversation_id,
-                ask_user_reply=ask_user_reply,
-            )
 
             # 注入 TaskDefinition（活跃任务定义：当前轮意图优先，
             # 跨轮持久化值兜底 —— 对标 Hermes todo store 恢复机制）
@@ -8325,45 +8545,59 @@ class Agent:
             最终响应文本
         """
         # === 构建 System Prompt ===
-        task_description = self._get_last_user_request(messages).strip()
+        # 与准备阶段保持同一 task_description 口径（_current_task_query 优先）。
+        task_description = (getattr(self, "_current_task_query", "") or "").strip()
         if not task_description:
-            task_description = (getattr(self, "_current_task_query", "") or "").strip()
+            task_description = self._get_last_user_request(messages).strip()
 
         conversation_id = getattr(self, "_current_conversation_id", None) or getattr(
             self, "_current_session_id", None
         )
+        _reuse_prepared = (
+            use_session_prompt
+            and bool(self._prepared_system_prompt)
+            and bool(self._prepared_prompt_session_id)
+            and self._prepared_prompt_session_id
+            == getattr(self, "_current_session_id", None)
+        )
         _endpoint_override_for_engine = endpoint_override
-        if endpoint_override:
-            self._apply_endpoint_override_for_turn(
-                endpoint_override=endpoint_override,
-                endpoint_policy=endpoint_policy,
-                session=session or self._current_session,
-                conversation_id=conversation_id,
-                session_id=getattr(self, "_current_session_id", None),
-                reason=f"chat endpoint override: {endpoint_override}",
-            )
+        if _reuse_prepared:
+            # endpoint 已在 chat_with_session 前移应用；本轮不再切换，
+            # 保证复用的 prompt 与最终请求落在同一模型上。
             _endpoint_override_for_engine = None
+            system_prompt = self._prepared_system_prompt
         else:
-            self._apply_endpoint_override_for_turn(
-                endpoint_override=None,
-                endpoint_policy="prefer",
-                session=session or self._current_session,
-                conversation_id=conversation_id,
-                session_id=getattr(self, "_current_session_id", None),
-                reason="chat endpoint auto",
-            )
+            if endpoint_override:
+                self._apply_endpoint_override_for_turn(
+                    endpoint_override=endpoint_override,
+                    endpoint_policy=endpoint_policy,
+                    session=session or self._current_session,
+                    conversation_id=conversation_id,
+                    session_id=getattr(self, "_current_session_id", None),
+                    reason=f"chat endpoint override: {endpoint_override}",
+                )
+                _endpoint_override_for_engine = None
+            else:
+                self._apply_endpoint_override_for_turn(
+                    endpoint_override=None,
+                    endpoint_policy="prefer",
+                    session=session or self._current_session,
+                    conversation_id=conversation_id,
+                    session_id=getattr(self, "_current_session_id", None),
+                    reason="chat endpoint auto",
+                )
 
-        if use_session_prompt:
-            system_prompt = await self._build_system_prompt_compiled(
-                task_description=task_description,
-                session_type=session_type,
-                session=session or self._current_session,
-                mode=mode,
-                conversation_id=conversation_id,
-                ask_user_reply=ask_user_reply,
-            )
-        else:
-            system_prompt = self._context.system
+            if use_session_prompt:
+                system_prompt = await self._build_system_prompt_compiled(
+                    task_description=task_description,
+                    session_type=session_type,
+                    session=session or self._current_session,
+                    mode=mode,
+                    conversation_id=conversation_id,
+                    ask_user_reply=ask_user_reply,
+                )
+            else:
+                system_prompt = self._context.system
 
         # 注入 TaskDefinition（活跃任务定义：当前轮意图优先，
         # 跨轮持久化值兜底 —— 对标 Hermes todo store 恢复机制）
@@ -8437,9 +8671,8 @@ class Agent:
                 system_prompt += _cont_guidance
 
         # ── 推理预处理：问题类型打分 → 协同编排 → 注入（主对话路径） ──
-        # chat.py 的注入只覆盖 API SSE 流（经 session_messages 传入）；
-        # IM / 桌面 / CLI 等入口都走本方法。okmem 工作集（规则版十法，
-        # 通道 B）已由 memory 注入层提供，这里补编排骨架（通道 A）。
+        # 「归源」：计划 + okmem 证据统一由 agent.reasoning_evidence 提供，
+        # 与 API SSE 路径同一实现（证据读取在线程池执行，不阻塞事件循环）。
         # 若上游 system 消息已含推理标记（API 路径），跳过避免重复注入。
         _sys_messages = [
             str(m.get("content", ""))
@@ -8447,7 +8680,7 @@ class Agent:
             if isinstance(m, dict) and m.get("role") == "system"
         ]
         if not has_reasoning_marker(system_prompt, *_sys_messages):
-            _reasoning_inject = _maybe_build_reasoning_injection(task_description)
+            _reasoning_inject = await build_reasoning_injection_async(task_description)
             if _reasoning_inject:
                 system_prompt += "\n\n" + _reasoning_inject
                 logger.info(
@@ -9182,9 +9415,9 @@ class Agent:
                     f"\n\n## Developer: TaskDefinition\n{intent_result.task_definition}\n"
                 )
 
-            # ── 推理预处理（CLI 单任务路径，与主对话路径同逻辑） ──
+            # ── 推理预处理（CLI 单任务路径，与主对话路径同源） ──
             if not has_reasoning_marker(system_prompt):
-                _reasoning_inject = _maybe_build_reasoning_injection(task.description)
+                _reasoning_inject = await build_reasoning_injection_async(task.description)
                 if _reasoning_inject:
                     system_prompt += "\n\n" + _reasoning_inject
                     logger.info(
@@ -9214,22 +9447,7 @@ class Agent:
             )
 
             exit_reason = getattr(self.reasoning_engine, "_last_exit_reason", "normal") or "normal"
-            failure_reasons = {
-                "ask_user",
-                "budget_exceeded",
-                "budget_paused",
-                "cancelled",
-                "illegal_state",
-                "loop_terminated",
-                "max_iterations",
-                "run_error",
-                "stream_error",
-                "stream_incomplete",
-                "user_cancelled",
-                "verify_incomplete",
-                "waiting_user",
-            }
-            success = bool(response) and exit_reason not in failure_reasons
+            success = bool(response) and exit_reason not in _TASK_FAILURE_EXIT_REASONS
             iterations = len(getattr(self.reasoning_engine, "_last_react_trace", []) or [])
             duration = time.time() - start_time
             if success:

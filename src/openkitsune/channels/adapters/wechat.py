@@ -100,10 +100,15 @@ DEFAULT_CONFIG_TIMEOUT_MS = 10_000
 
 MAX_CONSECUTIVE_FAILURES = 3
 BACKOFF_DELAY_S = 30.0
+MAX_BACKOFF_DELAY_S = 600.0
 RETRY_DELAY_S = 2.0
 SESSION_PAUSE_DURATION_S = 3600  # 1 hour
 SESSION_EXPIRED_ERRCODE = -14
 CONTEXT_REJECTED_RETCODE = -2
+# iLink 对「服务端已失效的 get_updates_buf」返回 ret=-1（HTTP 200、errmsg 为空）。
+# 实测：同一 token 用空 buf 立即成功，用磁盘上 7 天前的旧 buf 必然 -1。
+# 旧实现把它当瞬时错误无限重试，导致重启后也永远 -1，并把日志刷满。
+SYNC_CURSOR_REJECTED_RET = -1
 CONTEXT_TOKEN_STALE_S = int(os.environ.get("WECHAT_CONTEXT_TOKEN_STALE_S", "1800"))
 
 # Permanent / non-retryable iLink Bot return codes. Re-trying these
@@ -592,6 +597,8 @@ class WeChatAdapter(ChannelAdapter):
 
         # 连续失败计数
         self._consecutive_failures: int = 0
+        # 本轮连续失败内已重置同步游标的次数（-1 只允许自愈一次，避免空转）
+        self._sync_reset_attempts: int = 0
 
         # 发送限流 (user_id → 上次发送时间戳)
         self._last_send_ts: dict[str, float] = {}
@@ -767,6 +774,32 @@ class WeChatAdapter(ChannelAdapter):
 
     # ==================== 长轮询 ====================
 
+    def _failure_backoff_s(self) -> float:
+        """连续失败时的退避时长：2s ×2 起步，越过阈值后指数放大，上限 600s。"""
+        n = max(self._consecutive_failures, 1)
+        if n < MAX_CONSECUTIVE_FAILURES:
+            return RETRY_DELAY_S
+        return min(
+            MAX_BACKOFF_DELAY_S,
+            BACKOFF_DELAY_S * (2 ** (n - MAX_CONSECUTIVE_FAILURES)),
+        )
+
+    def _log_poll_failure(self, resp: dict) -> None:
+        """按失败次数限频记录轮询错误：前 3 次 ERROR，之后只在 2 的幂次提醒。"""
+        n = self._consecutive_failures
+        if n > MAX_CONSECUTIVE_FAILURES and (n & (n - 1)) != 0:
+            return
+        msg = (
+            f"{self.channel_name}: getUpdates error "
+            f"ret={resp.get('ret')} errcode={resp.get('errcode')} "
+            f"errmsg={resp.get('errmsg', '')} "
+            f"({n} consecutive, backoff {self._failure_backoff_s():.0f}s)"
+        )
+        if n <= MAX_CONSECUTIVE_FAILURES:
+            logger.error(msg)
+        else:
+            logger.warning(msg)
+
     async def _poll_loop(self) -> None:
         logger.info(f"{self.channel_name}: poll loop started")
         while self._running:
@@ -790,27 +823,30 @@ class WeChatAdapter(ChannelAdapter):
                         self._consecutive_failures = 0
                         continue
 
+                    # 同步游标被服务端拒绝（ret=-1）：清空游标后立即重试一次。
+                    # 这条路径必须自愈，否则旧游标会跨重启一直卡死轮询。
+                    if (
+                        errcode == SYNC_CURSOR_REJECTED_RET
+                        and self._sync_reset_attempts < 1
+                    ):
+                        self._sync_reset_attempts += 1
+                        self._reset_sync_buf()
+                        continue
+
                     self._consecutive_failures += 1
-                    logger.error(
-                        f"{self.channel_name}: getUpdates error "
-                        f"ret={resp.get('ret')} errcode={resp.get('errcode')} "
-                        f"errmsg={resp.get('errmsg', '')} "
-                        f"({self._consecutive_failures}/{MAX_CONSECUTIVE_FAILURES})"
-                    )
-                    if self._consecutive_failures >= MAX_CONSECUTIVE_FAILURES:
-                        self._consecutive_failures = 0
-                        await asyncio.sleep(BACKOFF_DELAY_S)
-                    else:
-                        await asyncio.sleep(RETRY_DELAY_S)
+                    self._log_poll_failure(resp)
+                    await asyncio.sleep(self._failure_backoff_s())
                     continue
 
                 self._consecutive_failures = 0
+                self._sync_reset_attempts = 0
 
                 if resp.get("longpolling_timeout_ms"):
                     self._next_poll_timeout_ms = resp["longpolling_timeout_ms"]
 
                 new_buf = resp.get("get_updates_buf")
-                if new_buf:
+                if new_buf and new_buf != self._get_updates_buf:
+                    # 游标未推进时不重复写盘（长轮询每 35s 才回来一次，别做无用 IO）。
                     self._get_updates_buf = new_buf
                     self._save_sync_buf()
 
@@ -828,15 +864,18 @@ class WeChatAdapter(ChannelAdapter):
                 if not self._running:
                     break
                 self._consecutive_failures += 1
-                logger.exception(
-                    f"{self.channel_name}: poll loop error "
-                    f"({self._consecutive_failures}/{MAX_CONSECUTIVE_FAILURES})"
-                )
-                if self._consecutive_failures >= MAX_CONSECUTIVE_FAILURES:
-                    self._consecutive_failures = 0
-                    await asyncio.sleep(BACKOFF_DELAY_S)
-                else:
-                    await asyncio.sleep(RETRY_DELAY_S)
+                delay = self._failure_backoff_s()
+                if self._consecutive_failures <= MAX_CONSECUTIVE_FAILURES:
+                    logger.exception(
+                        f"{self.channel_name}: poll loop error "
+                        f"({self._consecutive_failures} consecutive, backoff {delay:.0f}s)"
+                    )
+                elif (self._consecutive_failures & (self._consecutive_failures - 1)) == 0:
+                    logger.warning(
+                        f"{self.channel_name}: poll loop error "
+                        f"({self._consecutive_failures} consecutive, backoff {delay:.0f}s)"
+                    )
+                await asyncio.sleep(delay)
 
         logger.info(f"{self.channel_name}: poll loop ended")
 
@@ -855,7 +894,19 @@ class WeChatAdapter(ChannelAdapter):
                 timeout=timeout_s,
             )
             resp.raise_for_status()
-            return resp.json()
+            text = (resp.text or "").strip()
+            if not text:
+                # 长轮询在无新消息时可能返回空响应体：按「本轮无更新」处理，
+                # 不要让它冒泡成 poll loop 的 ERROR + Traceback。
+                return {"ret": 0, "msgs": [], "get_updates_buf": self._get_updates_buf}
+            try:
+                return resp.json()
+            except ValueError:
+                logger.warning(
+                    f"{self.channel_name}: getUpdates returned non-JSON body "
+                    f"({len(text)} bytes), treated as no-op"
+                )
+                return {"ret": 0, "msgs": [], "get_updates_buf": self._get_updates_buf}
         except httpx.ReadTimeout:
             logger.debug(f"{self.channel_name}: getUpdates timeout (normal)")
             return {"ret": 0, "msgs": [], "get_updates_buf": self._get_updates_buf}
@@ -1824,6 +1875,24 @@ class WeChatAdapter(ChannelAdapter):
     def _context_tokens_path(self) -> Path:
         safe_id = self.bot_id.replace(":", "_").replace("/", "_")
         return self._sync_buf_dir / f"{safe_id}.context_tokens.json"
+
+    def _reset_sync_buf(self) -> None:
+        """丢弃被服务端拒绝的同步游标（内存 + 磁盘），下次 getUpdates 从头拉取。"""
+        had_cursor = bool(self._get_updates_buf)
+        self._get_updates_buf = ""
+        removed = False
+        try:
+            p = self._sync_buf_path()
+            if p.exists():
+                p.unlink()
+                removed = True
+        except Exception:
+            logger.debug(f"{self.channel_name}: failed to remove persisted sync buf")
+        logger.warning(
+            f"{self.channel_name}: server rejected get_updates_buf "
+            f"(ret={SYNC_CURSOR_REJECTED_RET}); cursor cleared "
+            f"(had_cursor={had_cursor}, removed_file={removed}), retrying from scratch"
+        )
 
     def _save_sync_buf(self) -> None:
         if not self._get_updates_buf:

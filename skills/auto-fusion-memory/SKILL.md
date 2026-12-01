@@ -1,18 +1,18 @@
 ---
 name: auto-fusion-memory
-description: 玄医融合记忆自动内化技能——每轮对话后自动提取、索引、结晶为长期知识；经本地 fusion-memory（lcs-fusion-memory 三速记忆引擎，127.0.0.1:4010）提供语义检索、记忆回溯、玄医知识统计与知识图谱。
+description: 玄医融合记忆自动内化技能——每轮对话后自动提取、索引、结晶为长期知识；经本地 okmem（三速记忆引擎，127.0.0.1:4014）提供语义检索、记忆回溯、玄医知识统计与知识图谱。
 category: 知识与效率
 ---
 
-# 🧠 Auto-Memory System (fusion-memory) — 自主记忆内化技能
+# 🧠 Auto-Memory System (okmem) — 自主记忆内化技能
 
 ## 概述
 
-这是一个自动记忆内化技能，会将每次对话中的重要信息**自动提取、索引、结晶为长期知识**，无需手动操作。后端为本地 Rust 引擎 **fusion-memory**（lcs-fusion-memory：QMD 量化记忆 + 混合检索 + 自动索引 watcher）。
+这是一个自动记忆内化技能，会将每次对话中的重要信息**自动提取、索引、结晶为长期知识**，无需手动操作。后端为本地 Rust 引擎 **okmem**（QMD 量化记忆 + 混合检索 + 自动索引 watcher；即原 fusion-memory 的演进实现）。
 
 ## 服务地址
 
-- **fusion-memory**（记忆引擎）: `http://127.0.0.1:4010`
+- **okmem**（记忆引擎）: `http://127.0.0.1:4014`
 - **Embedding**（向量模型）: `http://127.0.0.1:8120`（`POST /v1/embeddings`，维度 2560）
 
 ## API 端点一览（与 server.rs 路由实测一致，2026-10-10）
@@ -55,7 +55,7 @@ PowerShell 5.1 下直接 `curl -d` 或 `Invoke-RestMethod -Body (string)` 发送
    支持：stats / health / search / recall / list / ingest / extract / crystallize / digest / synthesis / maintenance。
 2. **Python 内联**：`json.dumps(payload, ensure_ascii=False).encode('utf-8')` + `urllib`，`Content-Type: application/json; charset=utf-8`。
 3. **PowerShell**：`Invoke-RestMethod -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($json)) -ContentType 'application/json'`。
-4. **curl.exe**：把 JSON 写入临时文件后 `curl.exe -X POST http://127.0.0.1:4010/<endpoint> --data-binary @body.json`。
+4. **curl.exe**：把 JSON 写入临时文件后 `curl.exe -X POST http://127.0.0.1:4014/<endpoint> --data-binary @body.json`。
 
 ## 自动内化流程（每轮对话后自动触发）
 
@@ -117,16 +117,35 @@ PowerShell 5.1 下直接 `curl -d` 或 `Invoke-RestMethod -Body (string)` 发送
 
 **无需任何操作**——此技能由后台自动调度。当你完成一次有意义的对话后，系统会自动：
 1. 从对话文本中提取结构化知识
-2. 写入 fusion-memory 向量库
+2. 写入 okmem 向量库
 3. 结晶为可检索的长期记忆
 4. 下次对话时自动检索相关历史
 
 ## 手动触发（可选）
 
 如果需要立即内化某段对话：
-- 调用 `run_shell` 发送 `POST /knowledge/extract` 并指定对话文本
-- 或调用 `run_shell` 发送 `POST /knowledge/crystallize`（参数 `{"content": "..."}`）立即结晶
+- 调用 `bash_start` 发送 `POST /knowledge/extract` 并指定对话文本
+- 或调用 `bash_start` 发送 `POST /knowledge/crystallize`（参数 `{"content": "..."}`）立即结晶
 - 需要向量化时先调 `POST http://127.0.0.1:8120/v1/embeddings` 获取 2560 维向量再写入 `/knowledge/ingest`
+
+## 命令行查询入口（agent / 脚本）
+
+供 agent 与脚本直接查询记忆的只读入口（仓库根目录下运行）：
+
+```
+python -m okmem.query --type <type> --limit <n> [--max-chars <n>]
+python -m okmem.query --type error --limit 100     # 最近 100 条错误/反思记忆
+python -m okmem.query --type all --limit 20        # 最近 20 条任意类型
+```
+
+- **type 语义映射**（与 okmem_provider 九格式一致）：
+  `fact / preference / rule` → semantic；`skill` → procedural；
+  `error` → reflective；`experience` → reflective + episodic；
+  `context` → working + session；`all` → 不过滤。
+- **输出**：UTF-8 JSON 数组（id / fmt / created_at / source / summary / content）。
+- **退出码**：`0` = 查询成功（含空结果 `[]`）；`1` = 存储不可达；`2` = 参数错误（未知 type 会列出合法值）。
+- **注意**：失败信息输出到 stderr 且退出码非零，**不要**再用 `|| echo "QUERY_FAIL"` 之类吞掉退出码，否则会把失败伪装成成功、引发无意义重试。
+- 数据来自 `E:\agents\openkitsune-brain\data\okmem\memory.db`（只读直连，不依赖 4014 服务在线）。
 
 ## 维护
 
@@ -144,7 +163,7 @@ PowerShell 5.1 下直接 `curl -d` 或 `Invoke-RestMethod -Body (string)` 发送
 
 ### 二进制与端口治理（运维要点）
 
-- **主运行二进制为 release**：`F:\llama-cpp-server\target\release\fusion-memory.exe`（由 start_services.ps1 启动，`--root F:\llama-cpp-server --port 4010 serve`）。
-- 端口唯一事实源：`config\ports.yaml`（键 `fusion-memory: 4010`）；watchdog / start_services.ps1 均从 ports.yaml 读取。不要手工用旧端口起实例，否则与定时任务/技能端口不一致。
-- 启动入口：`F:\llama-cpp-server\start_services.ps1 start`（fusion-memory 在 SERVICES 列表内，health 检查 /health）。
+- **主运行二进制为 release**：`E:\agents\openkitsune-brain\target\release\okmem.exe`（由 brain `start-menu.bat` / 宿主 `okmem_stack.py` 启动，`--root E:\agents\openkitsune-brain --port 4014 --data-dir data/okmem serve --no-watch`）。
+- 端口唯一事实源：`E:\agents\openkitsune-brain\config\ports.yaml`（键 `okmem: 4014`）。不要手工用旧端口（4010）起实例，否则与定时任务/技能端口不一致。
+- 启动入口：brain `start-menu.bat` 或宿主 `okmem_stack.py`（okmem 在服务栈内，health 检查 /health）。
 - PowerShell 5.1 下给 python.exe 传中文命令行参数会乱码（search/ingest 全部失效）；一律用脚本文件内嵌 UTF-8 文本或 fm-api.py。

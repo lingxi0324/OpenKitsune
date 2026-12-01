@@ -189,7 +189,7 @@ def convert_tool_calls_from_openai(tool_calls: list[dict]) -> list[ToolUseBlock]
                                     "1. 先用 write_file 写入开头部分（每次 content < 6000 字符）\n"
                                     "2. 再用 append_file 逐段追加后续内容（每次 content < 6000 字符），"
                                     "直到全文写完——这样每次工具参数都很小，不会被截断\n"
-                                    "3. 或使用 run_shell/run_powershell + 脚本生成大文件"
+                                    "3. 或使用 bash_start/run_powershell + 脚本生成大文件"
                                 )
                             }
                     else:
@@ -671,8 +671,8 @@ def _parse_glm(text: str) -> tuple[str, list[ToolUseBlock]]:
     """解析 <tool_call> 包裹的工具调用。
 
     支持两种内部格式:
-    1. GLM 原生:  <tool_call>run_shell<arg_key>cmd</arg_key><arg_value>ls</arg_value></tool_call>
-    2. Llama 风格: <tool_call><function=run_shell><parameter=cmd>ls</parameter></function></tool_call>
+    1. GLM 原生:  <tool_call>bash_start<arg_key>cmd</arg_key><arg_value>ls</arg_value></tool_call>
+    2. Llama 风格: <tool_call><function=bash_start><parameter=cmd>ls</parameter></function></tool_call>
 
     当 GLM 格式解析失败（内容以 '<' 开头而非工具名）时自动尝试 Llama 格式。
     """

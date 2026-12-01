@@ -102,6 +102,23 @@ def _default_okmem_home() -> str:
 
 DEFAULT_OKMEM_HOME = _default_okmem_home()
 
+
+def resolve_okmem_home() -> str:
+    """okmem 数据根的单一事实来源（环境变量优先），并确保其可被 import。
+
+    API 路由与 Agent 准备阶段都经由本函数取路径，避免迁移数据盘后
+    两侧各自解析、读到不同目录下的 memory.db。
+    """
+    home = _normalize_okmem_home(os.environ.get("OPENKITSUNE_OKMEM_HOME") or DEFAULT_OKMEM_HOME)
+    if home and home not in sys.path:
+        sys.path.insert(0, home)
+    return home
+
+
+def okmem_memory_db_path() -> str:
+    """okmem ``memory.db`` 绝对路径。"""
+    return str(Path(resolve_okmem_home()) / "data" / "okmem" / "memory.db")
+
 # 公共记忆类型 → okmem 九格式
 _OKMEM_FMT_BY_TYPE = {
     "fact": "semantic",
@@ -1021,27 +1038,8 @@ class OkmemProvider:
                 file=_sysdbg.stderr,
             )
 
-        # ── 模块C：世界状态叙事注入（每轮对话自动注入，含10种逻辑推演+缓存）──
-        try:
-            import sys as _sys
-
-            _brain_root = str(self.home)
-            if _brain_root and _brain_root not in _sys.path:
-                _sys.path.insert(0, _brain_root)
-            from okmem.world_model import get_world_state_cached
-
-            db_path = str(self.okmem_db)
-            if db_path:
-                world = get_world_state_cached(db_path, user_input=query)
-                if world:
-                    add(world)
-        except Exception as e:
-            import sys as _sysdbg
-
-            print(
-                f"[okmem] provider world_state inject failed: {type(e).__name__}: {e}",
-                file=_sysdbg.stderr,
-            )
+        # 世界状态注入已收敛到 Agent._prepare_session_context（「一源」）。
+        # provider 不再重复注入，避免与准备阶段各存一份同一快照。
 
         # ── 推理预处理：根据问题类型自动匹配推理方法，代码驱动（五行协同版）──
         try:
@@ -1091,16 +1089,15 @@ class OkmemProvider:
                 file=_sysdbg.stderr,
             )
 
-        # ── 记忆三重校验：因果链追溯 + 矛盾检测核对 + 关系图谱关联 ──
+        # ── 记忆三重校验：因果链追溯 + 矛盾检测核对 ──
         # 落实"检索后处理流程"：不让记忆散点直接进回复，先做一致性校验。
         # 收敛（中宫裁决）由上方 run_cooperative_reasoning 的 light 档承担。
+        # 「归一」：关系图谱不再在此注入 —— 本轮唯一记忆入口
+        # （Agent._inject_turn_memory_context）已注入 top-12 实体图谱，
+        # 此处再建一次图（同一 build_entity_graph 查询）只会重复占用 token。
         try:
             if db_path:
-                from okmem.world_model import (
-                    analyze_causal_chain,
-                    build_entity_graph,
-                    detect_contradictions,
-                )
+                from okmem.world_model import analyze_causal_chain, detect_contradictions
 
                 _verify_lines: list[str] = []
                 _causal = analyze_causal_chain(db_path, limit=3)
@@ -1111,21 +1108,6 @@ class OkmemProvider:
                     _verify_lines.append("矛盾：" + "；".join(str(r)[:60] for r in _contra[:3]))
                 else:
                     _verify_lines.append("矛盾：未发现新旧记忆冲突")
-                _graph = build_entity_graph(db_path, limit=30)
-                _ents = _graph.get("entities", {}) if isinstance(_graph, dict) else {}
-                if _ents:
-                    _top = sorted(
-                        _ents.items(),
-                        key=lambda kv: kv[1].get("mentions", 0) if isinstance(kv[1], dict) else 0,
-                        reverse=True,
-                    )[:4]
-                    _verify_lines.append(
-                        "关系图谱："
-                        + "、".join(
-                            f"{name}(提及{info.get('mentions', 0) if isinstance(info, dict) else '?'}次)"
-                            for name, info in _top
-                        )
-                    )
                 if _verify_lines:
                     add("【记忆三重校验】\n- " + "\n- ".join(_verify_lines))
         except Exception as e:
@@ -1187,29 +1169,11 @@ class OkmemProvider:
 
         ms = self._ensure_okmem()
         if ms is not None and query:
-            try:
-                with self._lock:
-                    working_set = ms.assemble(query)
-                text = str(working_set.get("text") or "").strip()
-                if text:
-                    limit = max(120, budget - used - 120)
-                    page = _page_text(text, 0, limit)
-                    if add("【okmem 工作集】\n" + page) and len(page) < len(text):
-                        add(
-                            f"[okmem 工作集未完全加载：{len(page)}/{len(text)} 字，"
-                            "可调用 okmem_progress 或 memory_read 继续]"
-                        )
-                        manifest.append(
-                            {
-                                "memory_id": "okmem:workset",
-                                "loaded_offset": len(page),
-                                "total": len(text),
-                                "next_token": "",
-                                "reason": "workset_budget",
-                            }
-                        )
-            except Exception as exc:  # noqa: BLE001
-                logger.debug("[Okmem] assemble failed: %s", exc)
+            # 「归一」：okmem 工作集（L0/L1/L2 结论记忆）已由本轮唯一记忆入口
+            # Agent._inject_turn_memory_context（recall_for）注入消息，且带明确
+            # 预算与截断标记。此前这里再用 ms.assemble(query) 组装一次同样的
+            # 工作集塞进 system prompt，等于同一轮两次 SQLite 组装 + 两份重叠
+            # 文本（实测 9 条记忆 id 重复）。此处不再重复组装。
 
             signal = detect_emotion_signal(query)
             if signal["confidence"] >= 0.5:
@@ -2274,34 +2238,8 @@ class OkmemRetrievalSource:
         seen_ids: set[str] = set()
         items: list[dict[str, Any]] = []
 
-        # ── 世界状态叙事注入（每轮对话自动注入，含10种逻辑推演+缓存）──
-        try:
-            import sys as _sys
-
-            _brain_root = str(getattr(self.provider, "home", ""))
-            if _brain_root and _brain_root not in _sys.path:
-                _sys.path.insert(0, _brain_root)
-            from okmem.world_model import get_world_state_cached
-
-            db_path = str(getattr(self.provider, "okmem_db", ""))
-            if db_path:
-                world = get_world_state_cached(db_path, user_input=query)
-                if world and len(world) > 50:
-                    items.append(
-                        {
-                            "id": "world_state:injected",
-                            "content": world,
-                            "relevance": 1.0,
-                            "metadata": {"type": "world_state", "injected": True},
-                        }
-                    )
-                    seen_ids.add("world_state:injected")
-        except Exception as e:
-            import sys as _sysdbg
-
-            print(
-                f"[okmem] world_state inject failed: {type(e).__name__}: {e}", file=_sysdbg.stderr
-            )
+        # 世界状态叙事已收敛到 Agent._prepare_session_context（「一源」），
+        # retrieval provider 不再重复注入，避免同一轮出现多份相同叙事。
 
         # Primary: hybrid search over memory.db + knowledge base
         records = await self.provider.search(query, limit=limit)

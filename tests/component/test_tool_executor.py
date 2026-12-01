@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -220,3 +221,90 @@ async def test_tool_hard_timeout_marks_tool_result_as_error():
     assert executed == []
     assert tool_results[0]["is_error"] is True
     assert "工具执行被中断" in tool_results[0]["content"]
+
+
+async def _run_with_peak_tracking(registry, tool_names: list[str]) -> int:
+    """执行一批工具调用并返回观测到的最大并发数。"""
+    active = 0
+    peak = 0
+
+    async def _run(tool_name, _params):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        await asyncio.sleep(0.05)
+        active -= 1
+        return f"Result of {tool_name}"
+
+    registry.execute_by_tool = AsyncMock(side_effect=_run)
+    executor = ToolExecutor(handler_registry=registry, max_parallel=4)
+    _allow_policy(executor)
+    _, executed, _ = await executor.execute_batch(
+        [{"id": f"id{i}", "name": name, "input": {}} for i, name in enumerate(tool_names)],
+        allow_interrupt_checks=True,
+    )
+    assert executed == tool_names
+    return peak
+
+
+@pytest.fixture
+def whitelist_settings(monkeypatch):
+    """白名单模式：中断检查开启，但不放开全部工具的并行。"""
+    from openkitsune.core import _tool_runtime as tool_runtime_mod
+
+    monkeypatch.setattr(
+        tool_runtime_mod,
+        "settings",
+        SimpleNamespace(
+            allow_parallel_tools_with_interrupt_checks=False,
+            tool_parallel_whitelist_enabled=True,
+        ),
+    )
+
+
+async def test_parallel_whitelist_runs_readonly_tools_concurrently(whitelist_settings):
+    registry = _make_registry("read_file")
+    registry.check_concurrency_safe = MagicMock(return_value=None)
+
+    peak = await _run_with_peak_tracking(registry, ["read_file", "read_file", "read_file"])
+
+    assert peak > 1
+
+
+async def test_parallel_whitelist_keeps_side_effect_tools_serial(whitelist_settings):
+    registry = _make_registry("write_file")
+    registry.check_concurrency_safe = MagicMock(return_value=None)
+
+    peak = await _run_with_peak_tracking(registry, ["write_file", "write_file", "write_file"])
+
+    assert peak == 1
+
+
+async def test_parallel_disabled_when_max_parallel_is_one(whitelist_settings):
+    registry = _make_registry("read_file")
+    registry.check_concurrency_safe = MagicMock(return_value=None)
+
+    active = 0
+    peak = 0
+
+    async def _run(_tool_name, _params):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        await asyncio.sleep(0.02)
+        active -= 1
+        return "ok"
+
+    registry.execute_by_tool = AsyncMock(side_effect=_run)
+    executor = ToolExecutor(handler_registry=registry, max_parallel=1)
+    _allow_policy(executor)
+
+    await executor.execute_batch(
+        [
+            {"id": "a", "name": "read_file", "input": {}},
+            {"id": "b", "name": "read_file", "input": {}},
+        ],
+        allow_interrupt_checks=True,
+    )
+
+    assert peak == 1

@@ -214,7 +214,7 @@ IM 通道页面用于查看和管理所有已配置的即时通讯通道。
 
 | 分类 | 技能示例 |
 |------|---------|
-| 文件操作 | run-shell, read-file, write-file, list-directory |
+| 文件操作 | read-file, write-file, list-directory（脚本执行使用 bash_start 工具） |
 | 浏览器自动化 | browser-task, browser-navigate, browser-click, browser-screenshot |
 | 桌面自动化 | desktop-click, desktop-type, desktop-screenshot, desktop-hotkey |
 | 文档处理 | docx, pdf, pptx, xlsx |

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Russian (ru) — security section translations. LANG/EXTRA consumed by generate_core_i18n.py."""
 LANG = "ru"
 EXTRA = {"security": {
@@ -54,7 +53,7 @@ EXTRA = {"security": {
   "read_file": "Читать файл",
   "write_file": "Записать файл",
   "delete_file": "Удалить файл",
-  "run_shell": "Выполнить команду Shell",
+  "bash_start": "Выполнить команду Shell",
   "delegate_to_agent": "Делегировать агенту",
   "switch_mode": "Сменить режим"
  },

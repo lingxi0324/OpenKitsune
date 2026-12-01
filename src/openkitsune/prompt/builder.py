@@ -2119,26 +2119,8 @@ def _build_memory_section(
     # priority 数字越小越先被剔除（总预算不足时优先丢弃）
     layers: list[tuple[int, str]] = []
 
-    # Layer -1: 世界状态叙事（okmem 世界模型，最高优先级，永不裁剪）
-    try:
-        import sys as _sys
-
-        _brain_root = r"E:\agents\openkitsune-brain"
-        if _brain_root not in _sys.path:
-            _sys.path.insert(0, _brain_root)
-        from okmem.world_model import get_world_state_cached
-
-        _db = r"E:\agents\openkitsune-brain\data\okmem\memory.db"
-        _world = get_world_state_cached(_db, user_input=task_description)
-        if _world and len(_world) > 50:
-            layers.append((-100, _world))  # priority=-100，永不被裁剪
-            import sys as _dbg
-
-            print(f"[builder] world_state injected: {len(_world)} chars", file=_dbg.stderr)
-    except Exception as e:
-        import sys as _dbg
-
-        print(f"[builder] world_state inject failed: {type(e).__name__}: {e}", file=_dbg.stderr)
+    # Layer -1: 世界状态叙事已收敛到 Agent._prepare_session_context（「一源」），
+    # 此处不再直达 okmem 查询注入，避免同一轮重复召回与重复占用 token。
 
     # Layer 0: 记忆系统自描述（compact 版 ~200 token，完整版 ~600 token）
     guide_text = _MEMORY_SYSTEM_GUIDE_COMPACT if use_compact_guide else _MEMORY_SYSTEM_GUIDE
@@ -2211,22 +2193,8 @@ def _build_memory_section(
 
     _result = _join_memory_layers(layers)
 
-    # 世界状态叙事硬编码在最前面（不走裁剪，确保一定注入）
-    try:
-        import sys as _sys
-
-        _brain_root = r"E:\agents\openkitsune-brain"
-        if _brain_root not in _sys.path:
-            _sys.path.insert(0, _brain_root)
-        from okmem.world_model import get_world_state_cached
-
-        _db = r"E:\agents\openkitsune-brain\data\okmem\memory.db"
-        _world = get_world_state_cached(_db, user_input=task_description)
-        if _world and len(_world) > 50:
-            return f"{_world}\n\n{_result}"
-    except Exception:
-        pass
-
+    # 世界状态注入已收敛到 Agent._prepare_session_context（「一源」）。
+    # 此处不再直达 okmem 查询并前置，避免与准备阶段重复注入同一份叙事。
     return _result
 
 

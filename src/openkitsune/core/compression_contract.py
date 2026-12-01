@@ -51,12 +51,16 @@ async def gather_summaries(coroutines):
 def transactional_compression(method):
     @wraps(method)
     async def wrapped(self, messages, **kwargs):
-        source = copy.deepcopy(messages)
-        attempt = CompressionAttempt(kwargs.get("conversation_id"), content_digest(source))
+        # 「理气」：源引用即调用方原始列表 —— 被包装方法只会收到独立深拷贝，
+        # 不会回写它。整段历史的内容摘要（canonical JSON + sha256）、token
+        # 估算与对比全部推迟到「确实发生压缩」的分支，避免推理循环每一轮都
+        # 为可能不发生的压缩付一次 O(n) 序列化成本。
+        source = messages
+        attempt = CompressionAttempt(kwargs.get("conversation_id"), "")
         token = compression_attempt.set(attempt)
         status = "failed"
-        tokens_before = self.estimate_messages_tokens(source)
-        tokens_after = tokens_before
+        tokens_before: int | None = None
+        tokens_after: int | None = None
         summary_key = kwargs.get("conversation_id") or "__default__"
         old_summary = self._previous_summaries.get(summary_key)
         adopted = False
@@ -70,12 +74,17 @@ def transactional_compression(method):
             candidate = await method(self, copy.deepcopy(source), **kwargs)
             if transcript is not None:
                 candidate = transcript.retain_context(candidate)
+            # 预算安全网：无论是否发生压缩，最终投影都要通过校验。
             self.validate_projection(candidate, **kwargs)
-            tokens_after = self.estimate_messages_tokens(candidate)
-            if candidate != source and tokens_after >= tokens_before:
-                raise CompressionError("Compression did not reduce the complete projection")
-            status = attempt.quality if candidate != source else "unchanged"
-            if transcript is not None and candidate != source:
+            changed = candidate != source
+            if changed:
+                attempt.source_digest = content_digest(source)
+                tokens_before = self.estimate_messages_tokens(source)
+                tokens_after = self.estimate_messages_tokens(candidate)
+                if tokens_after >= tokens_before:
+                    raise CompressionError("Compression did not reduce the complete projection")
+            status = attempt.quality if changed else "unchanged"
+            if transcript is not None and changed:
                 transcript.pending_compaction = {
                     "source_digest": attempt.source_digest,
                     "quality": status,
@@ -98,7 +107,7 @@ def transactional_compression(method):
                     "[Compress] Source also exceeds budget after failed compression; "
                     "degrading projection instead of failing the turn"
                 )
-                source = self.degrade_projection(source, **kwargs)
+                source = self.degrade_projection(copy.deepcopy(source), **kwargs)
             status = "retained_after_failure"
             return source
         except BaseException as exc:
@@ -126,8 +135,8 @@ def transactional_compression(method):
                 attempt.tokens,
                 attempt.endpoint,
                 (time.monotonic() - attempt.started) * 1000,
-                tokens_before,
-                tokens_after,
+                "-" if tokens_before is None else tokens_before,
+                "-" if tokens_after is None else tokens_after,
             )
             compression_attempt.reset(token)
 

@@ -76,7 +76,7 @@
 | `write_file` | 在允许目录中创建或完整写入文件 |
 | `edit_file` | 在允许目录中做精确修改 |
 | `list_directory` | 查看目录内容 |
-| `run_shell` | 执行非系统管理性质的轻量检查或验证命令 |
+| `bash_start` | 在后台启动非系统管理性质的轻量检查或验证命令（用 `bash_status` 读取结果） |
 | `list_skills` | 查看已加载技能 |
 | `get_skill_info` | 检查指定技能的信息和状态 |
 | `list_mcp_servers` | 查看 MCP 服务配置和状态 |

@@ -4,8 +4,8 @@
 供 baidu-ppt-gen 等技能调用本地文本模型生成内容。
 
 环境变量:
-    LOCAL_LLM_URL    本地 LLM 端点（默认 http://127.0.0.1:8220/v1）
-    LOCAL_LLM_MODEL  模型名（默认 qwen3.6-35b-a3b，llama.cpp 不校验 model 字段）
+    LOCAL_LLM_URL    本地 LLM 端点（默认 http://127.0.0.1:8200/v1）
+    LOCAL_LLM_MODEL  模型名（默认 qwen3.8-35b-a3b，llama.cpp 不校验 model 字段）
     LOCAL_LLM_TIMEOUT 超时秒数（默认 300）
 """
 
@@ -14,8 +14,8 @@ import os
 import urllib.error
 import urllib.request
 
-LOCAL_LLM_URL = os.environ.get("LOCAL_LLM_URL", "http://127.0.0.1:8220/v1").rstrip("/")
-LOCAL_LLM_MODEL = os.environ.get("LOCAL_LLM_MODEL", "qwen3.6-35b-a3b")
+LOCAL_LLM_URL = os.environ.get("LOCAL_LLM_URL", "http://127.0.0.1:8200/v1").rstrip("/")
+LOCAL_LLM_MODEL = os.environ.get("LOCAL_LLM_MODEL", "qwen3.8-35b-a3b")
 
 
 def chat_local(

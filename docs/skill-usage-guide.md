@@ -149,7 +149,7 @@ category: Web Search
 |------|---------|------|
 | 浏览器控制 | browser-navigate, browser-click, browser-type | 网页浏览和操作 |
 | 桌面自动化 | desktop-click, desktop-type, desktop-screenshot | 桌面 GUI 操作 |
-| 文件系统 | read-file, write-file, list-directory, run-shell | 文件和命令行操作 |
+| 文件系统 | read-file, write-file, list-directory | 文件和命令行操作 |
 | 记忆系统 | add-memory, search-memory, get-memory-stats | 长期记忆管理 |
 | 计划管理 | create-todo, update-todo-step, get-todo-status, complete-todo | 多步骤任务规划 |
 | 定时任务 | schedule-task, list-scheduled-tasks, cancel-scheduled-task | 定时和周期任务 |
@@ -281,14 +281,13 @@ SkillHub 安装会下载完整技能包，并保留注册表坐标、命名空�
 | desktop-wait | desktop_wait | 等待 |
 | desktop-window | desktop_window | 窗口管理 |
 
-### 文件与系统（4 个）
+### 文件与系统（3 个）
 
 | 技能名 | 工具名 | 说明 |
 |--------|--------|------|
 | read-file | read_file | 读取文件 |
 | write-file | write_file | 写入文件 |
 | list-directory | list_directory | 列出目录 |
-| run-shell | run_shell | 执行 Shell 命令 |
 
 ### 计划管理（5 个）
 

@@ -214,7 +214,7 @@ The system includes 60+ system skills and 29+ external skills:
 
 | Category | Examples |
 |----------|---------|
-| File Operations | run-shell, read-file, write-file, list-directory |
+| File Operations | read-file, write-file, list-directory (use the bash_start tool to run scripts) |
 | Browser Automation | browser-task, browser-navigate, browser-click, browser-screenshot |
 | Desktop Automation | desktop-click, desktop-type, desktop-screenshot, desktop-hotkey |
 | Document Processing | docx, pdf, pptx, xlsx |

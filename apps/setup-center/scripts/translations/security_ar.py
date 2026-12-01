@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Arabic (ar) — security section translations. LANG/EXTRA consumed by generate_core_i18n.py."""
 LANG = "ar"
 EXTRA = {"security": {
@@ -54,7 +53,7 @@ EXTRA = {"security": {
   "read_file": "قراءة ملف",
   "write_file": "كتابة ملف",
   "delete_file": "حذف ملف",
-  "run_shell": "تنفيذ أمر Shell",
+  "bash_start": "تنفيذ أمر Shell",
   "delegate_to_agent": "تفويض إلى Agent",
   "switch_mode": "تبديل الوضع"
  },

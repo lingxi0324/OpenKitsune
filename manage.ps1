@@ -132,6 +132,14 @@ function Invoke-Watchdog {
             Write-Host ("  [watchdog] 探测异常（第 {0} 次）：{1}" -f $failStreak, $reason) -ForegroundColor Yellow
             if ($failStreak -ge 3) {
                 Write-Host "  [watchdog] 服务疑似崩溃，自动重启..." -ForegroundColor Yellow
+                # 生命周期证据：watchdog 重启是「回答被截半」的常见外部原因，
+                # 必须留痕才能与进程自身崩溃区分。
+                try {
+                    $logDir = Join-Path $ProjectRoot "data\logs"
+                    if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+                    $line = "[{0}] watchdog restart pid={1} reason={2}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $info.Pid, $reason
+                    Add-Content -LiteralPath (Join-Path $logDir "lifecycle.log") -Value $line -Encoding UTF8
+                } catch { }
                 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $StartScript -NoBrowser
                 if ($LASTEXITCODE -eq 0) {
                     Write-Host "  [watchdog] 重启完成" -ForegroundColor Green

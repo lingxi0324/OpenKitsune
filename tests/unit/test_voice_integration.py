@@ -208,6 +208,13 @@ class TestVoiceToolsIntegration:
             {"text": "你好，这是整合测试。", "output_path": out, "format": "mp3"},
             SimpleNamespace(action="allow"),
         )
+        # 本用例刻意走真实 edge 合成；服务限流 / 网络不可达时跳过，
+        # 避免外部依赖让本地与 CI 结果随机失败（不影响合成链路的其他断言）。
+        if result.startswith("❌") and any(
+            marker in result
+            for marker in ("429", "WSServerHandshakeError", "Cannot connect", "TimeoutError")
+        ):
+            pytest.skip(f"live edge TTS unavailable: {result[:120]}")
         assert "tts_integration.mp3" in result
         assert os.path.exists(out) and os.path.getsize(out) > 0
         # 容器嗅探应识别 mp3

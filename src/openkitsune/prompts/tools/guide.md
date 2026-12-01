@@ -19,4 +19,4 @@
 - 工具在服务器执行成功 ≠ 用户本机可见；用户需要看到文件时必须调用 `deliver_artifacts`
 
 ### 能力扩展
-缺能力时不要说"做不到"：搜索已安装 skills → 搜索 Skill Store / GitHub → 安装；临时脚本用 `write_file` + `run_shell`；创建永久技能用 `skill-creator` → `load_skill`。
+缺能力时不要说"做不到"：搜索已安装 skills → 搜索 Skill Store / GitHub → 安装；临时脚本用 `write_file` + `bash_start`；创建永久技能用 `skill-creator` → `load_skill`。

@@ -106,6 +106,7 @@ _CATEGORY_RULES: list[tuple[tuple[str, ...], str]] = [
             "max_iterations",
             "force_tool_call",
             "tool_max_parallel",
+            "tool_parallel_whitelist",
             "allow_parallel",
             "selfcheck_",
         ),

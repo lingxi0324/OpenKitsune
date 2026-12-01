@@ -29,7 +29,7 @@ Agent 在执行任务、得出结论时，可能产生**幻觉**（声称做了�
 | 证据类型 | 来源 | 可信度 |
 |---------|------|--------|
 | **文件证据** | `read_file` + `grep` 返回的实际内容 | ★★★★★ |
-| **执行证据** | `run_powershell`/`run_shell` 的 stdout/stderr/退出码 | ★★★★★ |
+| **执行证据** | `run_powershell`/`bash_start` 的 stdout/stderr/退出码 | ★★★★★ |
 | **测试证据** | `test_run`/`read_lints` 的客观结果 | ★★★★☆ |
 | **diff 证据** | `edit_file`/`write_file` 修改前后的对比 | ★★★★☆ |
 | **状态证据** | `list_directory`/`list_plugins`/`get_skill_info` 的当前状态 | ★★★★☆ |

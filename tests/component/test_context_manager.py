@@ -148,3 +148,140 @@ class TestCompressIfNeeded:
         msgs = [{"role": "user", "content": "test"}]
         result = await ctx_manager.compress_if_needed(msgs, max_tokens=100000)
         assert isinstance(result, list)
+
+
+class TestTokenEstimationCache:
+    def test_estimate_tokens_caches_identical_text(self, ctx_manager, monkeypatch):
+        from openkitsune.core import _context_runtime as rt
+
+        calls = {"n": 0}
+        real = rt._shared_estimate_tokens
+
+        def _counting(text):
+            calls["n"] += 1
+            return real(text)
+
+        monkeypatch.setattr(rt, "_shared_estimate_tokens", _counting)
+        text = "系统提示词" * 100
+
+        first = ctx_manager.estimate_tokens(text)
+        second = ctx_manager.estimate_tokens(text)
+
+        assert first == second
+        assert calls["n"] == 1
+
+    def test_estimate_tokens_distinguishes_different_text(self, ctx_manager, monkeypatch):
+        from openkitsune.core import _context_runtime as rt
+
+        calls = {"n": 0}
+        real = rt._shared_estimate_tokens
+
+        def _counting(text):
+            calls["n"] += 1
+            return real(text)
+
+        monkeypatch.setattr(rt, "_shared_estimate_tokens", _counting)
+
+        assert ctx_manager.estimate_tokens("hello") == ctx_manager.estimate_tokens("hello")
+        ctx_manager.estimate_tokens("hello world")
+        assert calls["n"] == 2
+
+    def test_estimate_tools_tokens_caches_same_list(self, ctx_manager, monkeypatch):
+        from openkitsune.core import _context_runtime as rt
+
+        calls = {"n": 0}
+        real_json = rt.json
+
+        class _JsonSpy:
+            def dumps(self, *args, **kwargs):
+                calls["n"] += 1
+                return real_json.dumps(*args, **kwargs)
+
+        monkeypatch.setattr(rt, "json", _JsonSpy())
+        tools = [
+            {
+                "name": "read_file",
+                "description": "read",
+                "input_schema": {"type": "object", "properties": {"path": {"type": "string"}}},
+            }
+        ]
+
+        first = ctx_manager.estimate_tools_tokens(tools)
+        second = ctx_manager.estimate_tools_tokens(tools)
+
+        assert first == second > 0
+        assert calls["n"] == 1
+
+        other = [
+            {
+                "name": "write_file",
+                "description": "write",
+                "input_schema": {"type": "object", "properties": {"path": {"type": "string"}}},
+            }
+        ]
+        assert ctx_manager.estimate_tools_tokens(other) > 0
+        assert calls["n"] == 2
+
+
+class TestToolCallsKeyCache:
+    def test_tool_calls_key_is_computed_once_per_object(self, ctx_manager, monkeypatch):
+        from openkitsune.core import _context_runtime as rt
+
+        calls = {"n": 0}
+        real_json = rt.json
+
+        class _JsonSpy:
+            def dumps(self, *args, **kwargs):
+                calls["n"] += 1
+                return real_json.dumps(*args, **kwargs)
+
+        monkeypatch.setattr(rt, "json", _JsonSpy())
+        tool_calls = [
+            {"id": "t1", "function": {"name": "read_file", "arguments": '{"path":"a"}'}}
+        ]
+        msg = {"role": "assistant", "content": "", "tool_calls": tool_calls}
+
+        first = ctx_manager._estimate_single_message_tokens(msg)
+        second = ctx_manager._estimate_single_message_tokens(msg)
+
+        assert first == second > 0
+        # 首次：构造缓存键 1 次 + 计算值 1 次；命中后不再序列化。
+        assert calls["n"] == 2
+
+    def test_tool_calls_key_invalidates_for_new_object(self, ctx_manager):
+        first_calls = [{"id": "a", "function": {"name": "x", "arguments": "{}"}}]
+        second_calls = [{"id": "b", "function": {"name": "x", "arguments": "{}"}}]
+
+        key_a = ctx_manager._tool_calls_cache_key(first_calls)
+        key_b = ctx_manager._tool_calls_cache_key(second_calls)
+
+        assert key_a is not None and key_b is not None
+        assert key_a != key_b
+
+
+class TestMessageContentCacheKey:
+    def test_list_content_key_is_structural(self, ctx_manager):
+        key_a = ctx_manager._message_content_cache_key([{"type": "text", "text": "hello"}])
+        key_b = ctx_manager._message_content_cache_key([{"type": "text", "text": "hello"}])
+        key_c = ctx_manager._message_content_cache_key([{"type": "text", "text": "bye"}])
+
+        assert key_a is not None
+        assert key_a == key_b
+        assert key_a != key_c
+
+    def test_image_blocks_share_fixed_estimate_key(self, ctx_manager):
+        block_a = [{"type": "image_url", "image_url": {"url": "data:a" + "A" * 64}}]
+        block_b = [{"type": "image_url", "image_url": {"url": "data:b" + "B" * 64}}]
+
+        assert ctx_manager._message_content_cache_key(
+            block_a
+        ) == ctx_manager._message_content_cache_key(block_b)
+
+    def test_unsupported_block_skips_cache(self, ctx_manager):
+        assert ctx_manager._message_content_cache_key([{"type": "audio", "data": b"x"}]) is None
+
+    def test_estimate_is_stable_across_equivalent_messages(self, ctx_manager):
+        msg = {"role": "user", "content": [{"type": "text", "text": "hello"}]}
+        first = ctx_manager._estimate_single_message_tokens(msg)
+        second = ctx_manager._estimate_single_message_tokens(dict(msg))
+        assert first == second

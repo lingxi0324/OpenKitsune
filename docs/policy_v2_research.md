@@ -272,7 +272,7 @@ _deep_merge(data.setdefault("security", {}), body.security)
 
 | 工具 | ApprovalClass 初始值 | 说明 |
 |---|---|---|
-| `run_shell` | `EXEC_CAPABLE`* | `_refine` 按 shell_risk_level 升降到 `DESTRUCTIVE` / `EXEC_LOW_RISK` |
+| `bash_start` | `EXEC_CAPABLE`* | `_refine` 按 shell_risk_level 升降到 `DESTRUCTIVE` / `EXEC_LOW_RISK` |
 | `write_file` | `MUTATING_SCOPED`* | `_refine` 按 path 是否在 workspace 升级 `MUTATING_GLOBAL` |
 | `read_file` | `READONLY_GLOBAL` | |
 | `edit_file` | `MUTATING_SCOPED`* | 同 write_file |
@@ -459,7 +459,7 @@ _deep_merge(data.setdefault("security", {}), body.security)
 
 | 工具 | ApprovalClass | 注册条件 |
 |---|---|---|
-| `run_powershell` | `EXEC_CAPABLE`* | Windows only；同 run_shell 的 `_refine` 升降 |
+| `run_powershell` | `EXEC_CAPABLE`* | Windows only；同 bash_start 的 `_refine` 升降 |
 | `opencli_list` | `READONLY_SCOPED` | opencli installed |
 | `opencli_run` | `EXEC_CAPABLE`* | |
 | `opencli_doctor` | `READONLY_SCOPED` | |
@@ -818,7 +818,7 @@ security:
 | `zones.workspace` | 保留 | 给 ApprovalClassifier 用（"在不在 workspace"）|
 | `zones.default_zone` | 废弃 | v2 不依赖 zone |
 | `user_allowlist` | 保留不变 | 用户数据 |
-| `command_patterns.custom_*` / `excluded_patterns` / `blocked_commands` | 保留 | 给 step 1c run_shell handler 自查 |
+| `command_patterns.custom_*` / `excluded_patterns` / `blocked_commands` | 保留 | 给 step 1c bash_start handler 自查 |
 | `checkpoint`, `sandbox` | 保留 | metadata 触发 |
 | `self_protection.death_switch_*` | `death_switch.consecutive_limit` / `total_limit` | 字段重命名 |
 
@@ -1223,7 +1223,7 @@ alwaysApply: false
   - `pytest tests/unit/test_skill_tool_handlers.py + test_filesystem_tools.py + test_tool_executor_timeout_policy.py + tests/component/test_tool_executor.py`：90 passed（registry 改造对调用方零回归）
   - `ruff check`：clean（含修 1 处 pre-existing UP037）
 - **手测验证**：N/A（C2 不暴露新用户可见行为；registry.get_tool_class 当前无生产消费者，C8 接入时再做端到端手测）
-- **下一步**：C3 实现 `PolicyEngineV2`（双入口 `evaluate_tool_call` + `evaluate_message_intent` + 12 步决策链 + `shell_risk.py` 落地 run_shell 类的 refine 第二阶段）
+- **下一步**：C3 实现 `PolicyEngineV2`（双入口 `evaluate_tool_call` + `evaluate_message_intent` + 12 步决策链 + `shell_risk.py` 落地 bash_start 类的 refine 第二阶段）
 
 ##### C2 复审（同日完成，100 项硬核审查）
 
@@ -2481,7 +2481,7 @@ C9 文档原范围 = §8 SSE 字段 + R2-11 `tool_intent_preview` + R5-20 dry-ru
   `PolicyEngineV2(config=cfg)`，**不写盘、不替换全局 singleton**
 
 固定 9 个样本工具（read_file / write_file / write_file→/etc/passwd /
-write_file→identity/SOUL.md / delete_file / run_shell ls / run_shell rm -rf / /
+write_file→identity/SOUL.md / delete_file / bash_start ls / bash_start rm -rf / /
 delegate_to_agent / switch_mode），返回每个工具的 `decision / approval_class /
 risk_level / safety_immune_match`。
 
@@ -2861,7 +2861,7 @@ C8b 开工前应先跑：
 ### 深度复审发现的 P1 bug
 
 **Bug**: `/api/config/security/preview` endpoint 在 C9a §4 引入时，"use current config" 分支直接拿 `engine = get_engine_v2()` 即**全局 engine**。C8b-1 给 engine 加了 `record_decision` 调用后：
-- preview 默认 sample 含 `("write_file", "/etc/passwd")` / `("run_shell", "rm -rf /")` 等会 DENY 的样本
+- preview 默认 sample 含 `("write_file", "/etc/passwd")` / `("bash_start", "rm -rf /")` 等会 DENY 的样本
 - 用户每次按 "策略预览" 按钮，全局 tracker 计数 +6（共 9 个 sample，约 6 个会 DENY）
 - 用户连按 1 次预览按钮就可能让真实 agent 进 readonly mode
 
@@ -5728,7 +5728,7 @@ C21 二轮审计把 P2 / P3 标为 "功能性新做" 而非 bug：plan §13 / §
 
 ### C22 P3-1 — shell_risk LRU
 
-**背景**：每次 ``run_shell`` 工具调用都走 ~50 条 compiled regex 顺序扫描，
+**背景**：每次 ``bash_start`` 工具调用都走 ~50 条 compiled regex 顺序扫描，
 ~150-300µs / call。Dev 循环里同一命令重复几百次，纯重复算。
 
 **实现**：``functools.lru_cache(maxsize=512)`` 包内部 ``_classify_cached``，

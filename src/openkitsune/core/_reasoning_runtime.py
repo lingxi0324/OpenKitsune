@@ -571,6 +571,22 @@ def _format_budget_pause_message(status: Any) -> str:
     )
 
 
+def _with_verify_incomplete_notice(text: str, reason: str = "") -> str:
+    """给 verify_incomplete 终局补上明确的失败说明。
+
+    完成度复核未通过时，模型最后那段文本通常只是「先…再…」的计划句，
+    旧实现把它原样当最终答复返回，用户看到的就是一句说到一半的话，无法
+    区分是上下文不足、输出预算不够，还是被守卫终止。这里把终止原因显式
+    写进终稿，并给出可执行的下一步（回复「继续」即可以新任务接力）。
+    """
+    body = (text or "").rstrip()
+    notice = "\n\n---\n⚠️ 任务未完成：以上内容只是计划或进度说明，实际执行没有完成。"
+    if reason:
+        notice += f"\n原因：{reason}"
+    notice += "\n你可以直接回复「继续」，我会接着做；也可以把任务拆小一点再发给我。"
+    return body + notice
+
+
 def _apply_tool_result_budget(
     tool_results: list[dict],
     max_total: int | None = None,
@@ -1040,6 +1056,208 @@ class ReasoningEngine:
                 "summary": _compact_cached_tool_content(tool_name, result_text),
                 "first_tool_use_id": tool_id,
             }
+
+    # ==================== 并行只读工具（通络） ====================
+
+    def _parallel_readonly_plan(
+        self,
+        tool_calls: list[dict],
+        *,
+        state: Any,
+        allowed_tool_names: set[str] | None,
+        effective_mode: str,
+        tool_call_counter: dict[str, int],
+        tool_name_counter: dict[str, int],
+        max_same_tool_per_task: int,
+    ) -> list[dict] | None:
+        """为一整批工具调用生成并行只读计划。
+
+        只有「整批都满足」时才返回计划；任一调用不满足（非白名单、模式拦截、
+        限流、命中只读缓存、批次内重复、策略非 ALLOW）就返回 None，整体回退到
+        原串行循环 —— 保证不改变既有确认/拒绝/缓存语义。本方法是只读的：
+        不修改计数器、不发事件、不执行工具，因此回退时不会留下副作用。
+        """
+        if not tool_calls or len(tool_calls) < 2:
+            return None
+        executor = self._tool_executor
+        if not executor.parallel_enabled(True):
+            return None
+        if state is not None:
+            if getattr(state, "cancelled", False):
+                return None
+            _skip_evt = getattr(state, "skip_event", None)
+            if _skip_evt is not None and _skip_evt.is_set():
+                return None
+
+        from .policy_v2.adapter import evaluate_via_v2
+        from .policy_v2.enums import DecisionAction
+
+        plan: list[dict] = []
+        seen_keys: set[str] = set()
+        for tc in tool_calls:
+            tool_name = executor.canonicalize_tool_name(tc.get("name", "unknown"))
+            tool_args = tc.get("input", tc.get("arguments", {}))
+            tool_id = tc.get("id", str(uuid.uuid4()))
+            args_dict = tool_args if isinstance(tool_args, dict) else {}
+
+            if not executor.is_concurrency_safe(tool_name, args_dict):
+                return None
+            if _should_block_tool(tool_name, args_dict, allowed_tool_names, effective_mode):
+                return None
+
+            _key = _tool_rate_limit_key(tool_name, tool_args)
+            if _key in seen_keys:
+                return None
+            seen_keys.add(_key)
+            _per_name_limit = _PER_TOOL_NAME_TASK_LIMITS.get(tool_name, 0)
+            if _per_name_limit > 0 and tool_name_counter.get(tool_name, 0) + 1 > _per_name_limit:
+                return None
+            if (
+                max_same_tool_per_task > 0
+                and tool_call_counter.get(_key, 0) + 1 > max_same_tool_per_task
+            ):
+                return None
+            if self._cached_readonly_tool_result(tool_name, tool_args, tool_id) is not None:
+                return None
+
+            _pr = evaluate_via_v2(tool_name, args_dict)
+            if _pr.action != DecisionAction.ALLOW:
+                return None
+            if dict(_pr.metadata or {}).get("riskgate_required"):
+                return None
+
+            plan.append(
+                {
+                    "tc": tc,
+                    "name": tool_name,
+                    "args": tool_args,
+                    "id": tool_id,
+                    "key": _key,
+                    "policy": _pr,
+                    "description": self._describe_tool_call(tool_name, tool_args),
+                }
+            )
+        return plan
+
+    async def _stream_parallel_readonly_group(
+        self,
+        plan: list[dict],
+        *,
+        state: Any,
+        conversation_id: str,
+        tool_call_counter: dict[str, int],
+        tool_name_counter: dict[str, int],
+        cancel_event: Any,
+        non_denied_tool_names: list[str],
+        actual_tool_calls_for_budget: list[dict],
+        tool_results_for_msg: list[dict],
+        flags: dict,
+    ):
+        """并发执行一组白名单只读工具，并按调用顺序回放事件与结果。
+
+        事件顺序：先为每个工具发描述 / tool_call_start / pet-status，再并发执行，
+        最后按顺序补发结果摘要、tool_call_end 与 tool_result。取消通过
+        ``cancel_event`` 轮询，未完成的任务会被取消并标记为中断。
+        """
+        tasks: list[asyncio.Task] = []
+
+        # 第一阶段：登记计数、发启动事件、提交并发任务
+        for item in plan:
+            tool_name = item["name"]
+            tool_args = item["args"]
+            tool_id = item["id"]
+            tool_call_counter[item["key"]] = tool_call_counter.get(item["key"], 0) + 1
+            tool_name_counter[tool_name] = tool_name_counter.get(tool_name, 0) + 1
+            non_denied_tool_names.append(tool_name)
+            actual_tool_calls_for_budget.append(item["tc"])
+
+            yield {"type": "chain_text", "content": item["description"]}
+            yield {"type": "text_delta", "content": f"\n> {item['description']}\n"}
+            yield {
+                "type": "tool_call_start",
+                "tool": tool_name,
+                "name": tool_name,
+                "args": tool_args,
+                "id": tool_id,
+                "friendly_message": item["description"],
+            }
+            await broadcast_event(
+                "pet-status-update",
+                {"status": "tool_execution", "tool_name": tool_name},
+            )
+            tasks.append(
+                asyncio.create_task(
+                    self._tool_executor.execute_tool_with_policy(
+                        tool_name=tool_name,
+                        tool_input=tool_args if isinstance(tool_args, dict) else {},
+                        policy_result=item["policy"],
+                        session_id=conversation_id,
+                    )
+                )
+            )
+
+        # 第二阶段：等待全部完成（心跳保活 + 取消轮询）
+        pending = set(tasks)
+        while pending:
+            _done, pending = await asyncio.wait(
+                pending, timeout=self._HEARTBEAT_INTERVAL
+            )
+            if pending and cancel_event is not None and cancel_event.is_set():
+                for _t in pending:
+                    _t.cancel()
+                await asyncio.gather(*pending, return_exceptions=True)
+                flags["cancelled"] = True
+                break
+            if pending:
+                yield {"type": "heartbeat"}
+
+        cancelled = bool(flags.get("cancelled"))
+
+        # 第三阶段：按序回放结果
+        for item, task in zip(plan, tasks, strict=True):
+            tool_name = item["name"]
+            tool_id = item["id"]
+            _hint = None
+            if task.cancelled() or (cancelled and not task.done()):
+                result_text = f"[工具 {tool_name} 被用户中断]"
+                _is_error = True
+                _hint = None
+            else:
+                try:
+                    result_text, _hint = _unpack_tool_result(task.result())
+                    _is_error = result_text.startswith("Tool error:")
+                    if not _is_error:
+                        self._remember_readonly_tool_result(
+                            tool_name, item["args"], result_text, tool_id
+                        )
+                except Exception as exc:
+                    result_text = f"Tool error: {exc}"
+                    _is_error = True
+                    _hint = None
+
+            await record_model_tool_result(tool_id, result_text, _is_error)
+            _result_summary = self._summarize_tool_result(tool_name, result_text) or ""
+            if _result_summary:
+                yield {"type": "chain_text", "content": _result_summary}
+                yield {"type": "text_delta", "content": f"> {_result_summary}\n"}
+            for _evt in _build_tool_end_events(
+                tool_name=tool_name,
+                tool_id=tool_id,
+                result_text=result_text,
+                hint=None if cancelled else _hint,
+                is_error=_is_error,
+                result_summary=_result_summary,
+            ):
+                yield _evt
+
+            _tr_entry: dict = {
+                "type": "tool_result",
+                "tool_use_id": tool_id,
+                "content": result_text,
+            }
+            if _is_error:
+                _tr_entry["is_error"] = True
+            tool_results_for_msg.append(_tr_entry)
 
     # ==================== Failure Analysis (Agent Harness) ====================
 
@@ -1882,6 +2100,20 @@ class ReasoningEngine:
                 done_seen=_stream_done_seen,
                 error_seen=_stream_error_seen,
             )
+            if not _stream_done_seen:
+                logger.warning(
+                    "[ReAct-Stream] turn ended without a done event "
+                    "(exit_reason=%s, conversation=%s, iteration=%s) — the reply may be truncated",
+                    _exit_reason,
+                    conversation_id,
+                    getattr(st, "iteration", "?"),
+                )
+            try:
+                from .inflight_turn import clear_turn_marker
+
+                clear_turn_marker(conversation_id or "")
+            except Exception:
+                logger.debug("[InflightTurn] clear failed", exc_info=True)
             if st is not None and not st.settled_event.is_set():
                 try:
                     st.mark_settled()
@@ -2176,6 +2408,10 @@ class ReasoningEngine:
                     f"[ForceToolCall/Stream] Intent override: max_retries={force_tool_retries}"
                 )
 
+            # 重试语义：max_verify_retries = 首次判定 INCOMPLETE 之后还允许的
+            # 复核轮数。退出条件必须用 ``count > effective_max``；旧实现用
+            # ``>=`` 配 1，等价于零重试——模型第一次「只说不做」就终局，
+            # 用户只看到半句计划（2026-11-30 22:35 会话即此形态）。
             max_verify_retries = 1
             max_confirmation_text_retries = max(
                 0, int(getattr(settings, "confirmation_text_max_retries", 2))
@@ -2301,6 +2537,19 @@ class ReasoningEngine:
             logger.info(
                 f"[ReAct-Stream] === Loop started (max_iterations={max_iterations}, model={current_model}) ==="
             )
+            # 进程生命周期证据：本轮开始即落盘 in-flight 标记，正常收尾时清除。
+            # 进程被强杀 / 崩溃时标记会残留，由下次启动的 report_stale_turns()
+            # 报警，避免「回答说到一半」只能靠被覆盖的 stdout 日志去猜。
+            try:
+                from .inflight_turn import mark_turn_started
+
+                mark_turn_started(
+                    conversation_id=conversation_id or "",
+                    session_type=session_type,
+                    model=current_model,
+                )
+            except Exception:
+                logger.debug("[InflightTurn] mark failed", exc_info=True)
 
             _last_discovered_snapshot: frozenset = frozenset()
             _death_switch_notified = False
@@ -2508,17 +2757,24 @@ class ReasoningEngine:
                     except Exception as _plan_hint_err:
                         logger.debug("[ReAct-Stream] plan hint skipped: %s", _plan_hint_err)
                 await self._sync_plan_context(working_messages, conversation_id)
+                _messages_tokens: int | None = None
                 if len(working_messages) > 2:
                     if active_transcript.get() is None:
                         working_messages = self._context_manager.pre_request_cleanup(
                             working_messages
                         )
-                    _before_tokens = self._context_manager.estimate_messages_tokens(
-                        working_messages
-                    )
+                    # 「归一」：本轮消息 token 只估一次。压力判定、压缩前后对比与
+                    # 上下文占用发布都需要这个数值；未发生压缩时直接复用，避免
+                    # 每轮对整段历史重复做三到四次全量估算。
                     # 压缩前原文快照：压缩后若无真实用户消息存活，用于恢复
                     # 最新真实用户消息锚点（对标 Hermes _ensure_compressed_has_user_turn）
                     _pre_compress_messages = list(working_messages)
+                    # 压缩链快路径返回「传入的那个对象」，事务路径返回深拷贝；
+                    # 用对象身份判断是否真的进入了压缩，避免再做一次内容比较。
+                    _pre_compress_ref = working_messages
+                    _messages_tokens = self._context_manager.estimate_messages_tokens(
+                        working_messages
+                    )
                     try:
                         working_messages = await self._context_manager.compress_if_needed(
                             working_messages,
@@ -2527,6 +2783,7 @@ class ReasoningEngine:
                             memory_manager=self._memory_manager,
                             conversation_id=conversation_id,
                             last_real_input_tokens=_last_real_input_tokens,
+                            messages_tokens=_messages_tokens,
                         )
                     except _CtxCancelledError:
                         # 与 run() 保持一致：只在明确用户取消时终止。
@@ -2544,8 +2801,18 @@ class ReasoningEngine:
                         )
                         state.cancel_event = asyncio.Event()
                         self._context_manager.set_cancel_event(state.cancel_event)
-                    _after_tokens = self._context_manager.estimate_messages_tokens(working_messages)
-                    if _after_tokens < _before_tokens:
+                    # 仅当压缩链返回了不同的列表对象时才需要 before/after 对比；
+                    # 快路径返回原列表（未压缩），此时不做额外估算。
+                    _compressed = working_messages is not _pre_compress_ref
+                    _after_tokens = 0
+                    if _compressed:
+                        # 压缩前数值已在进入压缩链前算好，直接复用。
+                        _before_tokens = _messages_tokens
+                        _after_tokens = self._context_manager.estimate_messages_tokens(
+                            working_messages
+                        )
+                        _messages_tokens = _after_tokens
+                    if _compressed and _after_tokens < _before_tokens:
                         _plan_sec = self._get_plan_section_with_hydration(
                             conversation_id, _pre_compress_messages
                         )
@@ -2577,6 +2844,8 @@ class ReasoningEngine:
                         _after_tokens = self._context_manager.estimate_messages_tokens(
                             working_messages
                         )
+                        # 重写后的列表是新对象，之前缓存的估算已失效。
+                        _messages_tokens = _after_tokens
                         _ctx_compressed_info = {
                             "before_tokens": _before_tokens,
                             "after_tokens": _after_tokens,
@@ -2590,16 +2859,59 @@ class ReasoningEngine:
                             "after_tokens": _after_tokens,
                         }
 
+                # --- 思维链: 迭代开始事件 ---
+                yield {"type": "iteration_start", "iteration": _iteration + 1}
+
+                # Refresh tools only when _discovered_tools actually changes
+                # (not every iteration — otherwise Supervisor NUDGE that strips
+                # tools to [] gets immediately overridden; see issue #443)
+                _agent = getattr(self._tool_executor, "_agent_ref", None)
+                if _iteration > 0 and _agent and getattr(_agent, "_discovered_tools", None):
+                    _current_discovered = frozenset(getattr(_agent, "_discovered_tools", ()))
+                    if _current_discovered != _last_discovered_snapshot:
+                        _last_discovered_snapshot = _current_discovered
+                        refreshed = _filter_tools_by_mode(_agent._effective_tools, _effective_mode)
+                        # Discovery changes schema visibility (_deferred), not
+                        # necessarily tool names: deferred tools remain in both lists.
+                        if refreshed != tools:
+                            tools = refreshed
+                            _allowed_tool_names = (
+                                {t.get("name", "") for t in tools}
+                                if _effective_mode != "agent"
+                                else None
+                            )
+                            logger.info(
+                                "[ReAct-Stream] tools refreshed after tool_search discovery (now %d tools)",
+                                len(tools),
+                            )
+
+                # [整改 2026-10-10] 上下文角色纪律：把运行期上下文块/压缩摘要从
+                # user 角色流中抽出合并为前置块，保证模型能识别"最后一条 user =
+                # 当前请求（[最新消息]）"，防多轮上下文污染导致意图偏离。
+                _pre_normalize_ref = working_messages
+                working_messages = self._context_manager.normalize_turn_roles(working_messages)
+                if working_messages is not _pre_normalize_ref:
+                    # 归一化重写了投影（合并/搬移运行期上下文块），之前的估算失效。
+                    _messages_tokens = None
+                await commit_model_messages(working_messages)
+
                 # Publish context occupancy before the provider starts and keep
                 # updating it while output streams. Provider usage later
                 # calibrates this estimate with the exact input/output counts.
+                # 「归一」：占用基线必须基于真正发给 provider 的最终投影 ——
+                # 工具已在上一段刷新完、消息已归一化，这里不再用旧列表/旧 tools，
+                # 否则同一轮里「界面显示的占用」与「实际请求」是两套事实。
                 try:
-                    _stream_context_base = ContextManager.static_estimate_tokens(
+                    # system prompt 每轮内容基本稳定，走实例内容缓存而非静态方法，
+                    # 避免重复做全量字符/词元扫描。
+                    _stream_context_base = self._context_manager.estimate_tokens(
                         effective_prompt or ""
                     )
-                    _stream_context_base += self._context_manager.estimate_messages_tokens(
-                        working_messages
-                    )
+                    if _messages_tokens is None:
+                        _messages_tokens = self._context_manager.estimate_messages_tokens(
+                            working_messages
+                        )
+                    _stream_context_base += _messages_tokens
                     _stream_context_base += self._context_manager.estimate_tools_tokens(tools)
                 except Exception:
                     _stream_context_base = 0
@@ -2650,37 +2962,6 @@ class ReasoningEngine:
                         usage_estimated=True,
                     )
 
-                # --- 思维链: 迭代开始事件 ---
-                yield {"type": "iteration_start", "iteration": _iteration + 1}
-
-                # Refresh tools only when _discovered_tools actually changes
-                # (not every iteration — otherwise Supervisor NUDGE that strips
-                # tools to [] gets immediately overridden; see issue #443)
-                _agent = getattr(self._tool_executor, "_agent_ref", None)
-                if _iteration > 0 and _agent and getattr(_agent, "_discovered_tools", None):
-                    _current_discovered = frozenset(getattr(_agent, "_discovered_tools", ()))
-                    if _current_discovered != _last_discovered_snapshot:
-                        _last_discovered_snapshot = _current_discovered
-                        refreshed = _filter_tools_by_mode(_agent._effective_tools, _effective_mode)
-                        # Discovery changes schema visibility (_deferred), not
-                        # necessarily tool names: deferred tools remain in both lists.
-                        if refreshed != tools:
-                            tools = refreshed
-                            _allowed_tool_names = (
-                                {t.get("name", "") for t in tools}
-                                if _effective_mode != "agent"
-                                else None
-                            )
-                            logger.info(
-                                "[ReAct-Stream] tools refreshed after tool_search discovery (now %d tools)",
-                                len(tools),
-                            )
-
-                # [整改 2026-10-10] 上下文角色纪律：把运行期上下文块/压缩摘要从
-                # user 角色流中抽出合并为前置块，保证模型能识别"最后一条 user =
-                # 当前请求（[最新消息]）"，防多轮上下文污染导致意图偏离。
-                working_messages = self._context_manager.normalize_turn_roles(working_messages)
-                await commit_model_messages(working_messages)
                 # --- Reason phase (真流式) ---
                 _thinking_t0 = time.time()
                 yield {"type": "thinking_start"}
@@ -3898,7 +4179,33 @@ class ReasoningEngine:
                     cancel_event = state.cancel_event if state else asyncio.Event()
                     skip_event = state.skip_event if state else asyncio.Event()
                     _executed_tool_calls_for_budget: list[dict] = []
-                    for tc in decision.tool_calls:
+                    _parallel_plan = self._parallel_readonly_plan(
+                        decision.tool_calls,
+                        state=state,
+                        allowed_tool_names=_allowed_tool_names,
+                        effective_mode=_effective_mode,
+                        tool_call_counter=_tool_call_counter,
+                        tool_name_counter=_tool_name_counter,
+                        max_same_tool_per_task=_MAX_SAME_TOOL_PER_TASK,
+                    )
+                    _parallel_flags: dict = {}
+                    if _parallel_plan is not None:
+                        async for _evt in self._stream_parallel_readonly_group(
+                            _parallel_plan,
+                            state=state,
+                            conversation_id=conversation_id,
+                            tool_call_counter=_tool_call_counter,
+                            tool_name_counter=_tool_name_counter,
+                            cancel_event=cancel_event,
+                            non_denied_tool_names=_non_denied_tool_names,
+                            actual_tool_calls_for_budget=_actual_tool_calls_for_budget,
+                            tool_results_for_msg=tool_results_for_msg,
+                            flags=_parallel_flags,
+                        ):
+                            yield _evt
+                        _stream_cancelled = bool(_parallel_flags.get("cancelled"))
+
+                    for tc in (decision.tool_calls if _parallel_plan is None else []):
                         # 每个工具执行前检查取消
                         if state and state.cancelled:
                             _stream_cancelled = True
@@ -6862,7 +7169,9 @@ class ReasoningEngine:
                             max_no_tool_retries,
                         )
                     self._last_exit_reason = "verify_incomplete"
-                    return cleaned_text
+                    return _with_verify_incomplete_notice(
+                        cleaned_text, "定时任务只返回了完成状态，缺少完整结果"
+                    )
 
                 cleaned_text = selected_text
                 # 汇总轮（root post-summary 注入的 [用户指令最终汇总] 提示）下，
@@ -6913,7 +7222,7 @@ class ReasoningEngine:
 
                 is_in_progress_promise = self._is_in_progress_promise(cleaned_text)
 
-                if verify_incomplete_count >= effective_max:
+                if verify_incomplete_count > effective_max:
                     if is_in_progress_promise and verify_incomplete_count <= effective_max + 1:
                         logger.warning(
                             "[TaskVerify] Verify retries exhausted but response is an "
@@ -6950,8 +7259,14 @@ class ReasoningEngine:
                             no_confirmation_text_count,
                             max_no_tool_retries,
                         )
+                    if has_todo_pending:
+                        _incomplete_reason = "Plan 仍有未完成步骤"
+                    elif is_in_progress_promise:
+                        _incomplete_reason = "连续多轮只描述了下一步，没有实际执行"
+                    else:
+                        _incomplete_reason = "完成度复核未通过"
                     self._last_exit_reason = "verify_incomplete"
-                    return cleaned_text
+                    return _with_verify_incomplete_notice(cleaned_text, _incomplete_reason)
 
                 # 继续循环
                 working_messages.append(
@@ -8523,13 +8838,25 @@ class ReasoningEngine:
             r"立即.{0,12}(?:开始|为你|帮你|执行|读取|搜索|修改)",
             r"文[件档].{0,8}(?:生成|创建)中",
             r"(?:现在|接下来|下一步|随后|然后|接着|先).{0,12}"
-            r"(?:读取|查看|搜索|检查|执行|处理|修改|写入|生成|创建|继续|开始|定位|找到|确认)",
+            r"(?:读取|查看|看|拉|读|查|搜索|检查|梳理|分析|展开|汇总|盘点|浏览|执行|"
+            r"处理|修改|写入|生成|创建|继续|开始|定位|找到|确认)",
             r"(?:让我|我来|我先|我将|我会).{0,12}"
             r"(?:读取|查看|搜索|检查|执行|处理|修改|写入|定位|找到|确认)",
             r"(?:立即|马上).{0,12}(?:接续|继续|开始|读取|查看|搜索|执行|处理|修改)",
             r"找到了.{0,24}(?:路径|文件).{0,20}(?:现在|接下来|读取|查看|确认)",
         ]
-        return any(re.search(pat, tail) for pat in promise_patterns)
+        if any(re.search(pat, tail) for pat in promise_patterns):
+            return True
+        # 与 StallGuard 共用同一套「结尾继续意图」检测，避免两份词表漂移。
+        # 「先拉架构全景，再看具体痛点。」这类逗号连接的先…再…句式此前
+        # 两套正则都漏判，导致复核失败后连一次救援轮都被跳过。
+        try:
+            from .response_handler import has_trailing_continue_intent
+
+            return has_trailing_continue_intent(_text)
+        except Exception:
+            logger.debug("[Verify] trailing-continue detector unavailable", exc_info=True)
+            return False
 
     @staticmethod
     def _is_confirmation_response(text: str) -> bool:

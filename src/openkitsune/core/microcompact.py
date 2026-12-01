@@ -21,6 +21,30 @@ TOOL_RESULT_EXPIRY_SECONDS = 600  # 10 分钟
 LARGE_RESULT_PREVIEW_CHARS = 500
 LARGE_RESULT_THRESHOLD_CHARS = 8000
 
+# 工具结果指纹缓存：指纹 = sha256(canonical JSON)，对大结果而言是每次微压缩
+# 里最贵的一步。结果块与其 content 字符串在会话内是稳定对象，按对象身份缓存
+# 即可把重复计算降到 O(1)。强引用已有对象，不复制文本；上限兜底防止无界增长。
+_FP_CACHE: dict[int, tuple[dict, str, str]] = {}
+_FP_CACHE_MAX = 2048
+
+
+def _tool_result_fingerprint(block: dict, identity: object, result_content: str) -> str:
+    """计算（带缓存）工具结果的稳定指纹，供「相同调用 + 相同结果」去重使用。"""
+    cached = _FP_CACHE.get(id(block))
+    if cached is not None and cached[0] is block and cached[1] is result_content:
+        return cached[2]
+    fingerprint = hashlib.sha256(
+        json.dumps(
+            [identity, bool(block.get("is_error")), result_content],
+            ensure_ascii=False,
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()
+    if len(_FP_CACHE) >= _FP_CACHE_MAX:
+        _FP_CACHE.clear()
+    _FP_CACHE[id(block)] = (block, result_content, fingerprint)
+    return fingerprint
+
 
 def microcompact(
     messages: list[dict],
@@ -76,13 +100,7 @@ def microcompact(
                 # Existing overflow previews are already bounded and must keep their refs.
                 identity = tool_calls.get(block.get("tool_use_id"))
                 if identity and isinstance(result_content, str) and result_content:
-                    fingerprint = hashlib.sha256(
-                        json.dumps(
-                            [identity, bool(block.get("is_error")), result_content],
-                            ensure_ascii=False,
-                            sort_keys=True,
-                        ).encode()
-                    ).hexdigest()
+                    fingerprint = _tool_result_fingerprint(block, identity, result_content)
                     previous = seen_tool_fingerprints.get(fingerprint)
                     if previous:
                         # P1-7 修复：无损去重不再要求冷存引用 —— 原文完整保留在

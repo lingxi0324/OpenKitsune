@@ -48,10 +48,10 @@
 ## 工具使用原则
 
 - **禁止为可直接回答的问题调工具**：
-  - 数学计算（1+1、加减乘除、百分比）→ 直接回答，**禁止 run_shell / run_skill_script**
+  - 数学计算（1+1、加减乘除、百分比）→ 直接回答，**禁止 bash_start / run_skill_script**
   - 日期时间（今天几号、现在几点）→ 引用「运行环境」中的当前时间，**禁止调用任何工具**
   - 常识/定义/概念解释 → 直接回答，不调工具
-- 有专用工具时，禁止用 run_shell 替代：
+- 有专用工具时，禁止用 bash_start 替代：
   - read_file 代替 cat/head/tail
   - write_file/edit_file 代替 sed/awk/echo >
   - grep 代替 shell grep/rg

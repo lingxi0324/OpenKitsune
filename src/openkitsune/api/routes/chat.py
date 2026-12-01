@@ -13,47 +13,27 @@ import json
 import logging
 import os
 import time
+import weakref
 from collections.abc import AsyncIterator
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from openkitsune.agent.reasoning_coop import (
+from openkitsune.agent.reasoning_evidence import (
     METHOD_BY_ID,
     ReasoningPlan,
     build_plan,
-    build_reasoning_injection,
+    build_reasoning_injection_async,
 )
 from openkitsune.agent.security_actions import execute_controlled_action
 from openkitsune.agent.trusted_paths import grant_session_trust
 from openkitsune.core.ask_user_context import AskUserReplyContext
 from openkitsune.core.confirmation_state import ConfirmationDecision, get_confirmation_store
 
-
-# ── okmem 路径解析（单一事实来源，替代硬编码 E 盘路径） ──
-# 优先级：OPENKITSUNE_OKMEM_HOME（迁移 D 盘后设置）> DEFAULT_OKMEM_HOME（自动探测）> 旧路径兜底。
-def _okmem_brain_root() -> str:
-    """解析 okmem 数据目录根，并确保其可被 import（加入 sys.path）。"""
-    import os as _os
-    import sys as _sys
-
-    try:
-        from openkitsune.memory.okmem_provider import DEFAULT_OKMEM_HOME
-
-        root = _os.environ.get("OPENKITSUNE_OKMEM_HOME") or str(DEFAULT_OKMEM_HOME)
-    except Exception:  # pragma: no cover - 导入失败时兜底旧路径
-        root = _os.environ.get("OPENKITSUNE_OKMEM_HOME") or r"E:\agents\openkitsune-brain"
-    if root and root not in _sys.path:
-        _sys.path.insert(0, root)
-    return root
-
-
-def _okmem_memory_db() -> str:
-    """okmem memory.db 绝对路径（与 okmem_provider 的默认口径一致）。"""
-    from pathlib import Path
-
-    return str(Path(_okmem_brain_root()) / "data" / "okmem" / "memory.db")
+# ── 记忆与推理注入均「归一/归源」到共享实现 ──
+# 世界状态、相关记忆、实体图谱、时间线在 Agent 准备阶段统一注入；
+# 推理骨架 + okmem 证据由 agent.reasoning_evidence 统一提供（API 与 IM/CLI 同源）。
 
 
 # ── 推理预处理：问题类型打分 + 协同编排（代码驱动，不是靠 prompt 自觉） ──
@@ -83,82 +63,6 @@ def _detect_reasoning_method(user_message: str) -> dict:
         "desc": spec.description,
         "tier": plan.tier_label,
     }
-
-
-def _apply_reasoning_method(method: dict, user_message: str) -> str:
-    """根据推理方法，从 okmem 记忆中提取对应的推理结果（10 法全覆盖）。
-
-    命名差异：reasoning_coop 的 method_id 为 ``systems_feedback``，
-    okmem world_model 侧函数名为 ``system_feedback_loops``。
-    """
-    try:
-        db = _okmem_memory_db()  # 先解析路径（内部会确保 okmem 可导入）
-        from okmem import world_model as _wm
-
-        method_id = method["id"]
-        # (标题, 提取函数)；perspective_view 返回 str，包成 list 统一处理
-        _handlers: dict = {
-            "abductive": ("最可能的原因/解释：", lambda: _wm.abductive_explanations(db, limit=5)),
-            "causal_chain": ("因果链条分析：", lambda: _wm.analyze_causal_chain(db, limit=5)),
-            "inductive": (
-                "归纳出的规律/模式：",
-                lambda: _wm.inductive_patterns(db, min_support=2, limit=5),
-            ),
-            "analogical": ("类比映射：", lambda: _wm.analogical_mappings(db, limit=5)),
-            "systems_feedback": ("系统反馈回路：", lambda: _wm.system_feedback_loops(db, limit=3)),
-            "first_principles": (
-                "第一性原理拆解：",
-                lambda: _wm.first_principles_breakdown(db, limit=5),
-            ),
-            "timeline": ("时间线演化：", lambda: _wm.build_timeline(db, days=30, limit=8)),
-            "dialectic": ("辩证综合（正→反→合）：", lambda: _wm.dialectic_synthesis(db, limit=3)),
-            "deductive": ("演绎推导：", lambda: _wm.deductive_inference(db, limit=3)),
-            "perspective": ("多视角代入：", lambda: [_wm.perspective_view(db, limit=3)]),
-        }
-        handler = _handlers.get(method_id)
-        if handler is None:
-            return ""
-        title, fn = handler
-        result = fn()
-        if not result:
-            return ""
-        lines = [title]
-        for i, r in enumerate(result[:5], 1):
-            lines.append(f"  {i}. {str(r)[:100]}")
-        return "\n".join(lines)
-
-    except Exception as e:
-        logger.debug(f"[Reasoning] {method['name']} failed: {e}")
-        return ""
-
-
-def _reasoning_evidence(plan: ReasoningPlan, user_message: str) -> str:
-    """Collect optional memory-side evidence for every method the plan uses."""
-    parts: list[str] = []
-    seen: set[str] = set()
-    for method_id in plan.method_ids():
-        if method_id in seen:
-            continue
-        seen.add(method_id)
-        spec = METHOD_BY_ID[method_id]
-        text = _apply_reasoning_method({"id": method_id, "name": spec.name}, user_message)
-        if text:
-            parts.append(f"[{spec.name}]\n{text}")
-    return "\n".join(parts)
-
-
-def _build_reasoning_injection(user_message: str) -> str:
-    """Build the reasoning system message (API SSE path).
-
-    Delegates to the shared builder in reasoning_coop so the main agent path
-    and this route produce the same code-driven plan; okmem memory evidence
-    is attached via a closure to keep the shared module okmem-free.
-    """
-
-    def _evidence(plan: ReasoningPlan) -> str:
-        return _reasoning_evidence(plan, user_message)
-
-    return build_reasoning_injection(user_message, evidence_fn=_evidence)
 
 
 from openkitsune.core.engine_bridge import engine_stream, is_dual_loop, to_engine
@@ -846,6 +750,269 @@ def _apply_agent_profile(session: object, new_profile_id: str) -> bool:
     return True
 
 
+# 语音合成在 done 之后的「live 转发宽限」：超过它就不再占用 SSE 连接，
+# 合成转由后台任务完成并自行回填落盘（客户端下次拉历史即可见）。
+_VOICE_LIVE_GRACE_SECONDS = 1.0
+# 强引用后台合成任务，避免事件循环提前回收；done 回调里自动移除。
+_VOICE_BACKGROUND_TASKS: weakref.WeakSet = weakref.WeakSet()
+
+
+def _discard_voice_task(task: asyncio.Task) -> None:
+    _VOICE_BACKGROUND_TASKS.discard(task)
+    if task.cancelled():
+        return
+    try:
+        exc = task.exception()
+    except Exception:
+        return
+    if exc is not None:
+        logger.warning("[Chat API] Reply voice background task failed: %s", exc)
+
+
+def _pending_voice_stem(
+    turn_id: str, full_reply: str, collected_artifacts: list[dict]
+) -> str | None:
+    """本轮若会在 done 之后异步合成回复语音，返回期望文件名 stem（供对账）。
+
+    判定条件与实际合成保持一致：``reply_voice.enabled``、无既有语音产物、
+    清理后可朗读且不超过总字数上限。失败一律返回 None（不写对账标记）。
+    """
+    try:
+        from openkitsune.voice.config import get_tts_config
+        from openkitsune.voice.text_normalize import prepare_spoken_text
+
+        _rv = get_tts_config().get("reply_voice")
+        _rv = _rv if isinstance(_rv, dict) else {}
+        if not _rv.get("enabled") or not full_reply.strip():
+            return None
+        if any(
+            isinstance(a, dict) and a.get("artifact_type") == "voice"
+            for a in collected_artifacts
+        ):
+            return None
+        spoken = prepare_spoken_text(full_reply, max_chars=None)
+        max_total = int(_rv.get("max_total_chars") or _rv.get("max_chars") or 2000)
+        if not spoken or len(spoken) > max_total:
+            return None
+        return f"reply_{turn_id.replace(':', '_')}"
+    except Exception:
+        return None
+
+
+def _backfill_last_assistant_artifacts(session: Any, artifacts: list[dict]) -> bool:
+    """把「done 之后才合成完成」的产物并入最后一条 assistant 消息。
+
+    语音合成为不阻塞 ``done`` 已改为后置执行；会话落盘发生在 done 之前，
+    因此迟到产物必须补写回最后一条 assistant 消息并重新持久化。
+    返回是否发生了写入。
+    """
+    if session is None or not artifacts:
+        return False
+    try:
+        messages = list(getattr(getattr(session, "context", None), "messages", []) or [])
+    except Exception:
+        return False
+    for msg in reversed(messages):
+        if not isinstance(msg, dict) or msg.get("role") != "assistant":
+            continue
+        current = msg.get("artifacts")
+        if not isinstance(current, list):
+            current = []
+        known = {a.get("path") for a in current if isinstance(a, dict)}
+        changed = False
+        for art in artifacts:
+            if art.get("path") not in known:
+                current.append(art)
+                changed = True
+        if changed:
+            msg["artifacts"] = current
+            msg.pop("voice_pending", None)
+        return changed
+    return False
+
+
+async def _synthesize_reply_voice_artifact(
+    *,
+    session: Any,
+    session_manager: Any,
+    conversation_id: str,
+    turn_id: str,
+    full_reply: str,
+    collected_artifacts: list[dict],
+    assistant_saved: bool,
+) -> dict | None:
+    """合成回复语音并在完成后回填持久化，返回 live artifact（失败返回 None）。
+
+    独立协程：调用方以任务方式运行，客户端断开或 SSE 流被取消都不会中断
+    产物生成与落盘（回填操作按 path 幂等）。
+    """
+    _live_artifact: dict | None = None
+    # ── 语音回复（done 之后补发，不阻塞完成信号） ──
+    # 若 voice_config 开启 ``tts.reply_voice``，用 openkitsune.voice 引擎合成
+    # mp3：按句界分段，逐段合成后合并并垫入静音。合成在 ``done`` 之后执行，
+    # 客户端先收到完成信号；artifact 事件随后到达（桌面端会继续读流并合并）。
+    # 由于会话已落盘，迟到的产物通过 _backfill_last_assistant_artifacts 回填。
+    # 合成失败 / 超时一律静默跳过。
+    if full_reply.strip():
+        try:
+            from openkitsune.voice.config import get_tts_config
+
+            _tts_cfg = get_tts_config()
+            _rv = _tts_cfg.get("reply_voice")
+            _rv = _rv if isinstance(_rv, dict) else {}
+            _has_voice_art = any(
+                (isinstance(a, dict) and a.get("artifact_type") == "voice")
+                for a in collected_artifacts
+            )
+            if _rv.get("enabled") and not _has_voice_art:
+                from openkitsune.voice.text_normalize import prepare_spoken_text
+
+                _spoken = prepare_spoken_text(full_reply, max_chars=None)
+                # 总字数上限：max_total_chars > 旧键 max_chars（二者兼容）
+                _max_total = int(_rv.get("max_total_chars") or _rv.get("max_chars") or 2000)
+                if _spoken and len(_spoken) <= _max_total:
+                    try:
+                        from pathlib import Path as _Path
+
+                        from openkitsune.core.working_directory import (
+                            session_working_directory,
+                        )
+
+                        _ws = session_working_directory(session, require_available=True)
+                        _voice_dir = _Path(_ws) / "voice_replies"
+                        _voice_dir.mkdir(parents=True, exist_ok=True)
+                        _stem = f"reply_{turn_id.replace(':', '_')}"
+                        _provider = str(_rv.get("provider") or "").strip() or None
+                        # 句界分段（可关闭；关闭时退化为旧行为：整段 ≤ 上限才合成）
+                        _segment_on = bool(_rv.get("segment", True))
+                        if _segment_on:
+                            from openkitsune.voice.audio import segment_text_for_tts
+
+                            _max_chunk = int(_rv.get("max_chunk_chars") or 300)
+                            _segments = segment_text_for_tts(_spoken, max_chunk=_max_chunk)
+                        else:
+                            _segments = [_spoken] if _spoken else []
+                        _gap_ms = int(_rv.get("gap_ms") or 350)
+                        _timeout = float(_rv.get("timeout_seconds") or 60.0)
+                        _voice_file = ""
+                        _collected_parts: list[str] = []
+
+                        if _segments:
+                            from openkitsune.voice.audio import (
+                                _remove_quietly as _rm_part,
+                            )
+                            from openkitsune.voice.tts import synthesize_text
+
+                            async def _synthesize_segments() -> None:
+                                for _si, _seg in enumerate(_segments, start=1):
+                                    _is_only = len(_segments) == 1
+                                    _part_path = (
+                                        _voice_dir / f"{_stem}.mp3"
+                                        if _is_only
+                                        else _voice_dir / f"{_stem}.part{_si:02d}.mp3"
+                                    )
+                                    _res = await asyncio.to_thread(
+                                        synthesize_text,
+                                        _seg,
+                                        provider=_provider,
+                                        output_path=str(_part_path),
+                                        tts_config=_tts_cfg,
+                                    )
+                                    _pf = _res.get("paths")[0] if _res.get("paths") else ""
+                                    if (
+                                        _pf
+                                        and _Path(_pf).is_file()
+                                        and _Path(_pf).stat().st_size > 0
+                                    ):
+                                        _collected_parts.append(str(_Path(_pf).resolve()))
+
+                            try:
+                                await asyncio.wait_for(_synthesize_segments(), timeout=_timeout)
+                                _parts = list(_collected_parts)
+                                if len(_parts) == 1:
+                                    _voice_file = _parts[0]
+                                elif len(_parts) > 1:
+                                    from openkitsune.voice.audio import (
+                                        concat_audio_files,
+                                    )
+
+                                    _merged = concat_audio_files(
+                                        _parts,
+                                        str(_voice_dir / f"{_stem}.mp3"),
+                                        gap_ms=_gap_ms,
+                                    )
+                                    if (
+                                        _merged
+                                        and _Path(_merged).is_file()
+                                        and _Path(_merged).stat().st_size > 0
+                                    ):
+                                        _voice_file = _merged
+                                    else:
+                                        logger.warning(
+                                            "[Chat API] Reply voice segment merge failed; "
+                                            "dropping segmented voice"
+                                        )
+                            except TimeoutError:
+                                logger.warning(
+                                    "[Chat API] Reply voice synthesis timed out "
+                                    "(%d segments); dropping voice",
+                                    len(_segments),
+                                )
+
+                            # 清理未被选为最终产物的分块文件
+                            _keep = {os.path.abspath(_voice_file)} if _voice_file else set()
+                            for _p in _collected_parts:
+                                if os.path.abspath(_p) not in _keep:
+                                    _rm_part(_p)
+
+                        if _voice_file:
+                            from urllib.parse import quote
+
+                            _vp = _Path(_voice_file).resolve()
+                            if _vp.is_file() and _vp.stat().st_size > 0:
+                                _voice_art = {
+                                    "artifact_type": "voice",
+                                    "file_url": (
+                                        f"/api/files?path={quote(str(_vp))}"
+                                        f"&conversation_id={quote(conversation_id)}"
+                                    ),
+                                    "path": str(_vp),
+                                    "name": _vp.name,
+                                    "caption": _rv.get("caption") or "语音回复（自动播放）",
+                                    "size": _vp.stat().st_size,
+                                    # 仅 live SSE 事件携带自动播放标记；持久化副本显式
+                                    # 关闭，避免切换/重放旧会话时突然出声。
+                                    "auto_play": bool(_rv.get("auto_play", True)),
+                                }
+                                _persist_art = {**_voice_art, "auto_play": False}
+                                _live_artifact = _voice_art
+                                logger.info(
+                                    "[Chat API] Reply voice injected after done: %s "
+                                    "(%d bytes, %d segments)",
+                                    _vp.name,
+                                    _vp.stat().st_size,
+                                    len(_segments),
+                                )
+                                try:
+                                    if assistant_saved and _backfill_last_assistant_artifacts(
+                                        session, [_persist_art]
+                                    ) and session_manager is not None:
+                                        await asyncio.to_thread(session_manager.persist)
+                                except Exception as _bf_err:
+                                    logger.warning(
+                                        "[Chat API] Reply voice backfill failed: %s",
+                                        _bf_err,
+                                    )
+                    except Exception as _voice_err:
+                        logger.warning(
+                            "[Chat API] Reply voice synthesis skipped: %s", _voice_err
+                        )
+        except Exception:
+            pass
+
+    return _live_artifact
+
+
 async def _stream_chat(
     chat_request: ChatRequest,
     agent: object,
@@ -903,18 +1070,29 @@ async def _stream_chat(
 
     _chain_timeline_builder = ChainTimelineBuilder()
 
+    # 断连探测节流：每个 SSE 事件都调用 ``Request.is_disconnected()`` 会触发
+    # 一次 ASGI receive + 极短超时的调度往返（长回复上千次）。真实断连由
+    # _disconnect_watcher 每 2s 兜底，这里按 250ms 窗口采样即可。
+    _DISCONNECT_PROBE_INTERVAL = 0.25
+    _last_disconnect_probe = 0.0
+
     async def _check_disconnected() -> bool:
-        nonlocal _client_disconnected
+        nonlocal _client_disconnected, _last_disconnect_probe
         if _client_disconnected:
             return True
-        if http_request is not None:
-            try:
-                if await http_request.is_disconnected():
-                    _client_disconnected = True
-                    logger.info("[Chat API] 客户端已断开连接，停止流式输出")
-                    return True
-            except Exception:
-                pass
+        if http_request is None:
+            return False
+        _now = time.monotonic()
+        if _now - _last_disconnect_probe < _DISCONNECT_PROBE_INTERVAL:
+            return False
+        _last_disconnect_probe = _now
+        try:
+            if await http_request.is_disconnected():
+                _client_disconnected = True
+                logger.info("[Chat API] 客户端已断开连接，停止流式输出")
+                return True
+        except Exception:
+            pass
         return False
 
     # ── SSE replay session ──
@@ -1122,16 +1300,17 @@ async def _stream_chat(
                         list(session.context.messages) if hasattr(session, "context") else []
                     )
 
-                    # ── 参考 xiaozhi：每轮对话自动查询记忆，注入世界状态上下文 ──
+                    # ── 每轮对话记忆注入已「归一」到 Agent 准备阶段 ──
+                    # 世界状态 / 相关记忆 / 实体图谱 / 时间线由
+                    # Agent._prepare_session_context 统一注入一次（桌面/IM/CLI
+                    # 共用），路由层只保留推理骨架（代码驱动，非记忆读取）。
                     logger.info(
                         f"[Injection] Entering injection block, session_messages_history len={len(session_messages_history)}"
                     )
                     try:
-                        _okmem_brain_root()  # 解析 okmem 根并确保可导入
-
                         # 0. 推理预处理：问题类型打分 → 协同编排 → 注入（代码驱动）
                         _user_msg = chat_request.message or ""
-                        _reasoning_prompt = _build_reasoning_injection(_user_msg)
+                        _reasoning_prompt = await build_reasoning_injection_async(_user_msg)
                         if _reasoning_prompt:
                             session_messages_history.insert(
                                 0, {"role": "system", "content": _reasoning_prompt}
@@ -1139,76 +1318,9 @@ async def _stream_chat(
                             logger.info(
                                 f"[Reasoning] plan injected: {len(_reasoning_prompt)} chars"
                             )
-
-                        # 1. 注入世界状态
-                        from okmem.world_model import get_world_state_cached
-
-                        _db = _okmem_memory_db()
-                        _world = get_world_state_cached(_db, user_input=chat_request.message or "")
-                        if _world and len(_world) > 50:
-                            _ctx_msg = {
-                                "role": "system",
-                                "content": f"【世界状态上下文】\n{_world}\n\n（以上是当前世界状态和历史记忆摘要，请基于这些上下文理解用户的问题。）",
-                            }
-                            session_messages_history.insert(0, _ctx_msg)
-                            logger.info(
-                                f"[WorldState] injected into session_messages: {len(_world)} chars"
-                            )
-
-                        # 2. 注入相关历史对话记忆（参考 xiaozhi：根据 query 自动检索）
-                        from okmem.agent import AgentMemory
-
-                        _agent = AgentMemory(db_path=_db)
-                        _recall = _agent.recall_for(chat_request.message or "", budget_chars=500)
-                        _recall_text = _recall.get("text", "")
-                        # 只保留 L2 结论记忆，去掉 L3 原文窗口（原始对话记录价值不高）
-                        if "[L3 原文窗口]" in _recall_text:
-                            _recall_text = _recall_text.split("[L3 原文窗口]")[0].strip()
-
-                        # 3. 注入实体图谱（解决记忆间缺乏关联的问题）
-                        from okmem.world_model import build_entity_graph
-
-                        _graph = build_entity_graph(_db, limit=30)
-                        _ents = _graph.get("entities", {})
-                        _graph_lines = []
-                        for name, info in list(_ents.items())[:12]:
-                            _cat = info.get("category", "")
-                            _cnt = info.get("mentions", 0)
-                            _graph_lines.append(f"  - {name}（{_cat}，提及{_cnt}次）")
-                        _graph_text = "\n".join(_graph_lines)
-
-                        # 组装历史记忆 + 实体图谱 + 时间线推演
-                        _history_content = ""
-                        if _recall_text and len(_recall_text) > 50:
-                            _history_content += f"【相关历史记忆】\n{_recall_text}\n\n"
-                        if _graph_text:
-                            _history_content += f"【当前世界实体图谱】\n{_graph_text}\n\n"
-
-                        # 4. 注入时间线推演（让记忆有"生长"演化的感觉）
-                        from okmem.world_model import build_timeline
-
-                        _timeline = build_timeline(_db, days=30, limit=8)
-                        if _timeline:
-                            _tl_lines = []
-                            for t in _timeline[:6]:
-                                _date = t.get("date", "?")
-                                _summary = t.get("summary", "")[:80]
-                                _tl_lines.append(f"  - {_date}：{_summary}")
-                            _tl_text = "\n".join(_tl_lines)
-                            _history_content += f"【记忆演化时间线】\n{_tl_text}\n\n（以上是记忆随时间演化的关键节点，系统在持续生长和积累。）"
-
-                        if _history_content:
-                            _mem_msg = {
-                                "role": "system",
-                                "content": _history_content,
-                            }
-                            session_messages_history.insert(1, _mem_msg)
-                            logger.info(
-                                f"[HistoryMem+Graph+Timeline] injected into session_messages: {len(_history_content)} chars"
-                            )
                     except Exception as _e:
                         logger.warning(
-                            f"[WorldState/Reasoning] injection failed: {type(_e).__name__}: {_e}"
+                            f"[Reasoning] injection failed: {type(_e).__name__}: {_e}"
                         )
 
                     session_manager.mark_dirty()
@@ -1597,163 +1709,9 @@ async def _stream_chat(
                 except (json.JSONDecodeError, TypeError, KeyError):
                     pass
 
-        # ── 语音回复：自动分段合成并注入 voice artifact ──
-        # 回复完成后，若 voice_config 开启 ``tts.reply_voice``，用 openkitsune.voice
-        # 引擎合成 mp3：按句界分段（segment_text_for_tts），逐段合成后用 ffmpeg 合并
-        # 并在段间垫入静音（gap_ms），避免长文本无法合成与断句生硬。以
-        # ``artifact_type="voice"`` 事件下发（前端 Artifacts 渲染 <audio> 播放器），
-        # 同时并入 ``_collected_artifacts`` 随 assistant 消息持久化，历史重放可见。
-        # 合成失败 / 超时一律静默跳过，绝不阻塞文本回复。
-        if not _agent_errored and not _client_disconnected and _full_reply.strip():
-            try:
-                from openkitsune.voice.config import get_tts_config
-
-                _tts_cfg = get_tts_config()
-                _rv = _tts_cfg.get("reply_voice")
-                _rv = _rv if isinstance(_rv, dict) else {}
-                _has_voice_art = any(
-                    (isinstance(a, dict) and a.get("artifact_type") == "voice")
-                    for a in _collected_artifacts
-                )
-                if _rv.get("enabled") and not _has_voice_art:
-                    from openkitsune.voice.text_normalize import prepare_spoken_text
-
-                    _spoken = prepare_spoken_text(_full_reply, max_chars=None)
-                    # 总字数上限：max_total_chars > 旧键 max_chars（二者兼容）
-                    _max_total = int(_rv.get("max_total_chars") or _rv.get("max_chars") or 2000)
-                    if _spoken and len(_spoken) <= _max_total:
-                        try:
-                            from pathlib import Path as _Path
-
-                            from openkitsune.core.working_directory import (
-                                session_working_directory,
-                            )
-
-                            _ws = session_working_directory(session, require_available=True)
-                            _voice_dir = _Path(_ws) / "voice_replies"
-                            _voice_dir.mkdir(parents=True, exist_ok=True)
-                            _stem = f"reply_{turn_id.replace(':', '_')}"
-                            _provider = str(_rv.get("provider") or "").strip() or None
-                            # 句界分段（可关闭；关闭时退化为旧行为：整段 ≤ 上限才合成）
-                            _segment_on = bool(_rv.get("segment", True))
-                            if _segment_on:
-                                from openkitsune.voice.audio import segment_text_for_tts
-
-                                _max_chunk = int(_rv.get("max_chunk_chars") or 300)
-                                _segments = segment_text_for_tts(_spoken, max_chunk=_max_chunk)
-                            else:
-                                _segments = [_spoken] if _spoken else []
-                            _gap_ms = int(_rv.get("gap_ms") or 350)
-                            _timeout = float(_rv.get("timeout_seconds") or 60.0)
-                            _voice_file = ""
-                            _collected_parts: list[str] = []
-
-                            if _segments:
-                                from openkitsune.voice.audio import (
-                                    _remove_quietly as _rm_part,
-                                )
-                                from openkitsune.voice.tts import synthesize_text
-
-                                async def _synthesize_segments() -> None:
-                                    for _si, _seg in enumerate(_segments, start=1):
-                                        _is_only = len(_segments) == 1
-                                        _part_path = (
-                                            _voice_dir / f"{_stem}.mp3"
-                                            if _is_only
-                                            else _voice_dir / f"{_stem}.part{_si:02d}.mp3"
-                                        )
-                                        _res = await asyncio.to_thread(
-                                            synthesize_text,
-                                            _seg,
-                                            provider=_provider,
-                                            output_path=str(_part_path),
-                                            tts_config=_tts_cfg,
-                                        )
-                                        _pf = _res.get("paths")[0] if _res.get("paths") else ""
-                                        if (
-                                            _pf
-                                            and _Path(_pf).is_file()
-                                            and _Path(_pf).stat().st_size > 0
-                                        ):
-                                            _collected_parts.append(str(_Path(_pf).resolve()))
-
-                                try:
-                                    await asyncio.wait_for(_synthesize_segments(), timeout=_timeout)
-                                    _parts = list(_collected_parts)
-                                    if len(_parts) == 1:
-                                        _voice_file = _parts[0]
-                                    elif len(_parts) > 1:
-                                        from openkitsune.voice.audio import (
-                                            concat_audio_files,
-                                        )
-
-                                        _merged = concat_audio_files(
-                                            _parts,
-                                            str(_voice_dir / f"{_stem}.mp3"),
-                                            gap_ms=_gap_ms,
-                                        )
-                                        if (
-                                            _merged
-                                            and _Path(_merged).is_file()
-                                            and _Path(_merged).stat().st_size > 0
-                                        ):
-                                            _voice_file = _merged
-                                        else:
-                                            logger.warning(
-                                                "[Chat API] Reply voice segment merge failed; "
-                                                "dropping segmented voice"
-                                            )
-                                except TimeoutError:
-                                    logger.warning(
-                                        "[Chat API] Reply voice synthesis timed out "
-                                        "(%d segments); dropping voice",
-                                        len(_segments),
-                                    )
-
-                                # 清理未被选为最终产物的分块文件
-                                _keep = {os.path.abspath(_voice_file)} if _voice_file else set()
-                                for _p in _collected_parts:
-                                    if os.path.abspath(_p) not in _keep:
-                                        _rm_part(_p)
-
-                            if _voice_file:
-                                from urllib.parse import quote
-
-                                _vp = _Path(_voice_file).resolve()
-                                if _vp.is_file() and _vp.stat().st_size > 0:
-                                    _voice_art = {
-                                        "artifact_type": "voice",
-                                        "file_url": (
-                                            f"/api/files?path={quote(str(_vp))}"
-                                            f"&conversation_id={quote(conversation_id)}"
-                                        ),
-                                        "path": str(_vp),
-                                        "name": _vp.name,
-                                        "caption": _rv.get("caption") or "语音回复（自动播放）",
-                                        "size": _vp.stat().st_size,
-                                        # 仅 live SSE 事件携带自动播放标记；持久化副本显式
-                                        # 关闭，避免切换/重放旧会话时突然出声。
-                                        "auto_play": bool(_rv.get("auto_play", True)),
-                                    }
-                                    _collected_artifacts.append({**_voice_art, "auto_play": False})
-                                    yield _sse("artifact", _voice_art)
-                                    _last_emit_ts = time.time()
-                                    logger.info(
-                                        "[Chat API] Reply voice injected: %s (%d bytes, "
-                                        "%d segments)",
-                                        _vp.name,
-                                        _vp.stat().st_size,
-                                        len(_segments),
-                                    )
-                        except Exception as _voice_err:
-                            logger.warning(
-                                "[Chat API] Reply voice synthesis skipped: %s", _voice_err
-                            )
-            except Exception:
-                pass
-
         # --- Save assistant response to session ---
         _save_done = True
+        _assistant_saved = False
 
         # Collect usage once and reuse the same payload for SSE and session history.
         # Missing provider usage must not be persisted as a real-looking zero.
@@ -1842,7 +1800,16 @@ async def _stream_chat(
                     todo_snapshot=_last_todo_snapshot,
                     progress_events=_progress_events,
                 )
-                session.add_message("assistant", assistant_text_to_save, **_msg_meta)
+                _pending_stem = _pending_voice_stem(
+                    turn_id, _full_reply, _collected_artifacts
+                )
+                if _pending_stem:
+                    # 「对账」标记：语音将在 done 之后异步合成。若进程在
+                    # 「音频已落盘、元数据未回填」之间退出，历史读取据此补写。
+                    _msg_meta["voice_pending"] = _pending_stem
+                _assistant_saved = bool(
+                    session.add_message("assistant", assistant_text_to_save, **_msg_meta)
+                )
                 if session_manager:
                     await asyncio.to_thread(session_manager.persist)
             except Exception as e:
@@ -1879,6 +1846,44 @@ async def _stream_chat(
                     ),
                 },
             )
+
+        # ── 语音回复：独立后台任务，与 SSE 生命周期彻底解耦 ──
+        # 「归一」：合成/回填/落盘都在 _synthesize_reply_voice_artifact 内完成。
+        # done 之后只给 live 转发一个很短的宽限（_VOICE_LIVE_GRACE_SECONDS）：
+        # 快合成 → 立即下发 artifact；慢合成 → 连接立刻释放，任务在后台继续
+        # 并自行回填，客户端下次拉历史即可看到语音。
+        if not _agent_errored and not _client_disconnected and _full_reply.strip():
+            _voice_task = asyncio.create_task(
+                _synthesize_reply_voice_artifact(
+                    session=session,
+                    session_manager=session_manager,
+                    conversation_id=conversation_id,
+                    turn_id=turn_id,
+                    full_reply=_full_reply,
+                    collected_artifacts=_collected_artifacts,
+                    assistant_saved=_assistant_saved,
+                )
+            )
+            _VOICE_BACKGROUND_TASKS.add(_voice_task)
+            _voice_task.add_done_callback(_discard_voice_task)
+            try:
+                _voice_live = await asyncio.wait_for(
+                    asyncio.shield(_voice_task),
+                    timeout=_VOICE_LIVE_GRACE_SECONDS,
+                )
+            except TimeoutError:
+                # 超过宽限：不再占用连接，任务继续在后台合成并落盘。
+                logger.info(
+                    "[Chat API] Reply voice still running after grace; closing stream"
+                )
+                _voice_live = None
+            except asyncio.CancelledError:
+                raise
+            except Exception as _voice_err:
+                logger.warning("[Chat API] Reply voice task failed: %s", _voice_err)
+                _voice_live = None
+            if _voice_live:
+                yield _sse("artifact", _voice_live)
 
     except Exception as e:
         logger.error(f"Chat stream error: {e}", exc_info=True)

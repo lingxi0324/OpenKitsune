@@ -9,6 +9,7 @@ and you must opt in to them per clone.
 | Hook | Purpose |
 |------|---------|
 | [`prepare-commit-msg`](./prepare-commit-msg) | Strip AI co-author trailers (`Co-authored-by: Cursor <cursoragent@cursor.com>`, `Made-with: Cursor`) that some AI coding tools auto-inject, so the git history attribution stays with the human contributor's `git config`. |
+| [`pre-commit`](./pre-commit) | Run `ruff check` on staged Python files and `git diff --cached --check` before the commit is created. If ruff is not available locally, lint is skipped with a warning; CI still runs `ruff check src/`. |
 
 ## How to enable for this clone
 
@@ -39,9 +40,10 @@ You should enable `core.hooksPath .githooks` if any of the following is true:
 
 - You contribute through Cursor IDE, Cursor CLI, or Cursor Cloud Agent.
 - You contribute through any AI coding tool that appends an attribution trailer to commits.
+- You want ruff and whitespace failures to block the commit locally, before CI reports them.
 - You're not sure whether your tooling injects trailers, and you want a safety net.
 
-If you commit by hand and your tools do not inject trailers, you do not need this hook.
+If you commit by hand, your tools do not inject trailers, and you run `ruff check` yourself, you do not need these hooks.
 
 ## Trade-offs
 

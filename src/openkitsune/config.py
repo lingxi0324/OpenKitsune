@@ -390,10 +390,13 @@ class Settings(BaseSettings):
         description="视角切换交付前终审总开关（False=完全恢复原行为，不触发不调模型）",
     )
     view_switch_review_max_tokens: int = Field(
-        default=200,
+        default=512,
         ge=32,
         le=1000,
-        description="审查结论输出预算（token）",
+        description=(
+            "审查结论输出预算（token）。200 在推理型本地模型上会被 reasoning_content "
+            "吃满（实测 tokens_out=200），终审结论被截断后仍返回「通过」，等于终审失效"
+        ),
     )
     view_switch_review_max_repair_tokens: int = Field(
         default=800,
@@ -531,10 +534,17 @@ class Settings(BaseSettings):
 
     # === 工具并行执行 ===
     # 单轮模型返回多个 tool_use/tool_calls 时，Agent 可选择并行执行工具以提升吞吐。
-    # 默认 1：保持现有串行语义（最安全，尤其是带“思维链连续性”的工具链）。
+    # 白名单内的并发安全（只读）工具可并行，非白名单工具仍按批次串行。
     tool_max_parallel: int = Field(
-        default=1,
-        description="单轮并行工具调用最大并发数（默认 1=串行；>1 启用并行）",
+        default=4,
+        description="单轮并行工具调用最大并发数（默认 4；1=完全串行）",
+    )
+    tool_parallel_whitelist_enabled: bool = Field(
+        default=True,
+        description=(
+            "启用工具并行白名单：即使开启工具间中断检查，并发安全（只读）工具"
+            "也允许并行执行；非白名单工具保持串行"
+        ),
     )
     tool_hard_timeout_seconds: int = Field(
         default=0,

@@ -1343,10 +1343,18 @@ export function ChatView({
     try { const v = localStorage.getItem("chat_displayMode"); return (v === "bubble" || v === "flat") ? v : "flat"; }
     catch { return "flat"; }
   });
+  // 后台任务模式（A 方案）：提交后轮询任务状态，完成后一次性渲染，不依赖 SSE 长连接。
+  const [asyncTaskMode, setAsyncTaskMode] = useState(() => {
+    try { return localStorage.getItem("chat_asyncTaskMode") === "true"; }
+    catch { return false; }
+  });
+  const asyncTaskModeRef = useRef(asyncTaskMode);
+  useEffect(() => { asyncTaskModeRef.current = asyncTaskMode; }, [asyncTaskMode]);
 
   // 持久化用户偏好
   useEffect(() => { try { localStorage.setItem("chat_showChain", String(showChain)); } catch {} }, [showChain]);
   useEffect(() => { try { localStorage.setItem("chat_displayMode", displayMode); } catch {} }, [displayMode]);
+  useEffect(() => { try { localStorage.setItem("chat_asyncTaskMode", String(asyncTaskMode)); } catch {} }, [asyncTaskMode]);
 
   useEffect(() => {
     if (!newConversationMenuOpen) return;
@@ -4100,6 +4108,184 @@ export function ChatView({
       setTimeout(poll, initialDelay);
     };
 
+    // ── 后台任务模式（A 方案）：提交 → 轮询 → 一次性渲染 ──
+    // 与 TG 适配器同构：任务在后端后台跑完整轮，不依赖当前 HTTP/SSE 连接。
+    const runAsyncChatTask = async (payload: string, headers: Record<string, string>) => {
+      type AsyncPendingAction = {
+        type?: string;
+        question?: string;
+        message?: string;
+        approval_id?: string;
+      };
+      type AsyncTaskPoll = {
+        status?: string;
+        message?: string;
+        pending_action?: AsyncPendingAction | null;
+        error?: { code?: string; message?: string } | null;
+      };
+      const patchAssistant = (patch: Partial<ChatMessage>) => {
+        updateMessages((prev) => prev.map((m) => (m.id === assistantMsg.id ? { ...m, ...patch } : m)));
+      };
+      sctx.asyncPollAbort = new AbortController();
+      const pollSignal = sctx.asyncPollAbort.signal;
+
+      let submitResp: Response;
+      try {
+        submitResp = await safeFetchResponse(`${apiBase}/api/chat/tasks`, {
+          method: "POST",
+          headers,
+          body: payload,
+          signal: abort.signal,
+        });
+      } catch (err) {
+        if (abort.signal.aborted) {
+          patchAssistant({ streaming: false, streamStatus: null });
+          return;
+        }
+        const errText = err instanceof Error ? err.message : String(err);
+        patchAssistant({ content: `连接失败：${errText}`, streaming: false, streamStatus: null });
+        sctx._hadError = true;
+        return;
+      }
+
+      if (!submitResp.ok) {
+        if (submitResp.status === 409) {
+          const busyData = await submitResp.json().catch(() => null);
+          if (busyData?.error === "conversation_busy") {
+            const busyCid = busyData.busy_client_id as string;
+            setBusyConversations((prev) => { const m = new Map(prev); m.set(thisConvId, busyCid); return m; });
+            patchAssistant({ content: t("chat.busyOnOtherDevice"), streaming: false, streamStatus: null });
+            updateConvStatus(thisConvId, "idle");
+            return;
+          }
+        }
+        let displayError = `错误：${submitResp.status} 请求失败`;
+        try {
+          const contentType = submitResp.headers.get("content-type") || "";
+          if (contentType.includes("application/json")) {
+            const data = await submitResp.json().catch(() => null);
+            const pickText = (value: unknown): string => {
+              if (typeof value === "string") return value;
+              if (value == null) return "";
+              try { return JSON.stringify(value); } catch { return String(value); }
+            };
+            displayError = [
+              `错误：${submitResp.status}`,
+              pickText(data?.message || data?.detail || data?.error),
+              pickText(data?.hint),
+            ].filter(Boolean).join("\n\n");
+          }
+        } catch { /* keep compact fallback */ }
+        patchAssistant({ content: displayError, streaming: false, streamStatus: null });
+        sctx._hadError = true;
+        return;
+      }
+
+      const submitted = await submitResp.json().catch(() => null) as { task_id?: string } | null;
+      const taskId = submitted?.task_id;
+      if (!taskId) {
+        patchAssistant({ content: "后台任务创建失败：响应缺少 task_id", streaming: false, streamStatus: null });
+        sctx._hadError = true;
+        return;
+      }
+      sctx.asyncTaskId = taskId;
+      const startedAt = Date.now();
+      const runningLabel = (seconds: number) =>
+        t("chat.asyncTaskRunning", { seconds: String(seconds) });
+      patchAssistant({ streamStatus: runningLabel(0) });
+
+      while (!pollSignal.aborted && !sctx.userStopped) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 1500));
+        if (pollSignal.aborted || sctx.userStopped) break;
+        if (streamContexts.current.get(thisConvId) !== sctx) break;
+
+        let pollResp: Response;
+        try {
+          pollResp = await safeFetch(
+            `${apiBase}/api/chat/tasks/${encodeURIComponent(taskId)}`,
+            { signal: pollSignal },
+          );
+        } catch {
+          if (pollSignal.aborted) break;
+          continue;
+        }
+
+        if (!pollResp.ok) {
+          if (pollResp.status === 404) {
+            patchAssistant({
+              content: t("chat.asyncTaskExpired", "后台任务已过期，请重新发送。"),
+              streaming: false,
+              streamStatus: null,
+            });
+            sctx._hadError = true;
+            sctx.asyncTaskId = null;
+            return;
+          }
+          continue;
+        }
+
+        const data = await pollResp.json().catch(() => null) as AsyncTaskPoll | null;
+        const status = data?.status;
+        if (!status) continue;
+
+        if (status === "queued" || status === "running") {
+          patchAssistant({ streamStatus: runningLabel(Math.floor((Date.now() - startedAt) / 1000)) });
+          continue;
+        }
+
+        if (status === "succeeded" || status === "awaiting_action") {
+          const action = data?.pending_action ?? null;
+          if (action?.type === "ask_user" || action?.type === "confirmation") {
+            patchAssistant({
+              content: "",
+              askUser: { question: action.question || data?.message || "", kind: "normal" },
+              streaming: false,
+              streamStatus: null,
+            });
+          } else {
+            patchAssistant({
+              content: data?.message || "",
+              streaming: false,
+              streamStatus: null,
+            });
+          }
+          sctx.asyncTaskId = null;
+          return;
+        }
+
+        if (status === "cancelled") {
+          patchAssistant({
+            content: t("chat.asyncTaskCancelled", "（已中止）"),
+            streaming: false,
+            streamStatus: null,
+          });
+          sctx.asyncTaskId = null;
+          return;
+        }
+
+        if (status === "failed" || status === "expired") {
+          patchAssistant({
+            content: `错误：${data?.error?.message || t("chat.asyncTaskFailed", "后台任务失败")}`,
+            streaming: false,
+            streamStatus: null,
+          });
+          sctx._hadError = true;
+          sctx.asyncTaskId = null;
+          return;
+        }
+      }
+
+      // 本地中止（用户停止 / 切换会话）：保留已显示内容并结束 streaming 态。
+      const liveMsg = streamContexts.current.get(thisConvId)?.messages.find((m) => m.id === assistantMsg.id);
+      if (liveMsg?.streaming) {
+        patchAssistant({
+          content: liveMsg.content || t("chat.asyncTaskCancelled", "（已中止）"),
+          streaming: false,
+          streamStatus: null,
+        });
+      }
+    };
+
     // [2026-10-09] 等待计时器句柄（声明在 try 外，finally 才能清理；try 内块级变量对 catch/finally 不可见）
     let waitTick: number | null = null;
     try {
@@ -4170,6 +4356,19 @@ export function ChatView({
       // /api/chat 永远是开新 turn，因此这里固定不带 Last-Event-ID。
       const _headers: Record<string, string> = { "Content-Type": "application/json" };
       const requestBody = JSON.stringify(body);
+
+      // 后台任务模式：不建立 SSE 长连接，提交后轮询任务状态。
+      // plan 模式 / 断点恢复 / 组织路由仍走原 SSE 路径。
+      const useAsyncTask =
+        asyncTaskModeRef.current &&
+        effectiveMode !== "plan" &&
+        !isResumeTransport &&
+        !orgRouteActive;
+      if (useAsyncTask) {
+        await runAsyncChatTask(requestBody, _headers);
+        return;
+      }
+
       const fetchStartedAt = performance.now();
       logger.info("ChatTiming", "before_fetch", {
         traceId: sendTraceId,
@@ -6221,6 +6420,21 @@ export function ChatView({
       });
       return;
     }
+    // 后台任务模式：取消后端任务并停止轮询。
+    const asyncCtx = conversationId ? streamContexts.current.get(conversationId) : null;
+    if (asyncCtx?.asyncTaskId) {
+      const taskId = asyncCtx.asyncTaskId;
+      safeFetch(`${apiBaseRef.current}/api/chat/tasks/${encodeURIComponent(taskId)}/cancel`, {
+        method: "POST",
+      }).catch(() => {
+        notifyError("后台任务停止请求失败，请稍后重试");
+      });
+      setTimeout(() => {
+        const cid = activeConvIdRef.current;
+        if (cid) stopStreaming(cid);
+      }, 1200);
+      return;
+    }
     safeFetch(`${apiBase}/api/chat/cancel`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -7703,6 +7917,26 @@ export function ChatView({
             style={{ opacity: showChain ? 1 : 0.4 }}
           >
             <IconZap size={14} />
+          </button>
+
+          <button
+            onClick={() => setAsyncTaskMode(v => !v)}
+            className="chatTopBarBtn"
+            disabled={chatMode === "plan"}
+            title={
+              chatMode === "plan"
+                ? t("chat.asyncTaskModePlanUnsupported", "plan 模式不支持后台任务模式")
+                : asyncTaskMode
+                  ? t("chat.asyncTaskModeOn", "后台任务模式：已开启（完成后一次性输出）")
+                  : t("chat.asyncTaskModeOff", "后台任务模式：关闭（流式输出）")
+            }
+            style={{
+              opacity: chatMode === "plan" ? 0.25 : asyncTaskMode ? 1 : 0.4,
+              background: asyncTaskMode ? "rgba(37,99,235,0.08)" : "transparent",
+              cursor: chatMode === "plan" ? "not-allowed" : "pointer",
+            }}
+          >
+            <IconHourglass size={14} />
           </button>
 
           <button

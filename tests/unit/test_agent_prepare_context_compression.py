@@ -398,3 +398,54 @@ async def test_finalize_schedules_trait_mining_after_lifecycle_completion() -> N
         "lifecycle_finished",
         ("trait_scheduled", "记住我喜欢简短回答", "session-1"),
     ]
+
+
+@pytest.mark.asyncio
+async def test_finalize_reports_failed_turn_for_verify_incomplete() -> None:
+    """verify_incomplete 不得在收尾阶段被记成 success=True。
+
+    2026-11-30 22:35 会话：G9 已回滚、reasoning 已判失败，但 TaskMonitor、
+    memory end_session 与生命周期钩子都收到 success=True，用户侧看不到失败信号。
+    """
+    agent = Agent.__new__(Agent)
+    agent.reasoning_engine = SimpleNamespace(
+        _last_react_trace=[], _last_exit_reason="verify_incomplete"
+    )
+    agent._last_finalized_trace = []
+    agent._last_usage_summary = {}
+    agent._current_user_message = ""
+    agent._current_conversation_id = "conversation-1"
+    agent._extract_usage_summary = lambda _trace: {}
+    agent._extract_outbound_attachments = lambda _calls, _results: []
+    agent._last_react_trace = []
+    monitor_calls: dict = {}
+
+    def _complete(**kwargs):
+        monitor_calls.update(kwargs)
+        return SimpleNamespace(retrospect_needed=False)
+
+    end_session_calls: list[dict] = []
+    agent.memory_manager = SimpleNamespace(
+        record_turn=lambda *_args, **_kwargs: None,
+        end_session=lambda *_args, **kwargs: end_session_calls.append(kwargs),
+    )
+    lifecycle_calls: list[dict] = []
+
+    async def _finish_lifecycle(**kwargs):
+        lifecycle_calls.append(kwargs)
+
+    agent._finish_agent_run_lifecycle_once = _finish_lifecycle
+    agent._schedule_trait_mining_background = lambda *_args, **_kwargs: None
+
+    await agent._finalize_session(
+        response_text="先拉架构全景，再看具体痛点。",
+        session=None,
+        session_id="session-1",
+        task_monitor=SimpleNamespace(complete=_complete),
+    )
+
+    assert monitor_calls["success"] is False
+    assert "verify_incomplete" in monitor_calls["error"]
+    assert end_session_calls and end_session_calls[0]["success"] is False
+    assert lifecycle_calls and lifecycle_calls[0]["success"] is False
+    assert lifecycle_calls[0]["status"] == "failed"

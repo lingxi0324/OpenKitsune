@@ -231,9 +231,9 @@ def test_primary_accuracy_not_worse_than_legacy_first_match(
 
 
 def test_chat_injection_uses_the_plan() -> None:
-    from openkitsune.api.routes.chat import _build_reasoning_injection
+    from openkitsune.agent.reasoning_evidence import build_reasoning_injection_with_evidence
 
-    prompt = _build_reasoning_injection("为什么这个方案既有效率问题又有公平问题，怎么权衡？")
+    prompt = build_reasoning_injection_with_evidence("为什么这个方案既有效率问题又有公平问题，怎么权衡？")
     assert "推理编排" in prompt
     assert "反证" in prompt
     assert "勿复述" in prompt
@@ -246,7 +246,7 @@ def test_chat_injection_uses_the_plan() -> None:
 
 
 def test_chat_injection_is_skipped_without_method_signal() -> None:
-    from openkitsune.api.routes.chat import _build_reasoning_injection
+    from openkitsune.agent.reasoning_evidence import build_reasoning_injection_with_evidence
 
-    assert _build_reasoning_injection("把这段文字改得更正式一点") == ""
-    assert _build_reasoning_injection("") == ""
+    assert build_reasoning_injection_with_evidence("把这段文字改得更正式一点") == ""
+    assert build_reasoning_injection_with_evidence("") == ""

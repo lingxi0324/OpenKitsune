@@ -326,7 +326,7 @@ _INTERRUPT_BEHAVIOR_MAP: dict[str, InterruptBehavior] = {
     ...
     # block-class: kill causes data corruption or orphan resources
     "write_file": "block",
-    "run_shell": "block",
+    "bash_start": "block",
     "browser_click": "block",
     "memory_save": "block",
     "call_mcp_tool": "block",  # conservative default; MCP annotations refine

@@ -711,6 +711,66 @@ def _patch_entry_todo(entry: dict, todo: dict) -> None:
     entry["parts"] = patched_parts
 
 
+def _reconcile_voice_artifacts(session, conversation_id: str, page: list[tuple[int, dict]]) -> None:
+    """「对账」：把已生成但未回填的语音产物补进会话消息。
+
+    回复语音在 ``done`` 之后异步合成；若进程在「音频文件已落盘、消息元数据未
+    回填」之间退出，会话里会留下 ``voice_pending`` 期望文件名。历史读取时按该
+    文件名核对磁盘，命中则就地补写 artifact（``auto_play=False``，避免重放突
+    然出声），从而覆盖崩溃/取消留下的窗口。
+    """
+    if session is None:
+        return
+    try:
+        from openkitsune.core.working_directory import session_working_directory
+
+        voice_dir = session_working_directory(session, require_available=False) / "voice_replies"
+    except Exception:
+        return
+    if not voice_dir.is_dir():
+        return
+
+    from urllib.parse import quote
+
+    for _idx, msg in page:
+        if not isinstance(msg, dict) or msg.get("role") != "assistant":
+            continue
+        stem = msg.get("voice_pending")
+        if not isinstance(stem, str) or not stem:
+            continue
+        artifacts = msg.get("artifacts")
+        if not isinstance(artifacts, list):
+            artifacts = []
+        if any(isinstance(a, dict) and a.get("artifact_type") == "voice" for a in artifacts):
+            msg.pop("voice_pending", None)
+            continue
+        candidate = voice_dir / f"{stem}.mp3"
+        try:
+            if not candidate.is_file() or candidate.stat().st_size <= 0:
+                continue
+            resolved = candidate.resolve()
+            size = resolved.stat().st_size
+        except OSError:
+            continue
+        artifacts.append(
+            {
+                "artifact_type": "voice",
+                "file_url": (
+                    f"/api/files?path={quote(str(resolved))}"
+                    f"&conversation_id={quote(conversation_id)}"
+                ),
+                "path": str(resolved),
+                "name": resolved.name,
+                "caption": "语音回复（自动播放）",
+                "size": size,
+                "auto_play": False,
+            }
+        )
+        msg["artifacts"] = artifacts
+        msg.pop("voice_pending", None)
+        logger.info("[Sessions] Recovered pending voice artifact: %s", resolved.name)
+
+
 def _reconcile_history_todo_lifecycle(
     entries: list[dict],
     visible: list[tuple[int, dict]],
@@ -1167,6 +1227,7 @@ async def get_session_history(
         visible = [(idx, msg) for idx, msg in visible if idx < before]
 
     page = visible[-limit:]
+    _reconcile_voice_artifacts(session, conversation_id, page)
     result = [_history_entry(session, conversation_id, idx, msg) for idx, msg in page]
     result = _reconcile_history_todo_lifecycle(result, all_visible)
     start_index = page[0][0] if page else None

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Bengali (bn) — security section translations. LANG/EXTRA consumed by generate_core_i18n.py."""
 LANG = "bn"
 EXTRA = {"security": {
@@ -54,7 +53,7 @@ EXTRA = {"security": {
   "read_file": "ফাইল পড়ুন",
   "write_file": "ফাইল লিখুন",
   "delete_file": "ফাইল মুছুন",
-  "run_shell": "Shell কমান্ড চালান",
+  "bash_start": "Shell কমান্ড চালান",
   "delegate_to_agent": "Agent-কে অর্পণ করুন",
   "switch_mode": "মোড পরিবর্তন"
  },

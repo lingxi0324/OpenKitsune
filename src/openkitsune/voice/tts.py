@@ -175,6 +175,19 @@ def _is_async_engine(provider: str) -> bool:
     return provider.lower().strip() == "edge"
 
 
+def _engine_timeout_seconds(tts_config: dict[str, Any] | None) -> float:
+    """引擎单次调用超时：``request_timeout_seconds`` > ``timeout_seconds`` > 60s。"""
+    cfg = tts_config or {}
+    for key in ("request_timeout_seconds", "timeout_seconds"):
+        try:
+            value = float(cfg.get(key) or 0)
+        except (TypeError, ValueError):
+            continue
+        if value > 0:
+            return value
+    return 60.0
+
+
 def _run_engine(
     engine: Callable, text: str, output_path: str, tts_config: dict[str, Any], provider: str
 ) -> str:
@@ -183,20 +196,29 @@ def _run_engine(
     支持三种调用上下文：
     - 无事件循环：``asyncio.run()`` 新建循环
     - 已有 running loop：在线程池中 ``asyncio.run()``（不污染调用方循环）
+
+    异步引擎一律加超时：调用方（如 SSE 的 ``asyncio.wait_for``）超时后只能
+    取消等待，无法终止线程；若引擎自身无超时，故障的 TTS 服务会让该线程
+    永久挂起并占用线程池 worker，最终拖垮同进程的其它 ``to_thread`` 调用。
     """
     if not _is_async_engine(provider):
         return engine(text, output_path, tts_config)
+    timeout = _engine_timeout_seconds(tts_config)
+
+    async def _guarded() -> Any:
+        return await asyncio.wait_for(engine(text, output_path, tts_config), timeout=timeout)
+
     try:
         asyncio.get_running_loop()
         in_loop = True
     except RuntimeError:
         in_loop = False
     if not in_loop:
-        return asyncio.run(engine(text, output_path, tts_config))
+        return asyncio.run(_guarded())
     import concurrent.futures
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-        return pool.submit(asyncio.run, engine(text, output_path, tts_config)).result()
+        return pool.submit(asyncio.run, _guarded()).result()
 
 
 def _default_output_path(provider: str, fmt: str, output_dir: str) -> str:

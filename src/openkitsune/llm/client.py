@@ -1976,7 +1976,11 @@ class LLMClient:
             for p in providers
         )
         if retry_same_first or not allow_failover or _has_local_endpoint:
-            max_attempts = retry_count + 1
+            # Local model-manager applies admission control (global/per-model/
+            # agent-bucket concurrency). A transient `admission_rejected` 503
+            # usually clears within a few seconds, so give local endpoints a
+            # small queue budget instead of surfacing the first rejection.
+            max_attempts = max(retry_count + 1, 5)
         else:
             max_attempts = 1 if (has_fallback and allow_failover) else (retry_count + 1)
 
@@ -2533,6 +2537,14 @@ class LLMClient:
         """计算重试延迟（秒）。使用指数退避 + jitter。"""
         retry_after = None
         if error:
+            # model-manager admission control: retry_after_sec is usually 1s,
+            # which is too short when several requests are queued behind the
+            # global concurrency cap. Back off exponentially for these
+            # transient queue rejections so background calls do not surface
+            # as user-visible errors.
+            raw = f"{getattr(error, 'raw_body', '') or ''} {error}"
+            if getattr(error, "status_code", None) == 503 and "admission_rejected" in raw:
+                return min(2.0 ** (attempt - 1), 8.0)
             retry_after = getattr(error, "retry_after_seconds", None)
         delay_ms = calculate_retry_delay(attempt, retry_after)
         return delay_ms / 1000

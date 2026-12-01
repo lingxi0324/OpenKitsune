@@ -367,13 +367,24 @@ _INTENT_TAG_RE = re.compile(r"^\s*\[(ACTION|REPLY)\]\s*\n?", re.IGNORECASE)
 
 # [整改 2026-10-10] Stall Guard（对标 Hermes trailing_continue_intent）：
 # 检测纯文本回复是否以"预告下一步动作"结尾——模型"说了要做但没做"。
+# 完成度判定输出预算：推理型本地模型会先占满 reasoning_content，旧值 512
+# 在实测中经常恰好用满（tokens_out=512）后拿不到完整结论，判定退化为
+# 「没看到 COMPLETED 就算 INCOMPLETE」。这里给足结论输出空间。
+_VERIFY_JUDGE_MAX_TOKENS = 1024
+
 _TRAILING_CONTINUE_TAIL_PATTERNS = (
     r"(接下来|下一步|然后|接着|稍后|马上|稍等|继续)$",
     # 句中/句首预告：动作词开启新分句且分句内无句末标点（"接下来定位根因"）
     r"(?:^|[，。；！？\n])(接下来|下一步|然后|接着|稍后|马上|继续)[^，。；！？]{0,24}$",
     r"(让我|我会|我来|准备|开始|计划|尝试).{0,24}$",
-    r"先[^，。；]{1,32}再[^，。；]{0,32}$",
+    # 允许句中逗号与句末标点：「先拉架构全景，再看具体痛点。」——旧正则
+    # 既排除逗号又不允许句末句号，StallGuard 与 TaskVerify 两处同时漏判。
+    r"先[^。；！？]{1,32}再[^。；！？]{0,32}[。！？]?$",
     r"(待我|等我|让我先)",
+    # 计划式收尾的动作词覆盖「拉/看/梳理/分析…」，避免只认读取/搜索类动词。
+    r"(?:^|[，。；！？\n])(?:先|现在|接下来|下一步|随后|然后|接着)"
+    r"[^。；！？]{0,16}(?:拉|看|读|查|梳理|分析|展开|汇总|盘点|浏览|过一遍|确认|定位)"
+    r"[^。；！？]{0,24}[。！？]?$",
 )
 
 
@@ -1024,10 +1035,16 @@ NEXT: 建议的下一步"""
                     "你是任务完成度判断助手。OpenKitsune 工具在宿主环境执行，与用户聊天设备通常不是同一台机器；"
                     "必须区分「宿主内已验证完成」与「用户本机可观测完成」，不要仅凭宿主命令退出成功判定后者已完成。"
                 ),
-                max_tokens=512,
+                max_tokens=_VERIFY_JUDGE_MAX_TOKENS,
             )
 
             result = response.content.strip().upper() if response.content else ""
+            if not result:
+                logger.warning(
+                    "[TaskVerify] judge returned an empty verdict (max_tokens=%d); "
+                    "treating as INCOMPLETE",
+                    _VERIFY_JUDGE_MAX_TOKENS,
+                )
             is_completed = "STATUS: COMPLETED" in result or (
                 "COMPLETED" in result and "INCOMPLETE" not in result
             )

@@ -391,9 +391,9 @@
             <li>mypy 分层真检查：<code>config</code> / <code>llm</code> / <code>tools.definitions</code> / <code>utils</code> 已启用（含无类型函数体）；<code>llm</code> 存量 151 错已燃烧归零并纳入门禁，全量 872 文件 Success。</li>
             <li>CI 已加 <code>--cov-fail-under=45</code>、docs link check（冻结历史稿除外）、<code>ruff format --check src/ tests/ scripts/</code> 与前端 <code>vitest</code>；<code>ruff format</code> 统一 353 文件，vitest 349 条全绿（2 条账号开关断言已对齐“账户 UI 强制关闭”现状）。</li>
             <li><code>pip-audit</code>（0 漏洞）+ gitleaks 已进 CI；<code>shell=True</code> / <code>eval</code> 审查转 Phase 2。</li>
-            <li>远程闭环（2026-11-30）：本地整改已推送到 <code>origin/main</code>；当前 HEAD 的远程 CI 需跟踪至全绿，状态以 GitHub Actions 当前 <code>main</code> run 为准；<code>python_lint</code> / <code>unit_tests</code> / <code>python_test</code> / <code>security_audit</code> 的 required checks 需仓库管理员设置并核验。</li>
+            <li>远程闭环（2026-11-30）：<code>origin/main</code> → <code>efccec67dde03a5a6a94b66d9f2949061937179c</code>（Playwright transport 兼容修复）；Run 38 (<a href="https://github.com/lingxi0324/OpenKitsune/actions/runs/46345790513">46345790513</a>) <b>26/26 success</b>：<code>python_lint</code> / <code>security_audit</code> / <code>unit_tests</code> / <code>component_tests</code> / <code>integration_tests</code> / <code>e2e_tests</code> / <code>quality_tests</code> / <code>build</code> / 9 个 <code>python_test</code> matrix（Ubuntu/Windows/macOS × 3.11/3.12/3.13）全部通过；<code>setup_center_*</code> / <code>docs_links</code> / <code>plugin_sdk</code> / <code>bootstrap_unicode_path_smoke</code> 因路径过滤跳过（无相关变更）；macOS/Windows 的 <code>Event loop is closed</code> 为 pytest-asyncio teardown 的 stderr 警告，不影响退出码。</li>
           </ul>
-          <div class="exit">状态：本地门禁已落地，整改提交已推送，阶段未闭环。待办：确认当前 HEAD 远程 CI 全绿；完成分支保护设置与核验。</div>
+          <div class="exit">状态：远程 CI 全绿已确认（Run 38, efccec6），分支保护 <code>protected=false</code>，required checks 未启用。待管理员设置 <code>Settings → Branches → main</code> 并将 <code>python_lint</code> / <code>unit_tests</code> / <code>security_audit</code> / 9 个 <code>python_test</code> 矩阵设为 required；核验后 Phase 1 闭环。</div>
         </article>
         <article class="phase" style="--c:var(--accent)">
           <h3>Phase 2 · 结构治理</h3>
@@ -427,7 +427,7 @@
         ruff 21 → 0，导航文档死链 3 → 0，pre-commit 钩子已启用。
         历史研究稿与 ADR 仍有 36 条指向重构前路径的链接，Phase 3 统一做“归档标注或路径重写”，不反向修改 ADR 结论。
         <br><br>
-        <b>下一步：</b>先完成 Phase 1 远程闭环（当前提交 CI 全绿 + required checks 核验）；随后继续 Phase 2 上帝模块拆分与债务治理，最后补齐 Phase 3 文档、评审、性能基线和依赖单源产物。llm mypy、format 与 vitest 的本地门禁债务已清理，不再列为待办。
+        <b>下一步：</b>待仓库管理员配置 <code>main</code> 分支保护与 required checks（<code>python_lint</code> / <code>unit_tests</code> / <code>security_audit</code> / 9 个 <code>python_test</code> 矩阵），核验后 Phase 1 闭环；随后推进 Phase 2 上帝模块拆分与债务治理（当前 <code>chat.py</code> 3,863 行 / <code>_agent_runtime.py</code> 9,599 行 / <code>_reasoning_runtime.py</code> 8,643 行 / <code>gateway.py</code> 7,294 行，均远超单文件 ≤1,500 行的退出阈值）；最后补齐 Phase 3 文档、评审、性能基线和依赖单源产物。llm mypy、format 与 vitest 的本地门禁债务已清理，不再列为待办。
       </div>
     </section>
   </main>
@@ -562,7 +562,7 @@ const ARCH = {
         {name:'安全与认证',layer:'l7',status:'p1',role:'权限策略、审计、API auth、OIDC 账号。',code:'agent/permission.py · agent/audit.py · api/auth.py · api/routes/account_oidc.py',issues:['权限判定与工具执行分散在两处'],actions:['统一 SecurityGate，补越权回归用例']},
         {name:'自演进',layer:'l7',status:'p2',role:'失败分析、turn review、self check、生成与安装。',code:'evolution/',issues:['演进产物缺少统一质量门禁'],actions:['演进生成物必须过 lint/test 才能安装']},
         {name:'打包与发布',layer:'l7',status:'p1',role:'pyproject / hatch / Docker / install.ps1 / release workflows。',code:'pyproject.toml · hatch_build.py · Dockerfile · install.ps1',issues:['requirements.txt 手工同步','可选 extra 冲突需人工记忆'],actions:['由 pyproject 生成 requirements 并校验','冲突写进文档与安装器提示']},
-        {name:'测试与 CI',layer:'l7',status:'p0',role:'713 个测试文件、7,973 个测试函数，L0–L5 分层与跨平台矩阵。',code:'tests/ · .github/workflows/ci.yml',issues:['mypy 真检查覆盖 4 个包，其余豁免','当前 main 远程 CI 尚需确认全绿','required checks 尚未核验'],actions:['逐步扩大 mypy 真检查范围','跟踪当前 HEAD 远程 CI 至全绿','由管理员配置并核验分支保护']}
+        {name:'测试与 CI',layer:'l7',status:'p0',role:'713 个测试文件、7,973 个测试函数，L0–L5 分层与跨平台矩阵。',code:'tests/ · .github/workflows/ci.yml',issues:['mypy 真检查覆盖 4 个包，其余豁免','main 分支保护未启用，required checks 未配置'],actions:['逐步扩大 mypy 真检查范围','由管理员配置 main 分支保护与 required checks','跟踪 Python 3.13 runner 上的 pytest-asyncio teardown 警告']}
       ]
     },
     {

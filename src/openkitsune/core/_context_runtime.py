@@ -610,9 +610,26 @@ class ContextManager:
             return DEFAULT_MAX_CONTEXT_TOKENS
         return result
 
+    # 文本 token 缓存上限：system prompt / 工具目录这类长文本每轮都会被反复估算，
+    # 逐字符 Python 循环是热点；str 的 hash 在首次计算后由对象缓存，命中成本 O(1)。
+    _TEXT_TOKEN_CACHE_MAX = 512
+
     def estimate_tokens(self, text: str) -> int:
-        """估算文本的 token 数量（中英文感知）。"""
-        return _shared_estimate_tokens(text)
+        """估算文本的 token 数量（中英文感知，带内容哈希缓存）。"""
+        if not text:
+            return 0
+        cache = getattr(self, "_text_token_cache", None)
+        if cache is None:
+            cache = {}
+            self._text_token_cache = cache
+        key = (len(text), hash(text))
+        cached = cache.get(key)
+        if cached is not None:
+            return cached
+        tokens = _shared_estimate_tokens(text)
+        if len(cache) < self._TEXT_TOKEN_CACHE_MAX:
+            cache[key] = tokens
+        return tokens
 
     @staticmethod
     def static_estimate_tokens(text: str) -> int:
@@ -635,31 +652,77 @@ class ContextManager:
             total += self._estimate_single_message_tokens(msg)
         return max(total, 1)
 
+    @staticmethod
+    def _message_content_cache_key(content: Any) -> int | None:
+        """为消息 content 生成低成本缓存键（不做整段 JSON 序列化）。
+
+        列表内容（多模态 / OpenAI content blocks）此前每次估算都先对整段
+        ``json.dumps`` 再查缓存，长会话下是纯粹的重复序列化开销。改为按块
+        摘要：文本块用 str 对象自身缓存的 hash（O(1) 复用），图片/视频块在
+        本估算里是固定值、只需类型；无法安全摘要时返回 None（跳过缓存）。
+        """
+        if isinstance(content, str):
+            return hash(content)
+        if not isinstance(content, list):
+            return None
+        parts: list[object] = []
+        for item in content:
+            if isinstance(item, dict):
+                block_type = item.get("type", "")
+                if block_type in ("image", "image_url", "video", "video_url"):
+                    parts.append(block_type)
+                    continue
+                text = item.get("text", "") or item.get("content", "")
+                if isinstance(text, str) and text:
+                    parts.append((block_type, hash(text)))
+                else:
+                    # 与估算逻辑一致：无文本的未知块回退到 json.dumps(item)，
+                    # 该值无法用轻量键表达，直接放弃缓存（不序列化）。
+                    return None
+            elif isinstance(item, str):
+                parts.append(hash(item))
+            else:
+                return None
+        return hash(tuple(parts))
+
+    def _tool_calls_cache_key(self, tool_calls: Any) -> int | None:
+        """tool_calls 的轻量缓存键：按对象身份复用，避免每次估算重新序列化。
+
+        ``tool_calls`` 列表在消息生命周期内是同一个对象；此前每次估算都要
+        ``json.dumps(..., sort_keys=True)`` 才能构造缓存键，命中缓存反而比
+        不缓存更贵。这里按 id 记住已算好的键，并持有强引用确保 id 不会被复用。
+        """
+        cache = getattr(self, "_tool_calls_keys", None)
+        if cache is None:
+            cache = {}
+            self._tool_calls_keys = cache
+        entry = cache.get(id(tool_calls))
+        if entry is not None and entry[0] is tool_calls:
+            return entry[1]
+        try:
+            key = hash(
+                json.dumps(tool_calls, ensure_ascii=False, sort_keys=True, default=str)
+            )
+        except (TypeError, ValueError):
+            return None
+        if len(cache) >= 256:
+            cache.clear()
+        cache[id(tool_calls)] = (tool_calls, key)
+        return key
+
     def _estimate_single_message_tokens(self, msg: dict) -> int:
         """Estimate tokens for a single message with caching by content hash."""
         content = msg.get("content", "")
-        if isinstance(content, str):
-            cache_key = hash(content)
-        elif isinstance(content, list):
-            try:
-                cache_key = hash(
-                    json.dumps(content, ensure_ascii=False, sort_keys=True, default=str)
-                )
-            except (TypeError, ValueError):
-                cache_key = None
-        else:
-            cache_key = None
+        cache_key = self._message_content_cache_key(content)
         # P1-2 修复配套：缓存键必须包含顶层 tool_calls —— 否则带工具调用的消息
         # 与仅相同 content 的消息共享缓存，工具参数计费被缓存吞掉（实测偏差
         # 2-15 倍）。
         if cache_key is not None and msg.get("tool_calls"):
-            try:
-                tc_key = json.dumps(
-                    msg.get("tool_calls"), ensure_ascii=False, sort_keys=True, default=str
-                )
-                cache_key = hash((cache_key, tc_key))
-            except (TypeError, ValueError):
+            tc_key = self._tool_calls_cache_key(msg.get("tool_calls"))
+            if tc_key is None:
                 cache_key = None
+            else:
+                cache_key = hash((cache_key, tc_key))
         if cache_key is not None:
             cached = self._token_cache.get(cache_key)
             if cached is not None:
@@ -966,16 +1029,28 @@ class ContextManager:
         return projected
 
     def estimate_tools_tokens(self, tools: list | None) -> int:
-        """Estimate the exact provider-visible tool payload footprint."""
+        """Estimate the exact provider-visible tool payload footprint.
+
+        工具目录在一轮内是稳定的同一 list 对象；投影 + JSON 序列化 + 逐字符估算
+        是每轮每次压力计算的最大固定开销，因此按对象身份缓存单条结果。
+        """
+        if not tools:
+            return 0
+        cached = getattr(self, "_tools_token_cache", None)
+        if cached is not None and cached[0] is tools:
+            return cached[1]
         projected = self.project_tools_for_request(tools)
         if not projected:
+            self._tools_token_cache = (tools, 0)
             return 0
         try:
             payload = [tool.to_dict() if hasattr(tool, "to_dict") else tool for tool in projected]
             tools_text = json.dumps(payload, ensure_ascii=False, default=str)
-            return self.estimate_tokens(tools_text)
+            tokens = self.estimate_tokens(tools_text)
         except Exception:
-            return len(projected) * 200
+            tokens = len(projected) * 200
+        self._tools_token_cache = (tools, tokens)
+        return tokens
 
     def calculate_context_pressure(
         self,
@@ -986,8 +1061,13 @@ class ContextManager:
         max_tokens: int | None = None,
         conversation_id: str | None = None,
         last_real_input_tokens: int | None = None,
+        messages_tokens: int | None = None,
     ) -> ContextPressure:
-        """Calculate total prompt pressure from messages, system prompt, tools, and real usage."""
+        """Calculate total prompt pressure from messages, system prompt, tools, and real usage.
+
+        ``messages_tokens`` 允许调用方传入本轮已经算好的消息 token 数，避免
+        推理循环每轮对同一份历史重复做全量估算（归一：一个数只算一次）。
+        """
         from ..config import settings as _settings
 
         resolved_max = max_tokens or self.get_max_context_tokens(conversation_id=conversation_id)
@@ -996,12 +1076,20 @@ class ContextManager:
         # the API request body, so they should not inflate context pressure here.
         # Otherwise long-running tasks with many side tools see a large fixed
         # tools_tokens overhead and trip token-anomaly compaction prematurely.
-        if tools:
-            effective_tools = [t for t in tools if not (isinstance(t, dict) and t.get("_deferred"))]
+        # 仅在确实存在 _deferred 工具时才重建列表：否则保持原对象身份，
+        # 让 estimate_tools_tokens 的对象级缓存能在每轮/每次压力计算间命中。
+        if tools and any(isinstance(t, dict) and t.get("_deferred") for t in tools):
+            effective_tools = [
+                t for t in tools if not (isinstance(t, dict) and t.get("_deferred"))
+            ]
         else:
             effective_tools = tools
         tools_tokens = self.estimate_tools_tokens(effective_tools)
-        messages_tokens = self.estimate_messages_tokens(messages)
+        messages_tokens = (
+            self.estimate_messages_tokens(messages)
+            if messages_tokens is None
+            else max(int(messages_tokens), 1)
+        )
         hard_limit = resolved_max - system_tokens - tools_tokens - 500
         min_hard_limit = max(min(1024, int(resolved_max * 0.3)), 256)
         if hard_limit < min_hard_limit:
@@ -1320,8 +1408,60 @@ class ContextManager:
                 item["_cold_output_ref"] = blob_id
         return copied, refs
 
-    @transactional_compression
     async def compress_if_needed(
+        self,
+        messages: list[dict],
+        *,
+        system_prompt: str = "",
+        tools: list | None = None,
+        max_tokens: int | None = None,
+        memory_manager: object | None = None,
+        conversation_id: str | None = None,
+        last_real_input_tokens: int | None = None,
+        force: bool = False,
+        session_context: object | None = None,
+        working_directory: str | None = None,
+        persist_checkpoint: bool = False,
+        messages_tokens: int | None = None,
+    ) -> list[dict]:
+        """上下文压缩入口：先在事务装饰器之前做压力快速判定。
+
+        推理循环每轮都会调用本方法，但绝大多数轮次远离预算。快速路径直接返回
+        原列表，避免为「可能不发生的压缩」付出全量历史深拷贝、内容摘要（对整段
+        历史做 canonical JSON + sha256）、多轮 token 估算与 payload 序列化。
+        压力判定必须在 checkpoint restore 之前完成，因为 restore 可能改写消息。
+
+        ``messages_tokens`` 由调用方传入本轮已算好的消息 token 数时，压力判定
+        直接复用，不再对同一份历史重新做一次全量估算。
+        """
+        if not force and not persist_checkpoint:
+            pressure = self.calculate_context_pressure(
+                messages,
+                system_prompt=system_prompt,
+                tools=tools,
+                max_tokens=max_tokens,
+                conversation_id=conversation_id,
+                last_real_input_tokens=last_real_input_tokens,
+                messages_tokens=messages_tokens,
+            )
+            if pressure.trigger_tokens <= pressure.soft_limit:
+                return messages
+        return await self._compress_if_needed_transactional(
+            messages,
+            system_prompt=system_prompt,
+            tools=tools,
+            max_tokens=max_tokens,
+            memory_manager=memory_manager,
+            conversation_id=conversation_id,
+            last_real_input_tokens=last_real_input_tokens,
+            force=force,
+            session_context=session_context,
+            working_directory=working_directory,
+            persist_checkpoint=persist_checkpoint,
+        )
+
+    @transactional_compression
+    async def _compress_if_needed_transactional(
         self,
         messages: list[dict],
         *,

@@ -127,7 +127,7 @@ async def test_recoverable_tool_error_does_not_become_user_handoff():
 
 
 @pytest.mark.asyncio
-async def test_verify_incomplete_exhaustion_is_marked_non_normal():
+async def test_verify_incomplete_retries_once_then_exhausts_with_notice():
     response_handler = AsyncMock()
     response_handler.verify_task_completion = AsyncMock(return_value=False)
     engine = ReasoningEngine(
@@ -139,14 +139,13 @@ async def test_verify_incomplete_exhaustion_is_marked_non_normal():
     )
 
     reply = "我排查了日志，但还没有定位到所有警告来源。"
-    result = await engine._handle_final_answer(
-        decision=Decision(type=DecisionType.FINAL_ANSWER, text_content=reply),
-        working_messages=[],
-        original_messages=[{"role": "user", "content": "排查日志里的警告原因"}],
-        tools_executed_in_task=True,
-        executed_tool_names=["read_file"],
-        delivery_receipts=[],
-        all_tool_results=[
+    original_messages = [{"role": "user", "content": "排查日志里的警告原因"}]
+    common = {
+        "original_messages": original_messages,
+        "tools_executed_in_task": True,
+        "executed_tool_names": ["read_file"],
+        "delivery_receipts": [],
+        "all_tool_results": [
             {
                 "type": "tool_result",
                 "tool_use_id": "t1",
@@ -154,19 +153,41 @@ async def test_verify_incomplete_exhaustion_is_marked_non_normal():
                 "is_error": False,
             }
         ],
-        no_tool_call_count=0,
+        "no_tool_call_count": 0,
+        "no_confirmation_text_count": 0,
+        "max_no_tool_retries": 1,
+        "max_confirmation_text_retries": 1,
+        "base_force_retries": 1,
+        "conversation_id": "c1",
+    }
+    working_messages: list[dict] = []
+
+    first = await engine._handle_final_answer(
+        decision=Decision(type=DecisionType.FINAL_ANSWER, text_content=reply),
+        working_messages=working_messages,
         verify_incomplete_count=0,
-        no_confirmation_text_count=0,
-        max_no_tool_retries=1,
         max_verify_retries=1,
-        max_confirmation_text_retries=1,
-        base_force_retries=1,
-        conversation_id="c1",
+        **common,
     )
 
-    assert result == reply
+    # max_verify_retries=1 表示首次 INCOMPLETE 之后还允许一轮复核；
+    # 旧实现用 count >= max 判定，配 1 等价于零重试（用户只看到半句计划）。
+    assert isinstance(first, tuple), "首次 INCOMPLETE 应允许一次复核重试"
+
+    second = await engine._handle_final_answer(
+        decision=Decision(type=DecisionType.FINAL_ANSWER, text_content=reply),
+        working_messages=first[0],
+        verify_incomplete_count=first[2],
+        max_verify_retries=1,
+        **common,
+    )
+
+    assert isinstance(second, str)
     assert engine._last_exit_reason == "verify_incomplete"
-    response_handler.verify_task_completion.assert_awaited_once()
+    # 终局不得静默返回半成品：必须带明确失败说明与可执行的下一步。
+    assert "任务未完成" in second
+    assert "「继续」" in second
+    assert response_handler.verify_task_completion.await_count == 2
 
 
 @pytest.mark.asyncio
