@@ -1542,6 +1542,17 @@ class OpenAIProvider(LLMProvider):
         elif is_local and self.config.has_capability("thinking"):
             if request.enable_thinking:
                 body["enable_thinking"] = True
+            elif not is_always_thinking and not getattr(
+                self, "_chat_template_kwargs_unsupported", False
+            ):
+                # 「轻量调用必须真的轻」：llama.cpp / vLLM 这类本地引擎是否思考
+                # 由模型 chat template 决定，不传开关时 Qwen3 模板默认开启思考。
+                # 旧实现只在 enable_thinking=True 时下发参数，False 直接丢失，
+                # 导致 think_lightweight / 记忆提取等后台轻量请求实际按重推理跑
+                # （实测同一问题：默认 21.2s / 59 tok → 关闭后 3.8s / 7 tok）。
+                # chat_template_kwargs 是 llama.cpp 兼容层的显式开关；不支持的
+                # 引擎由 LLMClient._try_self_heal 去字段后重试一次。
+                body["chat_template_kwargs"] = {"enable_thinking": False}
 
         # OpenRouter 思考模式
         #

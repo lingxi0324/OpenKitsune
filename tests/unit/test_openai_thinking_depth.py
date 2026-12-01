@@ -28,6 +28,59 @@ def _provider(*, provider: str, model: str, base_url: str) -> OpenAIProvider:
     )
 
 
+def _light_request() -> LLMRequest:
+    return LLMRequest(
+        messages=[Message(role="user", content="hi")],
+        enable_thinking=False,
+        max_tokens=128,
+    )
+
+
+def _local_qwen_provider() -> OpenAIProvider:
+    return _provider(
+        provider="custom",
+        model="Qwen3.8-35B-A3B-IQ3_M",
+        base_url="http://127.0.0.1:8240/v1",
+    )
+
+
+def test_local_endpoint_disables_thinking_via_chat_template_kwargs():
+    """llama.cpp 系按 chat template 决定思考：关闭时必须显式下发。"""
+    body = _local_qwen_provider()._build_request_body(_light_request())
+
+    assert body["chat_template_kwargs"] == {"enable_thinking": False}
+    assert "enable_thinking" not in body
+
+
+def test_local_endpoint_keeps_thinking_on_when_requested():
+    body = _local_qwen_provider()._build_request_body(_request("medium"))
+
+    assert body["enable_thinking"] is True
+    assert "chat_template_kwargs" not in body
+
+
+def test_local_endpoint_stops_sending_kwargs_after_rejection():
+    provider = _local_qwen_provider()
+    provider._chat_template_kwargs_unsupported = True
+
+    body = provider._build_request_body(_light_request())
+
+    assert "chat_template_kwargs" not in body
+
+
+def test_remote_endpoint_never_sends_chat_template_kwargs():
+    provider = _provider(
+        provider="deepseek",
+        model="deepseek-v4-pro",
+        base_url="https://api.deepseek.com/v1",
+    )
+
+    body = provider._build_request_body(_light_request())
+
+    assert "chat_template_kwargs" not in body
+    assert body.get("thinking") in (None, {"type": "disabled"})
+
+
 def test_deepseek_v4_pro_max_uses_reasoning_effort_max():
     provider = _provider(
         provider="deepseek",

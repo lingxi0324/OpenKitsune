@@ -2333,6 +2333,31 @@ class LLMClient:
         """
         error_str = _classification_error_text(error).lower()
 
+        # ── 自愈: 本地端点不接受 chat_template_kwargs ──
+        # 关闭思考的显式开关（Qwen3 等模板默认思考）在 llama.cpp 上有效，但
+        # LM Studio / 旧版 vLLM 可能把它当未知字段拒绝；此时去掉该字段重试，
+        # 并在本 provider 上记住，避免每个请求都撞一次 400。
+        if "chat_template_kwargs" in error_str and any(
+            p in error_str
+            for p in (
+                "unknown",
+                "unexpected",
+                "unrecognized",
+                "not supported",
+                "unsupported",
+                "invalid",
+                "extra",
+            )
+        ):
+            if not getattr(request, "_chat_template_kwargs_healed", False):
+                request._chat_template_kwargs_healed = True
+                provider._chat_template_kwargs_unsupported = True
+                logger.info(
+                    f"[LLM] endpoint={provider.name} rejected chat_template_kwargs, "
+                    "self-healing: retrying without the thinking switch"
+                )
+                return True
+
         # ── 自愈: 端点实际不接受 image_url ──
         # 模型能力表和用户配置只是先验；中转站/自定义模型常会到运行时才
         # 返回 "image_url not supported"。此时不让整轮任务失败，也不永久
