@@ -148,7 +148,7 @@ def test_short_chitchat_skips_active_retrieval(tmp_path: Path, monkeypatch):
 
     called: list[str] = []
 
-    def fake_retrieve_by_query(memory_manager, query, max_tokens=500):
+    def fake_retrieve_by_query(memory_manager, query, max_tokens=500, include_external_memory=True):
         called.append(query)
         return "FAKE-RETRIEVED"
 
@@ -179,7 +179,9 @@ def test_normal_query_still_triggers_active_retrieval(tmp_path: Path, monkeypatc
 
     called: list[str] = []
 
-    def fake_retrieve_by_query(memory_manager, query, max_tokens=500, precomputed_keywords=None):
+    def fake_retrieve_by_query(
+        memory_manager, query, max_tokens=500, precomputed_keywords=None, include_external_memory=True
+    ):
         called.append(query)
         return "FAKE-RETRIEVED-CONTENT"
 
@@ -209,7 +211,9 @@ def test_explicit_memory_keywords_force_retrieval_even_for_short_input(tmp_path:
 
     called: list[tuple[str, list[str] | None]] = []
 
-    def fake_retrieve_by_query(memory_manager, query, max_tokens=500, precomputed_keywords=None):
+    def fake_retrieve_by_query(
+        memory_manager, query, max_tokens=500, precomputed_keywords=None, include_external_memory=True
+    ):
         called.append((query, precomputed_keywords))
         return "FAKE"
 

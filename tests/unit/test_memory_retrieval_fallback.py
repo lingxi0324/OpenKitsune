@@ -71,7 +71,10 @@ def test_get_injection_context_delegates_to_the_retrieval_engine():
     result = MemoryManager.get_injection_context(manager, "Python")
 
     manager.retrieval_engine.retrieve.assert_called_once_with(
-        query="Python", recent_messages=None, max_tokens=700
+        query="Python",
+        recent_messages=None,
+        max_tokens=700,
+        include_external_sources=True,
     )
     assert "Python 编程语言" in result
 
@@ -114,6 +117,79 @@ def test_get_injection_context_passes_recent_messages():
     assert manager.retrieval_engine.retrieve.call_args.kwargs["recent_messages"] == [
         {"role": "user", "content": "Python 怎么用"}
     ]
+
+
+def test_get_injection_context_can_skip_external_memory_records():
+    """「归一」：本轮消息已注入 okmem 记忆时，prompt 侧不再重复召回同一批记录。"""
+    from openkitsune.memory.manager import MemoryManager
+
+    manager = _make_manager()
+    manager._get_replace_backend = lambda: None
+    manager._iter_memory_backends = lambda: []
+    manager.retrieval_engine = MagicMock()
+    manager.retrieval_engine.retrieve.return_value = "内置记忆"
+
+    result = MemoryManager.get_injection_context(manager, "Python", include_external_memory=False)
+
+    assert result == "内置记忆"
+    assert manager.retrieval_engine.retrieve.call_args.kwargs["include_external_sources"] is False
+
+
+def test_augment_backend_receives_include_memory_records_flag():
+    from openkitsune.memory.manager import MemoryManager
+
+    class _AugmentBackend:
+        name = "okmem"
+
+        def __init__(self):
+            self.flags: list[bool] = []
+
+        async def get_injection_context(
+            self, query: str, max_tokens: int = 700, *, include_memory_records: bool = True
+        ) -> str:
+            self.flags.append(include_memory_records)
+            return "人格开场"
+
+    backend = _AugmentBackend()
+    manager = _make_manager()
+    manager._get_replace_backend = lambda: None
+    manager._iter_memory_backends = lambda: [backend]
+    manager.retrieval_engine = MagicMock()
+    manager.retrieval_engine.retrieve.return_value = ""
+
+    result = MemoryManager.get_injection_context(manager, "Python", include_external_memory=False)
+
+    assert backend.flags == [False]
+    assert "人格开场" in result
+
+
+def test_retrieval_engine_skips_external_sources_when_disabled():
+    from types import SimpleNamespace
+
+    from openkitsune.memory.retrieval import RetrievalEngine
+
+    calls: list[str] = []
+
+    engine = SimpleNamespace(
+        _external_sources=[object()],
+        _call_external_sources_sync=lambda query: calls.append(query) or [],
+        _decompose_query=lambda q, rm: {"keywords": ["python"], "intent": "general"},
+        _build_enhanced_query=lambda q, rm, keywords: q,
+        _search_semantic=lambda q: [],
+        _search_episodes=lambda q: [],
+        _search_recent=lambda **kw: [],
+        _search_attachments=lambda *a: [],
+        _merge_and_deduplicate=lambda *a: [],
+        _rerank=lambda candidates, query, persona=None, extra_focus_terms=None: candidates,
+        _dispatch_on_retrieve_sync=lambda q, r: None,
+        _format_within_budget=lambda ranked, max_tokens: "formatted",
+    )
+
+    RetrievalEngine.retrieve(engine, "Python 编程语言", include_external_sources=False)
+    assert calls == []
+
+    RetrievalEngine.retrieve(engine, "Python 编程语言")
+    assert calls == ["Python 编程语言"]
 
 
 def test_related_memory_search_falls_back_to_keywords_without_vector_store():

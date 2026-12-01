@@ -415,6 +415,7 @@ def build_system_prompt(
     include_project_guidelines: bool | None = None,
     intent_tool_hints: list[str] | None = None,
     agent_voice: str = "",
+    include_external_memory: bool = True,
 ) -> str:
     """
     组装系统提示词
@@ -441,6 +442,8 @@ def build_system_prompt(
         prompt_tier: 上下文窗口分档（None 回退到 LARGE）
         agent_voice: 当前 Agent 的显示名，用于替换 SOUL.md / NONE-mode 中的
             ``{{agent_name}}`` 占位符。空字符串时回退到 "OpenKitsune"。
+        include_external_memory: 是否允许外部记忆源（okmem 等）在系统提示词里
+            再召回一轮记忆记录。本轮消息已注入关联记忆时应传 False。
 
     Returns:
         完整的系统提示词
@@ -824,6 +827,7 @@ def build_system_prompt(
                 skip_relational=skip_relational,
                 use_compact_guide=_use_compact,
                 pinned_only=_memory_scope == "pinned_only",
+                include_external_memory=include_external_memory,
             )
         if memory_section:
             context_parts["retrieved_memory"] = memory_section
@@ -2098,6 +2102,7 @@ def _build_memory_section(
     skip_relational: bool = False,
     use_compact_guide: bool = False,
     pinned_only: bool = False,
+    include_external_memory: bool = True,
 ) -> str:
     """
     构建 Memory 层 — 渐进式披露（hermes 式瘦身）:
@@ -2181,6 +2186,7 @@ def _build_memory_section(
             retrieval_query,
             max_tokens=300,
             precomputed_keywords=memory_keywords,
+            include_external_memory=include_external_memory,
         )
         if retrieved:
             layers.append((5, f"## 相关记忆（自动检索）\n\n{retrieved}"))
@@ -2203,6 +2209,7 @@ def _retrieve_by_query(
     query: str,
     max_tokens: int = 500,
     precomputed_keywords: list[str] | None = None,
+    include_external_memory: bool = True,
 ) -> str:
     """Retrieve relevant memories for the current turn, including external providers."""
     if not memory_manager or not query:
@@ -2215,6 +2222,9 @@ def _retrieve_by_query(
         kwargs = {"task_description": query, "max_related": 5}
         if precomputed_keywords:
             kwargs["precomputed_keywords"] = precomputed_keywords
+        if not include_external_memory:
+            # 本轮消息已注入 okmem 结论记忆：外部记忆源不再重复召回同一批记录。
+            kwargs["include_external_memory"] = False
         result = get_context(**kwargs)
         return result if result else ""
     except Exception as e:

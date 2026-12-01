@@ -817,9 +817,20 @@ class OkmemProvider:
     async def search(self, query: str = "", limit: int = 10) -> list[MemoryRecord]:
         return await self._enqueue(PRIORITY_READ, self._search_sync, query, limit)
 
-    def _search_sync(self, query: str, limit: int) -> list[MemoryRecord]:
+    def _search_sync(
+        self,
+        query: str,
+        limit: int,
+        *,
+        include_memory: bool = True,
+    ) -> list[MemoryRecord]:
+        """Fuse memory.db hits with knowledge-base hits.
+
+        ``include_memory=False`` 只查知识库：调用方（本轮对话）已经从消息入口
+        注入了同一批 okmem 结论记忆，再查一次 memory.db 只会重复注入。
+        """
         sources: dict[str, list[MemoryRecord]] = {}
-        ms = self._ensure_okmem()
+        ms = self._ensure_okmem() if include_memory else None
         if ms is not None:
             with self._lock:
                 if query:
@@ -989,17 +1000,44 @@ class OkmemProvider:
         )
         return result
 
-    async def get_injection_context(self, query: str = "", max_tokens: int = 700) -> str:
-        return await self._enqueue(PRIORITY_READ, self._context_sync, query, max_tokens)
+    async def get_injection_context(
+        self,
+        query: str = "",
+        max_tokens: int = 700,
+        *,
+        include_memory_records: bool = True,
+    ) -> str:
+        return await self._enqueue(
+            PRIORITY_READ,
+            self._context_sync,
+            query,
+            max_tokens,
+            include_memory_records,
+        )
 
     async def build_context(self, query: str = "", max_tokens: int = 700) -> dict[str, Any]:
         """返回 ContextBundle：text + manifest + tokens_used。"""
         return await self._enqueue(PRIORITY_READ, self._build_context_sync, query, max_tokens)
 
-    def _context_sync(self, query: str, max_tokens: int) -> str:
-        return str(self._build_context_sync(query, max_tokens)["text"])
+    def _context_sync(
+        self,
+        query: str,
+        max_tokens: int,
+        include_memory_records: bool = True,
+    ) -> str:
+        return str(
+            self._build_context_sync(
+                query, max_tokens, include_memory_records=include_memory_records
+            )["text"]
+        )
 
-    def _build_context_sync(self, query: str, max_tokens: int) -> dict[str, Any]:
+    def _build_context_sync(
+        self,
+        query: str,
+        max_tokens: int,
+        *,
+        include_memory_records: bool = True,
+    ) -> dict[str, Any]:
         budget = max(200, int(max_tokens) * 4)
         parts: list[str] = []
         manifest: list[dict[str, Any]] = []
@@ -1188,7 +1226,9 @@ class OkmemProvider:
                         )
                         add(_page_text(text, 0, max(120, budget - used)))
 
-        records = self._search_sync(query, 8) if query else []
+        records = (
+            self._search_sync(query, 8, include_memory=include_memory_records) if query else []
+        )
         records = self._filter_context_records(records)
         if records and add("【跨库召回】"):
             for record in records[:8]:

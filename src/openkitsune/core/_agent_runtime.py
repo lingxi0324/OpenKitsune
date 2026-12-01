@@ -3280,6 +3280,7 @@ class Agent:
         mode: str | None = None,
         conversation_id: str | None = None,
         ask_user_reply: Any = None,
+        include_external_memory: bool = True,
     ) -> str:
         """
         使用编译管线构建系统提示词 (v2)
@@ -3500,6 +3501,7 @@ class Agent:
             intent_tool_hints=_intent_tool_hints,
             agent_voice=_resolved_voice,
             identity_dir=_identity_dir,
+            include_external_memory=include_external_memory,
         )
 
         self._last_effective_mode = _effective_mode
@@ -4945,12 +4947,16 @@ class Agent:
         message: str,
         *,
         session_id: str = "",
-    ) -> None:
+    ) -> bool:
         """「归一」：世界状态与关联记忆（记忆/图谱/时间线）的唯一注入入口。
 
         - 幂等：messages 已带对应标记则跳过，避免调用方重复注入。
         - 非阻塞：okmem 读取是同步 SQLite，全部放入线程池；两路快照并发获取。
         - 顺序：世界状态在头部，关联记忆紧随头部 system 块之后。
+
+        Returns:
+            本轮消息里是否已有 okmem 结论记忆块（【相关历史记忆】）。调用方据此
+            让 system prompt 侧不再重复召回同一批 okmem 记忆（同一记忆多入口注入）。
         """
         _has_world = any(
             isinstance(m.get("content"), str) and self._WORLD_STATE_MARKER in m["content"]
@@ -4961,8 +4967,12 @@ class Agent:
             and any(k in m["content"] for k in self._HISTORY_MEMORY_MARKERS)
             for m in messages
         )
+        _has_recall = any(
+            isinstance(m.get("content"), str) and "【相关历史记忆】" in m["content"]
+            for m in messages
+        )
         if _has_world and _has_history:
-            return
+            return _has_recall
         try:
             world = ""
             history = ""
@@ -4989,6 +4999,7 @@ class Agent:
                 self._inject_after_leading_system(
                     messages, {"role": "system", "content": history}
                 )
+                _has_recall = _has_recall or "【相关历史记忆】" in history
                 logger.info(
                     "[HistoryMem] injected once (session=%s, chars=%d)",
                     session_id,
@@ -4996,6 +5007,7 @@ class Agent:
                 )
         except Exception as exc:
             logger.debug("[TurnMemory] injection skipped: %s", exc)
+        return _has_recall
 
     async def _prepare_session_context(
         self,
@@ -6017,7 +6029,9 @@ class Agent:
         # 「归一」：世界状态与关联记忆（记忆/图谱/时间线）全链路只在这里
         # 注入一次（桌面/IM/CLI 共用）。旧实现分散在 API 路由 + 准备阶段，
         # 同一份快照被重复召回、重复占用 token。
-        await self._inject_turn_memory_context(messages, message, session_id=session_id)
+        _turn_recall_injected = await self._inject_turn_memory_context(
+            messages, message, session_id=session_id
+        )
 
         # Build the turn-specific prompt before pressure calculation. Reusing
         # the startup FULL prompt here overstates lightweight turns.
@@ -6041,6 +6055,8 @@ class Agent:
             mode=mode,
             conversation_id=conversation_id,
             ask_user_reply=ask_user_reply,
+            # 本轮消息里已注入 okmem 结论记忆（唯一入口），prompt 侧不再重复召回。
+            include_external_memory=not _turn_recall_injected,
         )
         # 「合链」：本轮唯一一次全量装配。压缩与推理循环都复用这份 prompt，
         # 避免同一轮二次装配（含二次记忆召回）造成的重复开销。

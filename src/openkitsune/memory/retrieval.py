@@ -242,12 +242,13 @@ class RetrievalEngine:
         max_tokens: int = 700,
         *,
         precomputed_keywords: list[str] | None = None,
+        include_external_sources: bool = True,
     ) -> str:
         """
         检索并格式化要注入的记忆上下文
 
-        Returns:
-            格式化的记忆文本, 适合注入 system prompt
+        ``include_external_sources=False`` 时跳过 okmem/知识库等外部源：调用方
+        已经在本轮消息里注入过同一批外部记忆，再召回一次只会重复占用 token。
         """
         prepared = MemoryQueryPreprocessor.prepare(query, recent_messages)
         if prepared.skip:
@@ -288,7 +289,7 @@ class RetrievalEngine:
             semantic_results, episode_results, recent_results, attachment_results
         )
 
-        if self._external_sources:
+        if self._external_sources and include_external_sources:
             external = self._call_external_sources_sync(query)
             candidates.extend(external)
 

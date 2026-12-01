@@ -107,6 +107,33 @@ def test_world_state_snapshot_uses_shared_db_path(monkeypatch):
     assert seen["db"] == expected_db
 
 
+def test_returns_true_when_recall_block_is_injected(monkeypatch):
+    monkeypatch.setattr(Agent, "_read_world_state_snapshot", classmethod(lambda cls, msg: ""))
+    monkeypatch.setattr(
+        Agent, "_read_history_memory_snapshot", classmethod(lambda cls, msg: "【相关历史记忆】\n记忆")
+    )
+    messages = [{"role": "user", "content": "你好"}]
+
+    injected = asyncio.run(_agent()._inject_turn_memory_context(messages, "你好"))
+
+    assert injected is True
+
+
+def test_returns_false_when_only_graph_and_timeline_injected(monkeypatch):
+    monkeypatch.setattr(Agent, "_read_world_state_snapshot", classmethod(lambda cls, msg: ""))
+    monkeypatch.setattr(
+        Agent,
+        "_read_history_memory_snapshot",
+        classmethod(lambda cls, msg: "【当前世界实体图谱】\n图\n\n【记忆演化时间线】\n线"),
+    )
+    messages = [{"role": "user", "content": "你好"}]
+
+    injected = asyncio.run(_agent()._inject_turn_memory_context(messages, "你好"))
+
+    # 只有图谱/时间线、没有结论记忆块时，prompt 侧仍保留外部记忆召回。
+    assert injected is False
+
+
 @pytest.mark.parametrize("leading_system", [0, 1, 3])
 def test_insert_after_leading_system_respects_block(leading_system):
     messages = [{"role": "system", "content": f"sys{i}"} for i in range(leading_system)]

@@ -85,6 +85,7 @@ class PromptAssembler:
         intent_tool_hints: list[str] | None = None,
         agent_voice: str = "",
         identity_dir: Path | None = None,
+        include_external_memory: bool = True,
     ) -> str:
         """
         使用编译管线构建系统提示词 (v2) - 异步版本。
@@ -143,6 +144,7 @@ class PromptAssembler:
             include_project_guidelines=include_project_guidelines,
             intent_tool_hints=intent_tool_hints,
             agent_voice=agent_voice,
+            include_external_memory=include_external_memory,
         )
 
     def _build_compiled_sync(

@@ -2624,8 +2624,14 @@ class MemoryManager:
         scope: str = "global",
         scope_owner: str = "",
         precomputed_keywords: list[str] | None = None,
+        include_external_memory: bool = True,
     ) -> str:
-        """v1 compat — prefer using builder.py's three-layer injection"""
+        """v1 compat — prefer using builder.py's three-layer injection
+
+        ``include_external_memory=False`` 表示本轮消息流里已经注入了外部记忆
+        （okmem 结论记忆），这里不再重复召回同一批记录，只保留本进程内置检索
+        与 personas/推理等非记录型注入。
+        """
         replace = self._get_replace_backend()
         if replace is not None:
             try:
@@ -2656,10 +2662,20 @@ class MemoryManager:
             try:
                 import concurrent.futures
 
+                _kwargs: dict = {}
+                if not include_external_memory:
+                    # 仅告诉支持该开关的后端（okmem）跳过记忆记录，保留人格/推理注入。
+                    try:
+                        import inspect
+
+                        if "include_memory_records" in inspect.signature(inject_fn).parameters:
+                            _kwargs["include_memory_records"] = False
+                    except (TypeError, ValueError):
+                        pass
                 with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
                     future = pool.submit(
                         asyncio.run,
-                        inject_fn(task_description, 500),
+                        inject_fn(task_description, 500, **_kwargs),
                     )
                     text = future.result(timeout=8)
                 if text and str(text).strip():
@@ -2675,6 +2691,7 @@ class MemoryManager:
             "query": task_description,
             "recent_messages": self._recent_messages,
             "max_tokens": 700,
+            "include_external_sources": include_external_memory,
         }
         if precomputed_keywords:
             retrieve_kwargs["precomputed_keywords"] = precomputed_keywords
