@@ -10,6 +10,32 @@ from openkitsune.core.context_utils import estimate_tokens
 logger = logging.getLogger(__name__)
 _prefixes: OrderedDict[tuple, list[bytes]] = OrderedDict()
 
+# 叶子文本 token 估算缓存：本函数在每个 LLM 请求前都会把整份 body 逐键逐值
+# 走一遍，历史消息里的工具结果动辄数百 KB；而同一段内容字符串在整轮对话里
+# 是同一个对象。按对象身份缓存后，重复请求退化为 O(叶子数) 的字典查询。
+# 值同时持强引用（防 id 复用），并按总字符数兜底，避免长期驻留大段文本。
+_LEAF_TOKEN_CACHE: dict[int, tuple[str, int]] = {}
+_LEAF_TOKEN_CACHE_MAX_CHARS = 8_000_000
+_leaf_cache_chars = 0
+
+
+def _leaf_tokens(text: str) -> int:
+    """带对象身份缓存的文本 token 估算（数值与 estimate_tokens 完全一致）。"""
+    global _leaf_cache_chars
+    if not text:
+        return 0
+    cached = _LEAF_TOKEN_CACHE.get(id(text))
+    if cached is not None and cached[0] is text:
+        return cached[1]
+    tokens = estimate_tokens(text)
+    if _leaf_cache_chars + len(text) > _LEAF_TOKEN_CACHE_MAX_CHARS:
+        # 先清再插：保证条目与字符计数始终同步（不会留下“已计入但不在表里”的残值）。
+        _LEAF_TOKEN_CACHE.clear()
+        _leaf_cache_chars = 0
+    _LEAF_TOKEN_CACHE[id(text)] = (text, tokens)
+    _leaf_cache_chars += len(text)
+    return tokens
+
 
 def _estimated_body_tokens(value):
     if isinstance(value, dict):
@@ -21,11 +47,11 @@ def _estimated_body_tokens(value):
             if kind in {"video", "video_url"}:
                 return 4800
         return (
-            sum(estimate_tokens(str(k)) + _estimated_body_tokens(v) for k, v in value.items()) + 4
+            sum(_leaf_tokens(str(k)) + _estimated_body_tokens(v) for k, v in value.items()) + 4
         )
     if isinstance(value, list):
         return sum(_estimated_body_tokens(v) for v in value) + 2
-    return estimate_tokens(str(value))
+    return _leaf_tokens(str(value))
 
 
 def validate_request_body(body: dict, config) -> None:
